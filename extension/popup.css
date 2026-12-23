@@ -1,0 +1,221 @@
+/* Truncador — popup styles (popup.css). Zero dependencies. */
+
+:root {
+  --bg: #1f2128;
+  --panel: #262933;
+  --border: #3a3e4c;
+  --text: #e8eaf0;
+  --muted: #9aa0b0;
+  --accent: #4f8cff;
+  --accent-hover: #3a76e8;
+  --danger: #d9534f;
+  --ok: #3fb96f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  width: 380px;
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.topbar {
+  padding: 12px 14px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: 0.3px;
+}
+
+.version {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.tagline {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  flex: 1;
+  padding: 8px 4px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.panel { display: none; padding: 12px 14px; }
+.panel.active { display: block; }
+
+h2 { margin: 0 0 4px; font-size: 14px; }
+h3 { margin: 16px 0 6px; font-size: 13px; }
+
+.hint { color: var(--muted); font-size: 11px; margin: 0 0 10px; }
+.hint code { background: var(--panel); padding: 0 4px; border-radius: 3px; }
+
+label { display: block; margin: 8px 0 3px; font-size: 12px; color: var(--muted); }
+
+input[type="text"],
+input[type="search"],
+textarea,
+select {
+  width: 100%;
+  padding: 6px 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+textarea { resize: vertical; }
+
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.checkbox-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.checkbox-row input { margin-top: 2px; }
+.checkbox-row code { background: var(--panel); padding: 0 4px; border-radius: 3px; }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+button {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+button:hover { border-color: var(--accent); }
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+button.primary:hover { background: var(--accent-hover); }
+
+button.wide { width: 100%; }
+
+button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+button.danger:hover { background: var(--danger); color: #fff; }
+
+.status { font-size: 11px; color: var(--ok); min-height: 14px; }
+.status.error { color: var(--danger); }
+
+.count { color: var(--muted); font-weight: normal; }
+
+.checkpoint-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.checkpoint-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.checkpoint-item.selected { border-color: var(--accent); }
+
+.cp-main { flex: 1; min-width: 0; cursor: pointer; }
+
+.cp-title {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cp-meta { font-size: 10px; color: var(--muted); }
+
+.depth-badge {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.depth-badge.compact { color: #3fb96f; border-color: #3fb96f; }
+.depth-badge.standard { color: #f9ab00; border-color: #f9ab00; }
+.depth-badge.deep { color: #e8710a; border-color: #e8710a; }
+
+.cp-delete {
+  padding: 2px 7px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cp-delete:hover { color: var(--danger); border-color: var(--danger); }
+
+.empty-note { color: var(--muted); font-size: 11px; padding: 6px 2px; }
+
+.foot {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

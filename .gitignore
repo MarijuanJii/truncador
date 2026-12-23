@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist-chromium/
+dist-firefox/
+
+# Release artifacts
+dist-releases/*.zip
+dist-releases/*.xpi
+
+# Editor / OS noise
+*.swp
+.DS_Store

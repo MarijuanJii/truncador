@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Truncador",
+  "version": "0.1.0",
+  "description": "Local-first AI context compression: rolling project checkpoints, secret redaction, and Cloud Architect + Local Workhorse handoffs.",
+  "permissions": ["storage", "clipboardWrite", "activeTab"],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "truncador@local-first.dev",
+      "strict_min_version": "115.0"
+    }
+  },
+  "sidebar_action": {
+    "default_title": "Truncador",
+    "default_panel": "popup.html",
+    "default_icon": {}
+  },
+  "background": {
+    "scripts": ["redactor.js", "background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "open-popup": {
+      "suggested_key": {
+        "default": "Alt+T",
+        "mac": "Alt+T"
+      },
+      "description": "Open Truncador popup / sidebar"
+    },
+    "grab-last-code-block": {
+      "suggested_key": {
+        "default": "Alt+Shift+C",
+        "mac": "Alt+Shift+C"
+      },
+      "description": "Copy the last code block from the active tab"
+    }
+  },
+  "action": {
+    "default_title": "Truncador",
+    "default_popup": "popup.html"
+  }
+}

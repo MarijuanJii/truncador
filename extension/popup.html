@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Truncador</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Truncador <span class="version">v0.1.0</span></h1>
+    <p class="tagline">Local-first context compression &amp; handoffs</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="profile" role="tab" aria-selected="true">Profile</button>
+    <button class="tab" data-tab="checkpoints" role="tab" aria-selected="false">Checkpoints</button>
+    <button class="tab" data-tab="backup" role="tab" aria-selected="false">Backup</button>
+  </nav>
+
+  <!-- ============ Profile tab ============ -->
+  <section id="tab-profile" class="panel active">
+    <h2>Global Profile</h2>
+    <p class="hint">Saved locally in <code>chrome.storage.local</code>. Included in every handoff.</p>
+
+    <label for="profile-os">OS</label>
+    <input id="profile-os" type="text" placeholder="e.g. Fedora 43 Linux" />
+
+    <label for="profile-shell">Shell</label>
+    <input id="profile-shell" type="text" placeholder="e.g. fish 4.x" />
+
+    <label for="profile-hardware">Hardware</label>
+    <input id="profile-hardware" type="text" placeholder="e.g. Ryzen 9 7950X, 64 GB RAM, RTX 4090" />
+
+    <label for="profile-aistack">AI Stack</label>
+    <textarea id="profile-aistack" rows="3" placeholder="e.g. Ollama + Qwen3-Coder, OpenCode, Continue.dev"></textarea>
+
+    <label for="profile-rules">Permanent Security Rules</label>
+    <textarea id="profile-rules" rows="4" placeholder="One rule per line. e.g. Never commit secrets. Always run tests before push."></textarea>
+
+    <label class="checkbox-row">
+      <input id="profile-architect-mode" type="checkbox" />
+      <span><strong>Coding / Architect Mode</strong> — appends 3-Strike Escalation and <code>git diff</code>-first rules to full handoffs</span>
+    </label>
+
+    <div class="row">
+      <button id="save-profile" class="primary">Save Profile</button>
+      <span id="profile-status" class="status" role="status"></span>
+    </div>
+  </section>
+
+  <!-- ============ Checkpoints tab ============ -->
+  <section id="tab-checkpoints" class="panel">
+    <h2>Project Checkpoints</h2>
+    <p class="hint">Up to 500 checkpoints, stored locally. Depth controls capture-prompt size.</p>
+
+    <label for="cp-name">Checkpoint name</label>
+    <input id="cp-name" type="text" placeholder="e.g. auth refactor — milestone 3" />
+
+    <label for="cp-depth">Depth</label>
+    <select id="cp-depth">
+      <option value="compact">Compact — essentials only</option>
+      <option value="standard" selected>Standard — delta + gotchas</option>
+      <option value="deep">Deep — full context gap checklist</option>
+    </select>
+
+    <label for="cp-added">+ Added</label>
+    <textarea id="cp-added" rows="2" placeholder="New files, features, decisions…"></textarea>
+
+    <label for="cp-changed">~ Changed</label>
+    <textarea id="cp-changed" rows="2" placeholder="Modified behavior, renames, migrations…"></textarea>
+
+    <label for="cp-gotchas">! Gotchas</label>
+    <textarea id="cp-gotchas" rows="2" placeholder="Traps, workarounds, known flaky bits…"></textarea>
+
+    <div class="row">
+      <button id="save-checkpoint" class="primary">Save Checkpoint</button>
+      <span id="checkpoint-status" class="status" role="status"></span>
+    </div>
+
+    <h3>Saved checkpoints <span id="cp-count" class="count"></span></h3>
+    <label for="cp-search" class="visually-hidden">Filter checkpoints</label>
+    <input id="cp-search" type="search" placeholder="Search checkpoints…" />
+    <ul id="checkpoint-list" class="checkpoint-list"></ul>
+
+    <div class="row">
+      <button id="copy-handoff" class="primary wide">Copy Full Handoff (Global + Architect + Checkpoint)</button>
+    </div>
+    <span id="handoff-status" class="status" role="status"></span>
+  </section>
+
+  <!-- ============ Backup tab ============ -->
+  <section id="tab-backup" class="panel">
+    <h2>JSON Backup</h2>
+    <p class="hint">Exports are secret-redacted automatically before saving. Import merges into local storage.</p>
+
+    <div class="row">
+      <button id="export-backup" class="primary">Export truncador-backup.json</button>
+      <button id="import-backup">Import backup…</button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden />
+    </div>
+    <span id="backup-status" class="status" role="status"></span>
+
+    <h3>Danger zone</h3>
+    <button id="wipe-all" class="danger">Wipe all local Truncador data</button>
+  </section>
+
+  <footer class="foot">
+    <span id="last-grab-hint" class="hint"></span>
+  </footer>
+
+  <script src="redactor.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

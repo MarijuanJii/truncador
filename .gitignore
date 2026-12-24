@@ -12,3 +12,4 @@ dist-releases/*.xpi
 # Editor / OS noise
 *.swp
 .DS_Store
+dist-releases/

@@ -45,16 +45,6 @@
 
   const getJson = async (key, fb) => { const d = await store.get(key); return d[key] !== undefined ? d[key] : fb; };
   const reloadAll = async () => { await Promise.all([loadProfile(), loadSettings(), loadDraft()]); renderCheckpoints(); };
-  // --- Tabs ---------------------------------------------------------------------
-
-  document.querySelectorAll(".tab").forEach((btn) => btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => {
-      b.classList.toggle("active", b === btn);
-      b.setAttribute("aria-selected", b === btn ? "true" : "false");
-    });
-    const panelId = `tab-${btn.dataset.tab}`;
-    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === panelId));
-  }));
   // --- Profile --------------------------------------------------------------------
 
   const PROFILE_FIELDS = [
@@ -323,5 +313,7 @@
   }
 
   // Kick off all independent initializers (each handles its own errors).
-  for (const fn of [initI18n, loadProfile, loadSettings, loadDraft, renderCheckpoints, showLastGrabHint]) fn();
+  // Checkpoints render only after i18n resolves so localized labels never flash raw keys.
+  for (const fn of [loadProfile, loadSettings, loadDraft, showLastGrabHint]) fn();
+  initI18n().then(renderCheckpoints);
 })();

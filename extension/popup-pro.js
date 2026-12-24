@@ -3,7 +3,7 @@
  *
  * Zero-dependency popup extension. Owns: the mode switch (Simple default,
  * Pro opt-in), the dismissible preview badge note, the embedded scratchpad
- * bridge, the 4-tab Pro drawer (Presets / Checkpoints / Bridge / Lab), the
+ * bridge, the 📌 Dock pin, the 4-tab Pro drawer (Presets / Checkpoints / Bridge / Lab), the
  * STEP_CONFIG preset controls with axis locks, Co-Design Critic stances,
  * Roadmap toggle, [!CADENCE:] Working Style Card, Preview drawer wiring,
  * snooze and site-enable. popup.js injects its helpers via init(deps);
@@ -39,6 +39,9 @@
     document.body.classList.toggle("mode-simple", !pro);
     $("mode-simple").classList.toggle("active", !pro);
     $("mode-pro").classList.toggle("active", pro);
+    // Mutually exclusive views: exactly one of simple-view / pro-drawer is shown.
+    $("simple-view").hidden = pro;
+    $("pro-drawer").hidden = !pro;
   }
 
   // --- Preview Raw Payload drawer --------------------------------------------------
@@ -99,15 +102,19 @@
 
   // --- Pro drawer: tab switching -------------------------------------------------------
 
+  function activateDrawerTab(name) {
+    for (const b of document.querySelectorAll(".pro-tab")) {
+      const on = b.dataset.ptab === name;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    }
+    for (const p of document.querySelectorAll(".pro-panel")) p.classList.toggle("active", p.id === `ptab-${name}`);
+  }
+
   function wireDrawerTabs() {
-    const tabs = Array.from(document.querySelectorAll(".pro-tab"));
-    tabs.forEach((btn) => btn.addEventListener("click", () => {
-      tabs.forEach((b) => {
-        b.classList.toggle("active", b === btn);
-        b.setAttribute("aria-selected", b === btn ? "true" : "false");
-      });
-      document.querySelectorAll(".pro-panel").forEach((p) => p.classList.toggle("active", p.id === `ptab-${btn.dataset.ptab}`));
-    }));
+    for (const btn of document.querySelectorAll(".pro-tab")) {
+      btn.addEventListener("click", () => activateDrawerTab(btn.dataset.ptab));
+    }
   }
 
   // --- Presets panel: STEP_CONFIG axes + locks, CRITIQUE, ROADMAP -----------------------
@@ -164,7 +171,7 @@
     D.on("qc-capture-scratch", "click", () => {
       const scratch = $("simple-scratch").value.trim();
       if (scratch) $("cp-added").value = scratch.slice(0, 2000);
-      document.querySelector('.tab[data-tab="checkpoints"]').click();
+      activateDrawerTab("checkpoints");
       $("cp-name").focus();
       D.setStatus($("qc-status"), D.t("qcp.captured"));
     });
@@ -230,6 +237,34 @@
     updateCadenceCount();
   }
 
+  // --- Dock: one-click pin to the persistent side panel / sidebar -------------------------------
+
+  async function dockOpen() {
+    let opened = false;
+    try {
+      if (chrome.sidePanel && typeof chrome.sidePanel.open === "function") {
+        const [win] = await chrome.windows.getCurrent();
+        await chrome.sidePanel.open({ windowId: win.id });
+        opened = true;
+      } else if (globalThis.browser && browser.sidebarAction && typeof browser.sidebarAction.open === "function") {
+        await browser.sidebarAction.open();
+        opened = true;
+      }
+    } catch (err) {}
+    if (opened) window.close(); // transient popup hands off to the persistent panel
+  }
+
+  async function hideDockIfSidePanel() {
+    const rts = [chrome.runtime, globalThis.browser && browser.runtime].filter(Boolean);
+    for (const rt of rts) {
+      if (typeof rt.getContexts !== "function") continue; // no detection API: keep the button visible
+      try {
+        const ctx = await rt.getContexts({ contextTypes: ["SIDE_PANEL"] });
+        if (ctx && ctx.length) { $("dock-btn").hidden = true; return; }
+      } catch (err) {}
+    }
+  }
+
   // --- Init -----------------------------------------------------------------------------------
 
   globalThis.TruncadorPopupPro = {
@@ -242,6 +277,8 @@
       D.on("mode-simple", "click", () => { applyMode("simple"); saveSettings({ mode: "simple" }); });
       D.on("mode-pro", "click", () => { applyMode("pro"); saveSettings({ mode: "pro" }); });
       D.on("note-dismiss", "click", () => { $("badge-note").hidden = true; saveSettings({ noteDismissed: true }); });
+      D.on("dock-btn", "click", dockOpen);
+      hideDockIfSidePanel();
       (async () => {
         const s = await D.getJson(D.SETTINGS_KEY, {});
         applyMode(s.mode || "simple");

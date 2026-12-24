@@ -20,6 +20,7 @@
   <div class="mode-switch" role="group" aria-label="UI mode">
     <button id="mode-simple" class="mode-btn active" data-i18n="mode.simple">Simple</button>
     <button id="mode-pro" class="mode-btn" data-i18n="mode.pro">Pro</button>
+    <button id="dock-btn" class="mode-btn dock-btn" data-i18n="dock.open" data-i18n-title="dock.title" title="Open Truncador in the persistent side panel">📌 Dock</button>
   </div>
 
   <!-- ============ Simple mode: 4 clean controls ============ -->
@@ -50,124 +51,8 @@
     <span id="simple-status" class="status" role="status"></span>
   </section>
 
-  <!-- ============ Pro mode: main tabs ============ -->
-  <nav class="tabs pro-only" role="tablist">
-    <button class="tab active" data-tab="profile" role="tab" aria-selected="true" data-i18n="tab.profile">Profile</button>
-    <button class="tab" data-tab="checkpoints" role="tab" aria-selected="false" data-i18n="tab.checkpoints">Checkpoints</button>
-    <button class="tab" data-tab="backup" role="tab" aria-selected="false" data-i18n="tab.backup">Backup</button>
-  </nav>
-
-  <!-- ============ Profile tab ============ -->
-  <section id="tab-profile" class="panel pro-only">
-    <h2 data-i18n="profile.title">Global Profile</h2>
-    <p class="hint" data-i18n="profile.hint">Saved locally in <code>chrome.storage.local</code>. Included in every handoff.</p>
-
-    <label for="profile-os" data-i18n="profile.os">OS</label>
-    <input id="profile-os" type="text" placeholder="e.g. Fedora 43 Linux" />
-
-    <label for="profile-shell" data-i18n="profile.shell">Shell</label>
-    <input id="profile-shell" type="text" placeholder="e.g. fish 4.x" />
-
-    <label for="profile-hardware" data-i18n="profile.hardware">Hardware</label>
-    <input id="profile-hardware" type="text" placeholder="e.g. Ryzen 9 7950X, 64 GB RAM, RTX 4090" />
-
-    <label for="profile-aistack" data-i18n="profile.aistack">AI Stack</label>
-    <textarea id="profile-aistack" rows="3" placeholder="e.g. Ollama + Qwen3-Coder, OpenCode, Continue.dev"></textarea>
-
-    <label for="profile-rules" data-i18n="profile.rules">Permanent Security Rules</label>
-    <textarea id="profile-rules" rows="4" placeholder="One rule per line. e.g. Never commit secrets. Always run tests before push."></textarea>
-
-    <label class="checkbox-row">
-      <input id="profile-architect-mode" type="checkbox" />
-      <span><strong data-i18n="profile.architectMode">Coding / Architect Mode</strong></span>
-    </label>
-
-    <div class="row">
-      <button id="save-profile" class="primary" data-i18n="profile.save">Save Profile</button>
-      <span id="profile-status" class="status" role="status"></span>
-    </div>
-  </section>
-
-  <!-- ============ Checkpoints tab ============ -->
-  <section id="tab-checkpoints" class="panel pro-only">
-    <h2 data-i18n="checkpoints.title">Project Checkpoints</h2>
-
-    <label for="cp-name" data-i18n="checkpoints.name">Checkpoint name</label>
-    <input id="cp-name" type="text" placeholder="e.g. auth refactor — milestone 3" />
-
-    <label for="cp-depth" data-i18n="checkpoints.depth">Depth</label>
-    <select id="cp-depth">
-      <option value="compact" data-i18n="depth.compact">Compact — essentials only</option>
-      <option value="standard" selected data-i18n="depth.standard">Standard — delta + gotchas</option>
-      <option value="deep" data-i18n="depth.deep">Deep — full context gap checklist</option>
-    </select>
-
-    <label for="cp-added" data-i18n="checkpoints.added">+ Added</label>
-    <textarea id="cp-added" rows="2" placeholder="New files, features, decisions…"></textarea>
-
-    <label for="cp-changed" data-i18n="checkpoints.changed">~ Changed</label>
-    <textarea id="cp-changed" rows="2" placeholder="Modified behavior, renames, migrations…"></textarea>
-
-    <label for="cp-gotchas" data-i18n="checkpoints.gotchas">! Gotchas</label>
-    <textarea id="cp-gotchas" rows="2" placeholder="Traps, workarounds, known flaky bits…"></textarea>
-
-    <div class="row">
-      <button id="save-checkpoint" class="primary" data-i18n="checkpoints.save">Save Checkpoint</button>
-      <span id="checkpoint-status" class="status" role="status"></span>
-    </div>
-
-    <h3 data-i18n="rolling.title">Rolling checkpoints</h3>
-    <p class="hint" data-i18n="rolling.hint">Auto-capture every N turns (sessionStorage counter).</p>
-    <div class="row">
-      <select id="rolling-turns" aria-label="Rolling checkpoint interval">
-        <option value="0" data-i18n="rolling.off">Off</option>
-        <option value="6">6</option>
-        <option value="12">12</option>
-        <option value="24">24</option>
-        <option value="48">48</option>
-      </select>
-      <button id="rolling-save-now" data-i18n="rolling.saveNow">Save Now</button>
-    </div>
-
-    <h3 data-i18n="draft.title">Prompt Draft Vault</h3>
-    <p class="hint" data-i18n="draft.hint">Autosaves after 1s. Stale revisions are rejected, never clobbered.</p>
-    <textarea id="draft-vault" rows="4" data-i18n-placeholder="draft.placeholder" placeholder="Draft your next prompt here…"></textarea>
-    <div class="row">
-      <span id="draft-revision" class="count"></span>
-      <button id="copy-draft" data-i18n="preview.copy">Copy Redacted Payload</button>
-      <span id="draft-status" class="status" role="status"></span>
-    </div>
-
-    <h3><span data-i18n="checkpoints.savedList">Saved checkpoints</span> <span id="cp-count" class="count"></span></h3>
-    <label for="cp-search" class="visually-hidden" data-i18n="checkpoints.search">Search checkpoints…</label>
-    <input id="cp-search" type="search" data-i18n-placeholder="checkpoints.search" placeholder="Search checkpoints…" />
-    <ul id="checkpoint-list" class="checkpoint-list"></ul>
-
-    <div class="row">
-      <button id="copy-handoff" class="primary" data-i18n="checkpoints.copyHandoff">Copy Full Handoff (Global + Architect + Checkpoint)</button>
-      <button id="preview-open" data-i18n="preview.open">Preview Raw Payload</button>
-    </div>
-    <span id="handoff-status" class="status" role="status"></span>
-  </section>
-
-  <!-- ============ Backup tab ============ -->
-  <section id="tab-backup" class="panel pro-only">
-    <h2 data-i18n="backup.title">JSON Backup</h2>
-    <p class="hint" data-i18n="backup.hint">Exports are secret-redacted automatically before saving.</p>
-
-    <div class="row">
-      <button id="export-backup" class="primary" data-i18n="backup.export">Export truncador-backup.json</button>
-      <button id="import-backup" data-i18n="backup.import">Import backup…</button>
-      <input id="import-file" type="file" accept="application/json,.json" hidden />
-    </div>
-    <span id="backup-status" class="status" role="status"></span>
-
-    <h3 data-i18n="backup.danger">Danger zone</h3>
-    <button id="wipe-all" class="danger" data-i18n="backup.wipe">Wipe all local Truncador data</button>
-  </section>
-
-  <!-- ============ Pro drawer: 4 tabs ============ -->
-  <div id="pro-drawer" class="pro-only">
+  <!-- ============ Pro drawer: 4 tabs (legacy Profile/Checkpoints/Backup merged in) ============ -->
+  <div id="pro-drawer" class="pro-only" hidden>
     <nav class="tabs pro-tabs" role="tablist">
       <button class="pro-tab active" data-ptab="presets" role="tab" aria-selected="true" data-i18n="pro.presets">Presets</button>
       <button class="pro-tab" data-ptab="checkpoints" role="tab" aria-selected="false" data-i18n="pro.checkpoints">Checkpoints</button>
@@ -175,7 +60,7 @@
       <button class="pro-tab" data-ptab="lab" role="tab" aria-selected="false" data-i18n="pro.lab">Lab</button>
     </nav>
 
-    <!-- Presets: STEP_CONFIG axes + locks, CRITIQUE stance, ROADMAP -->
+    <!-- Presets: STEP_CONFIG axes + locks, CRITIQUE stance, ROADMAP, Global Profile -->
     <section id="ptab-presets" class="panel pro-panel active">
       <h2 data-i18n="presets.title">Step Config Preset</h2>
       <p class="hint" data-i18n="presets.hint">Locked axes (🔒) survive later overrides and travel with every handoff.</p>
@@ -216,9 +101,38 @@
         <input id="roadmap-toggle" type="checkbox" />
         <span data-i18n="presets.roadmap">Roadmap Architect prompt ([!ROADMAP])</span>
       </label>
+
+      <!-- Global Profile (merged from legacy Profile tab) -->
+      <h2 data-i18n="profile.title">Global Profile</h2>
+      <p class="hint" data-i18n="profile.hint">Saved locally in <code>chrome.storage.local</code>. Included in every handoff.</p>
+
+      <label for="profile-os" data-i18n="profile.os">OS</label>
+      <input id="profile-os" type="text" placeholder="e.g. Fedora 43 Linux" />
+
+      <label for="profile-shell" data-i18n="profile.shell">Shell</label>
+      <input id="profile-shell" type="text" placeholder="e.g. fish 4.x" />
+
+      <label for="profile-hardware" data-i18n="profile.hardware">Hardware</label>
+      <input id="profile-hardware" type="text" placeholder="e.g. Ryzen 9 7950X, 64 GB RAM, RTX 4090" />
+
+      <label for="profile-aistack" data-i18n="profile.aistack">AI Stack</label>
+      <textarea id="profile-aistack" rows="3" placeholder="e.g. Ollama + Qwen3-Coder, OpenCode, Continue.dev"></textarea>
+
+      <label for="profile-rules" data-i18n="profile.rules">Permanent Security Rules</label>
+      <textarea id="profile-rules" rows="4" placeholder="One rule per line. e.g. Never commit secrets. Always run tests before push."></textarea>
+
+      <label class="checkbox-row">
+        <input id="profile-architect-mode" type="checkbox" />
+        <span><strong data-i18n="profile.architectMode">Coding / Architect Mode</strong></span>
+      </label>
+
+      <div class="row">
+        <button id="save-profile" class="primary" data-i18n="profile.save">Save Profile</button>
+        <span id="profile-status" class="status" role="status"></span>
+      </div>
     </section>
 
-    <!-- Checkpoints: quick capture -->
+    <!-- Checkpoints: quick capture + full checkpoint manager (merged from legacy tab) -->
     <section id="ptab-checkpoints" class="panel pro-panel">
       <h2 data-i18n="qcp.title">Quick Capture</h2>
       <p class="hint" data-i18n="qcp.hint">Move the Simple-mode scratchpad into a checkpoint draft in one step.</p>
@@ -234,9 +148,69 @@
         <button id="qc-capture-scratch" class="primary" data-i18n="qcp.captureScratch">Capture Scratchpad as Checkpoint Draft</button>
       </div>
       <span id="qc-status" class="status" role="status"></span>
+
+      <!-- Project checkpoints (merged from legacy Checkpoints tab) -->
+      <h2 data-i18n="checkpoints.title">Project Checkpoints</h2>
+
+      <label for="cp-name" data-i18n="checkpoints.name">Checkpoint name</label>
+      <input id="cp-name" type="text" placeholder="e.g. auth refactor — milestone 3" />
+
+      <label for="cp-depth" data-i18n="checkpoints.depth">Depth</label>
+      <select id="cp-depth">
+        <option value="compact" data-i18n="depth.compact">Compact — essentials only</option>
+        <option value="standard" selected data-i18n="depth.standard">Standard — delta + gotchas</option>
+        <option value="deep" data-i18n="depth.deep">Deep — full context gap checklist</option>
+      </select>
+
+      <label for="cp-added" data-i18n="checkpoints.added">+ Added</label>
+      <textarea id="cp-added" rows="2" placeholder="New files, features, decisions…"></textarea>
+
+      <label for="cp-changed" data-i18n="checkpoints.changed">~ Changed</label>
+      <textarea id="cp-changed" rows="2" placeholder="Modified behavior, renames, migrations…"></textarea>
+
+      <label for="cp-gotchas" data-i18n="checkpoints.gotchas">! Gotchas</label>
+      <textarea id="cp-gotchas" rows="2" placeholder="Traps, workarounds, known flaky bits…"></textarea>
+
+      <div class="row">
+        <button id="save-checkpoint" class="primary" data-i18n="checkpoints.save">Save Checkpoint</button>
+        <span id="checkpoint-status" class="status" role="status"></span>
+      </div>
+
+      <h3 data-i18n="rolling.title">Rolling checkpoints</h3>
+      <p class="hint" data-i18n="rolling.hint">Auto-capture every N turns (sessionStorage counter).</p>
+      <div class="row">
+        <select id="rolling-turns" aria-label="Rolling checkpoint interval">
+          <option value="0" data-i18n="rolling.off">Off</option>
+          <option value="6">6</option>
+          <option value="12">12</option>
+          <option value="24">24</option>
+          <option value="48">48</option>
+        </select>
+        <button id="rolling-save-now" data-i18n="rolling.saveNow">Save Now</button>
+      </div>
+
+      <h3 data-i18n="draft.title">Prompt Draft Vault</h3>
+      <p class="hint" data-i18n="draft.hint">Autosaves after 1s. Stale revisions are rejected, never clobbered.</p>
+      <textarea id="draft-vault" rows="4" data-i18n-placeholder="draft.placeholder" placeholder="Draft your next prompt here…"></textarea>
+      <div class="row">
+        <span id="draft-revision" class="count"></span>
+        <button id="copy-draft" data-i18n="preview.copy">Copy Redacted Payload</button>
+        <span id="draft-status" class="status" role="status"></span>
+      </div>
+
+      <h3><span data-i18n="checkpoints.savedList">Saved checkpoints</span> <span id="cp-count" class="count"></span></h3>
+      <label for="cp-search" class="visually-hidden" data-i18n="checkpoints.search">Search checkpoints…</label>
+      <input id="cp-search" type="search" data-i18n-placeholder="checkpoints.search" placeholder="Search checkpoints…" />
+      <ul id="checkpoint-list" class="checkpoint-list"></ul>
+
+      <div class="row">
+        <button id="copy-handoff" class="primary" data-i18n="checkpoints.copyHandoff">Copy Full Handoff (Global + Architect + Checkpoint)</button>
+        <button id="preview-open" data-i18n="preview.open">Preview Raw Payload</button>
+      </div>
+      <span id="handoff-status" class="status" role="status"></span>
     </section>
 
-    <!-- Bridge: inject options, snooze, site enable -->
+    <!-- Bridge: inject options, snooze, site enable, JSON backup (merged from legacy tab) -->
     <section id="ptab-bridge" class="panel pro-panel">
       <h2 data-i18n="bridge.title">Handoff Bridge</h2>
       <p class="hint" data-i18n="bridge.hint">How payloads reach the target AI tab.</p>
@@ -271,6 +245,20 @@
         <button id="enable-site" data-i18n="site.enable">Enable on Current Site</button>
         <span id="site-status" class="status" role="status"></span>
       </div>
+
+      <!-- JSON backup (merged from legacy Backup tab) -->
+      <h2 data-i18n="backup.title">JSON Backup</h2>
+      <p class="hint" data-i18n="backup.hint">Exports are secret-redacted automatically before saving.</p>
+
+      <div class="row">
+        <button id="export-backup" class="primary" data-i18n="backup.export">Export truncador-backup.json</button>
+        <button id="import-backup" data-i18n="backup.import">Import backup…</button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden />
+      </div>
+      <span id="backup-status" class="status" role="status"></span>
+
+      <h3 data-i18n="backup.danger">Danger zone</h3>
+      <button id="wipe-all" class="danger" data-i18n="backup.wipe">Wipe all local Truncador data</button>
     </section>
 
     <!-- Lab: [!CADENCE:] Working Style Card + rollout note -->

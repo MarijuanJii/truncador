@@ -1,138 +1,206 @@
 /**
  * Truncador — content script (content.js)
  *
- * Passive context observer + clipboard helper. Zero dependencies.
- *  - Periodically estimates the visible conversation length on AI chat tabs
- *    and reports token counts to the background worker for the badge.
- *  - Handles "truncador:copy" messages from the background worker (used by
- *    Alt+Shift+C) and writes text to the clipboard via navigator.clipboard,
- *    which runs in the page's user-gesture context.
+ * Runs only on allowlisted AI hosts (manifest matches). Zero dependencies.
+ *  - Native-prototype value setter + bubbling InputEvent/insertText injection
+ *    so framework state (React/Vue/Angular) stays in sync.
+ *  - sessionStorage turn counter, 500ms SPA route watcher, MutationObserver
+ *    stream-completion detector, beforeunload crash-capture draft save.
+ *  - Message handlers: copy, capture latest checkpoint/summary (Alt+Shift+C),
+ *    insert/send [!CHECKPOINT] prompt (Alt+Shift+S).
+ * All dynamic DOM uses createElement/textContent — never innerHTML.
  */
 
 "use strict";
 
 (() => {
-  const ESTIMATE_INTERVAL_MS = 15000;
-  // ~4 chars per token is a reasonable heuristic for English/code chat text.
-  const CHARS_PER_TOKEN = 4;
+  const ROUTE_POLL_MS = 500;
+  const TURNS_KEY = "truncador:turns";
+  const DRAFT_KEY = "truncador:draft";
+  const redactor = globalThis.TruncadorRedactor || { redactString: (s) => s };
+  const protocol = globalThis.TruncadorProtocol || null;
+  const selectors = globalThis.TruncadorSelectors || null;
 
-  // Hosts we treat as AI chat surfaces worth measuring.
-  const CHAT_HOST_PATTERNS = [
-    /(^|\.)chatgpt\.com$/,
-    /(^|\.)chat\.openai\.com$/,
-    /(^|\.)claude\.ai$/,
-    /(^|\.)gemini\.google\.com$/,
-    /(^|\.)bard\.google\.com$/,
-    /(^|\.)copilot\.(microsoft|github)\.com$/,
-    /(^|\.)perplexity\.ai$/,
-    /(^|\.)grok\.com$/,
-    /(^|\.)x\.ai$/,
-    /(^|\.)deepseek\.com$/,
-    /(^|\.)poe\.com$/,
-    /(^|\.)localhost$/,
-    /(^|\.)127\.0\.0\.1$/,
-  ];
+  // --- Value injection --------------------------------------------------------
 
-  function isLikelyChatHost() {
-    const host = location.hostname;
-    return CHAT_HOST_PATTERNS.some((re) => re.test(host));
-  }
-
-  /** Select the main conversation container if we can identify one. */
-  function findConversationRoot() {
-    const selectors = [
-      "main",
-      "[role='main']",
-      "div.chat-messages",
-      "div[class*='conversation']",
-      "div[class*='messages']",
-      "body",
-    ];
-    for (const sel of selectors) {
-      const el = document.querySelector(sel);
-      if (el && (el.innerText || "").trim().length > 200) return el;
+  /** Native prototype setter so React/Vue see the change as a real input. */
+  function nativeSetValue(el, value) {
+    const proto = el instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : el instanceof HTMLInputElement
+        ? HTMLInputElement.prototype
+        : null;
+    if (proto) {
+      const desc = Object.getOwnPropertyDescriptor(proto, "value");
+      if (desc && desc.set) {
+        desc.set.call(el, value);
+        return;
+      }
     }
-    return null;
+    el.value = value;
   }
 
-  /** Estimate the token count of the visible conversation. */
-  function estimateTokens() {
-    const root = findConversationRoot();
-    const text = root ? root.innerText : document.body ? document.body.innerText : "";
-    if (!text) return 0;
-    return Math.round(text.length / CHARS_PER_TOKEN);
-  }
-
-  let lastReported = -1;
-
-  function reportEstimate() {
-    if (document.visibilityState !== "visible") return;
-    const tokens = estimateTokens();
-    // Only report when the estimate changes meaningfully (>5% delta).
-    if (lastReported >= 0 && Math.abs(tokens - lastReported) / Math.max(tokens, 1) < 0.05) {
-      return;
+  /** Inject text into the chat input using insertText / InputEvent. */
+  function injectPrompt(text) {
+    const input = selectors ? selectors.findInput(document) : document.querySelector("textarea");
+    if (!input) return false;
+    input.focus();
+    if (input.isContentEditable) {
+      // execCommand("insertText") keeps contenteditable frameworks in sync.
+      let ok = false;
+      try {
+        ok = document.execCommand("insertText", false, text);
+      } catch (err) {
+        ok = false;
+      }
+      if (!ok) input.textContent = text;
+    } else {
+      nativeSetValue(input, text);
     }
-    lastReported = tokens;
+    input.dispatchEvent(new InputEvent("input", {
+      bubbles: true, composed: true, inputType: "insertText", data: text,
+    }));
+    return true;
+  }
+
+  /** Click the send button if we can find one. */
+  function clickSend() {
+    const btn = selectors ? selectors.findSendButton(document) : null;
+    if (!btn) return false;
+    btn.click();
+    return true;
+  }
+
+  // --- Turn counter (sessionStorage) -------------------------------------------
+
+  function getTurns() {
+    const n = parseInt(sessionStorage.getItem(TURNS_KEY) || "0", 10);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function bumpTurns(delta) {
+    sessionStorage.setItem(TURNS_KEY, String(Math.max(0, getTurns() + delta)));
+    return getTurns();
+  }
+
+  // --- SPA route watcher (500ms location.pathname poll) --------------------------
+
+  let lastPath = location.pathname;
+  setInterval(() => {
+    if (location.pathname === lastPath) return;
+    lastPath = location.pathname;
+    bumpTurns(-getTurns()); // reset counter across conversation routes
     try {
-      chrome.runtime.sendMessage({ type: "truncador:context-estimate", tokens });
+      chrome.runtime.sendMessage({ type: "truncador:route-change", path: lastPath });
     } catch (err) {
-      // Extension context may be invalidated on reload; stop reporting.
+      /* extension context may be gone after reload */
+    }
+  }, ROUTE_POLL_MS);
+
+  // --- Stream-completion detector (MutationObserver) ------------------------------
+
+  let wasStreaming = false;
+  const observer = new MutationObserver(() => {
+    if (!selectors) return;
+    const streaming = selectors.isStreaming(document);
+    if (wasStreaming && !streaming) {
+      // Reply finished: count the turn and notify the worker for the badge.
+      bumpTurns(1);
+      try {
+        chrome.runtime.sendMessage({ type: "truncador:turn-complete", turns: getTurns() });
+      } catch (err) {
+        /* ignore */
+      }
+    }
+    wasStreaming = streaming;
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+
+  // --- Crash-capture draft save -----------------------------------------------------
+
+  function saveDraft() {
+    const input = selectors ? selectors.findInput(document) : null;
+    const text = input ? (input.value != null ? input.value : input.textContent) : "";
+    if (!text || !String(text).trim()) return;
+    try {
+      chrome.storage.local.set({
+        [DRAFT_KEY]: { text: redactor.redactString(String(text)), savedAt: Date.now(), url: location.href },
+      });
+    } catch (err) {
+      /* storage may be unavailable during teardown */
     }
   }
+  window.addEventListener("beforeunload", saveDraft);
 
-  let timer = null;
+  // --- Checkpoint capture ------------------------------------------------------------
 
-  function startObserving() {
-    if (timer != null) return;
-    reportEstimate();
-    timer = setInterval(reportEstimate, ESTIMATE_INTERVAL_MS);
+  function buildCheckpointSummary() {
+    const latest = selectors ? selectors.findLatestAssistantText(document) : "";
+    const head = `Truncador checkpoint — ${location.hostname}${location.pathname}`;
+    const body = latest ? `Last assistant turn:\n${latest.slice(0, 4000)}` : "(no assistant turn captured)";
+    return redactor.redactString(`${head}\nturns=${getTurns()}\n\n${body}`);
   }
 
-  function stopObserving() {
-    if (timer == null) return;
-    clearInterval(timer);
-    timer = null;
+  // --- Message handlers -----------------------------------------------------------------
+
+  async function copyToClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (err) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("aria-hidden", "true");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (e) {
+        ok = false;
+      }
+      ta.remove();
+      return ok;
+    }
   }
-
-  // Only observe on likely AI chat hosts to stay passive and quiet.
-  if (isLikelyChatHost()) startObserving();
-
-  document.addEventListener("visibilitychange", () => {
-    if (!isLikelyChatHost()) return;
-    if (document.visibilityState === "visible") startObserving();
-    else stopObserving();
-  });
-
-  // --- Clipboard helper ---------------------------------------------------------
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-    if (!msg || msg.type !== "truncador:copy") return;
+    if (!msg || typeof msg.type !== "string") return;
 
-    const text = typeof msg.text === "string" ? msg.text : "";
-    (async () => {
-      try {
-        await navigator.clipboard.writeText(text);
-        sendResponse({ ok: true });
-      } catch (err) {
-        // Fallback: hidden textarea + execCommand (deprecated but reliable).
-        let ok = false;
-        try {
-          const ta = document.createElement("textarea");
-          ta.value = text;
-          ta.setAttribute("aria-hidden", "true");
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          ok = document.execCommand("copy");
-          ta.remove();
-        } catch (e) {
-          ok = false;
-        }
-        sendResponse({ ok, fallback: true });
-      }
-    })();
+    if (msg.type === "truncador:copy") {
+      const text = redactor.redactString(typeof msg.text === "string" ? msg.text : "");
+      copyToClipboard(text).then((ok) => sendResponse({ ok }));
+      return true; // async response
+    }
 
-    return true; // keep the message channel open for async sendResponse
+    if (msg.type === "truncador:capture-checkpoint") {
+      const summary = buildCheckpointSummary();
+      sendResponse({ ok: true, text: summary, turns: getTurns() });
+      return false;
+    }
+
+    if (msg.type === "truncador:insert-prompt") {
+      let text = typeof msg.text === "string" ? msg.text : "";
+      if (protocol && msg.wrapFence) text = protocol.wrapSafeMarkdownFence(text);
+      const ok = injectPrompt(text);
+      if (ok && msg.send) clickSend();
+      sendResponse({ ok });
+      return false;
+    }
+
+    if (msg.type === "truncador:send-checkpoint") {
+      const tag = protocol ? protocol.tagFor("CHECKPOINT") : "[!CHECKPOINT]";
+      const ok = injectPrompt(tag);
+      sendResponse({ ok, sent: ok && clickSend() });
+      return false;
+    }
+
+    if (msg.type === "truncador:save-draft") {
+      saveDraft();
+      sendResponse({ ok: true });
+      return false;
+    }
   });
 })();

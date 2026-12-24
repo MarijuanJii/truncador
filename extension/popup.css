@@ -219,3 +219,57 @@ button.danger:hover { background: var(--danger); color: #fff; }
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* --- Preview Raw Payload drawer --------------------------------------------- */
+
+.preview-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  z-index: 10;
+}
+
+.preview-overlay[hidden] { display: none; }
+
+.preview-drawer {
+  width: 100%;
+  max-width: 380px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--bg);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.preview-head h2 { margin: 0; }
+
+.preview-payload {
+  flex: 1;
+  min-height: 180px;
+  max-height: 45vh;
+  overflow: auto;
+  margin: 6px 0;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+
+#preview-stats { margin: 0; }

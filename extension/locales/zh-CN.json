@@ -162,5 +162,10 @@
   "lab.cadenceEnable": "包含工作风格卡",
   "lab.cadencePlaceholder": "例如：精简 diff、测试优先、不顺手重构…",
   "lab.cadenceSave": "保存卡片",
-  "lab.cadenceSaved": "工作风格卡已保存（{{tokens}} token）。"
+  "lab.cadenceSaved": "工作风格卡已保存（{{tokens}} token）。",
+  "hud.title": "AI 覆盖已激活",
+  "hud.message": "AI 覆盖已激活——任务结束时将恢复为你保存的基线默认值。",
+  "hud.revertStop": "立即恢复并停止",
+  "hud.keepBaseline": "设为新基线",
+  "hud.reverted": "已恢复基线默认值"
 }

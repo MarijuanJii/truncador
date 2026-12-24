@@ -173,7 +173,11 @@
     D.on("save-checkpoint", "click", async () => { // Deep Save: full redacted local snapshot
       const name = $("cp-name").value.trim();
       if (!name) { D.setStatus($("checkpoint-status"), D.t("checkpoints.needName"), true); return; }
-      await persist(checkpointFromForm(name));
+      const cp = checkpointFromForm(name);
+      await persist(cp);
+      if (globalThis.TruncadorDeepSave) { // structured Deep Save schema (≤1,200 tokens, redacted)
+        globalThis.TruncadorDeepSave.saveDeepSave({ goal: name, doneCriteria: [cp.gotchas], nextAction: cp.added }, D).catch(() => {});
+      }
       for (const id of ["cp-name", "cp-project", "cp-added", "cp-changed", "cp-gotchas"]) $(id).value = "";
       D.setStatus($("checkpoint-status"), D.t("checkpoints.saved"));
       render();

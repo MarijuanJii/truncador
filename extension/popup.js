@@ -125,12 +125,14 @@
     d.stateless = $("stateless").checked;
     s.directives = d;
     await store.set({ [SETTINGS_KEY]: s });
+    if (globalThis.TruncadorOverrideHud) globalThis.TruncadorOverrideHud.onSettingsSaved(s);
   });
 
   on("rolling-turns", "change", async () => {
     const s = await getJson(SETTINGS_KEY, {});
     s.rollingTurns = parseInt($("rolling-turns").value, 10) || 0;
     await store.set({ [SETTINGS_KEY]: s });
+    if (globalThis.TruncadorOverrideHud) globalThis.TruncadorOverrideHud.onSettingsSaved(s);
   });
 
   on("rolling-save-now", "click", async () => {
@@ -307,6 +309,12 @@
     globalThis.TruncadorPopupPro.init({
       $, on, el, t, setStatus, copyText, getJson, store, buildPayload, handoffStatus, SETTINGS_KEY,
     });
+  }
+
+  // AI Override HUD: recover orphaned overrides on crash-reopen; keep baseline fresh.
+  if (globalThis.TruncadorOverrideHud) {
+    globalThis.TruncadorOverrideHud.init({ store, t, settingsKey: SETTINGS_KEY, sendKill: killTruncador })
+      .catch(() => {}); // HUD must never block popup boot
   }
 
   // Kick off all independent initializers (each handles its own errors).

@@ -162,5 +162,10 @@
   "lab.cadenceEnable": "Include Working Style Card",
   "lab.cadencePlaceholder": "e.g. Terse diffs, test-first, no drive-by refactors…",
   "lab.cadenceSave": "Save Card",
-  "lab.cadenceSaved": "Working Style Card saved ({{tokens}} tokens)."
+  "lab.cadenceSaved": "Working Style Card saved ({{tokens}} tokens).",
+  "hud.title": "AI Override Active",
+  "hud.message": "AI Override Active — Reverts to your saved baseline defaults when this task finishes.",
+  "hud.revertStop": "Revert & Stop Now",
+  "hud.keepBaseline": "Keep as New Baseline",
+  "hud.reverted": "Reverted to baseline defaults"
 }

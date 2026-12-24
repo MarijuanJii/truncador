@@ -1,0 +1,247 @@
+#!/usr/bin/env node
+/**
+ * Truncador — local orchestration daemon (runner/truncador-runner.mjs)
+ * v0.2.2 Pass 2: HTTP + SSE server bound to 127.0.0.1 only. Zero runtime npm
+ * dependencies (node:http, node:crypto, node:fs/promises, node:child_process).
+ *   - HMAC-SHA256 X-Truncador-Sig over `${ts}.${method}.${path}.${body}` with a
+ *     ≤60s replay window and timingSafeEqual comparison.
+ *   - Append-only audit.jsonl (rotates at 5 MB → audit.1.jsonl; last 50 events in RAM).
+ *   - Serialized FIFO mutex around Sentinel gate runs; idempotent dispatch via
+ *     idempotencyKey; 20s token-stall watchdog (AbortController); process-group
+ *     cleanup (detached spawn + process.kill(-pid)) on TRUNCADOR_KILL / shutdown.
+ */
+
+import { createServer } from "node:http";
+import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
+import { appendFile, mkdir, rename, stat } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createGate } from "./sentinel-gate.mjs";
+
+export const RUNNER_VERSION = "0.2.2-dev";
+export const DEFAULT_PORT = 4815;
+export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
+export const REPLAY_WINDOW_MS = 60_000;
+export const MAX_AUDIT_BYTES = 5 * 1024 * 1024; // rotate audit.jsonl at 5 MB
+export const AUDIT_RAM_EVENTS = 50;
+export const DEFAULT_WATCHDOG_MS = 20_000; // token-stall watchdog
+
+// --- HMAC auth -------------------------------------------------------------------
+
+/** Sign a request: HMAC-SHA256(secret, `${ts}.${method}.${path}.${body}`) hex. */
+export function signRequest(secret, ts, method, path, body = "") {
+  return createHmac("sha256", String(secret)).update(`${ts}.${method}.${path}.${body}`).digest("hex");
+}
+
+/** Verify X-Truncador-Sig + X-Truncador-Timestamp (≤60s replay window). */
+export function verifySignature(secret, headers, method, path, body = "") {
+  const sig = headers["x-truncador-sig"];
+  const ts = Number(headers["x-truncador-timestamp"]);
+  if (typeof sig !== "string" || !/^[0-9a-f]{64}$/i.test(sig) || !Number.isFinite(ts)) return false;
+  if (Math.abs(Date.now() - ts) > REPLAY_WINDOW_MS) return false; // replay window
+  const expected = Buffer.from(signRequest(secret, ts, method, path, body), "hex");
+  const actual = Buffer.from(sig, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+// --- Audit log ---------------------------------------------------------------------
+
+/** Append-only JSONL audit log: rotates at maxBytes → <name>.1.jsonl, RAM tail. */
+export class AuditLog {
+  constructor({ file, maxBytes = MAX_AUDIT_BYTES } = {}) {
+    if (!file) throw new Error("AuditLog: file is required");
+    this.file = file;
+    this.maxBytes = maxBytes;
+    this.ram = []; // last AUDIT_RAM_EVENTS events
+  }
+  async append(event) {
+    const rec = { at: new Date().toISOString(), ...event };
+    this.ram.push(rec);
+    while (this.ram.length > AUDIT_RAM_EVENTS) this.ram.shift();
+    const line = JSON.stringify(rec) + "\n";
+    try {
+      await mkdir(dirname(this.file), { recursive: true });
+      const st = await stat(this.file).catch(() => null);
+      if (st && st.size + Buffer.byteLength(line) > this.maxBytes) {
+        await rename(this.file, this.file.replace(/\.jsonl$/, ".1.jsonl")); // rotate once
+      }
+      await appendFile(this.file, line);
+    } catch (err) {
+      rec.auditError = String((err && err.message) || err); // never break the caller
+    }
+    return rec;
+  }
+  recent() { return [...this.ram]; }
+}
+
+// --- Serialized FIFO mutex -----------------------------------------------------------
+
+/** FIFO mutex: every call waits for all previously queued calls to settle. */
+export function createMutex() {
+  let tail = Promise.resolve();
+  return function run(fn) {
+    const result = tail.then(() => fn());
+    tail = result.catch(() => {}); // keep the chain alive after failures
+    return result;
+  };
+}
+
+// --- Tracked child processes (process groups + stall watchdog) ------------------------
+
+const tracked = new Set(); // live { proc, timer, ac } entries
+
+/** SIGKILL a whole process group (detached spawn ⇒ negative pid). */
+export function killGroup(proc) {
+  try { process.kill(-proc.pid, "SIGKILL"); } catch (err) { /* already gone */ }
+}
+
+/** Spawn `cmd args` in its own group; resolve { code, stdout, stderr, stalled }. */
+export function spawnTracked(cmd, args = [], { watchdogMs = DEFAULT_WATCHDOG_MS, onChunk } = {}) {
+  return new Promise((resolve) => {
+    const proc = spawn(cmd || process.execPath, args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const ac = new AbortController(); // stall signal handle
+    const entry = { proc, timer: null, ac };
+    tracked.add(entry);
+    let out = "", err = "", stalled = false;
+    const arm = () => { // re-arm the 20s token-stall watchdog on every chunk
+      clearTimeout(entry.timer);
+      entry.timer = setTimeout(() => { stalled = true; ac.abort(); killGroup(proc); }, watchdogMs);
+    };
+    proc.stdout.on("data", (d) => { out += d; if (onChunk) onChunk(String(d)); arm(); });
+    proc.stderr.on("data", (d) => { err += d; if (onChunk) onChunk(String(d)); arm(); });
+    const finish = (code) => {
+      clearTimeout(entry.timer);
+      tracked.delete(entry);
+      resolve({ code: Number.isFinite(code) ? code : 1, stdout: out, stderr: err, stalled });
+    };
+    proc.on("close", finish);
+    proc.on("error", (e) => { err += String((e && e.message) || e); finish(1); });
+    arm();
+  });
+}
+
+/** TRUNCADOR_KILL: SIGKILL every tracked process group. */
+export function killAllTracked() {
+  const n = tracked.size;
+  for (const entry of [...tracked]) { clearTimeout(entry.timer); entry.ac.abort(); killGroup(entry.proc); }
+  return n;
+}
+
+// --- HTTP + SSE server ------------------------------------------------------------------
+
+const send = (res, status, obj) => {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(body) });
+  res.end(body);
+};
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.on("data", (c) => { body += c; if (body.length > 1_000_000) reject(new Error("body too large")); });
+    req.on("end", () => resolve(body));
+    req.on("error", reject);
+  });
+}
+
+/**
+ * Create the runner. Options: { port, host, secret, auditDir, maxAuditBytes, watchdogMs }.
+ * port 0 → ephemeral (tests). Returns { server, listen, shutdown, audit, gate, secret, port }.
+ */
+export function createRunner(opts = {}) {
+  const host = opts.host || DEFAULT_HOST;
+  const port = Number.isFinite(opts.port) ? opts.port : DEFAULT_PORT;
+  const secret = opts.secret || randomBytes(32).toString("hex");
+  const watchdogMs = Number.isFinite(opts.watchdogMs) ? opts.watchdogMs : DEFAULT_WATCHDOG_MS;
+  const auditDir = opts.auditDir || join(dirname(fileURLToPath(import.meta.url)), "audit");
+  const audit = new AuditLog({ file: join(auditDir, "audit.jsonl"), maxBytes: opts.maxAuditBytes });
+  const mutex = createMutex();
+  const idempotency = new Map(); // idempotencyKey → settled result (bounded)
+  const sseClients = new Set();
+
+  const gate = createGate({
+    exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
+    onEvent: (e) => { audit.append(e); sseBroadcast("audit", e); },
+  });
+
+  function sseBroadcast(event, data) {
+    const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    for (const res of [...sseClients]) { try { res.write(frame); } catch (err) { sseClients.delete(res); } }
+  }
+
+  async function handleRun(payload, res) {
+    const key = payload && payload.idempotencyKey;
+    if (key && idempotency.has(key)) return send(res, 200, idempotency.get(key)); // idempotent replay
+    const result = await mutex(() => gate.runStep({
+      stepId: String((payload && payload.stepId) || "step"),
+      diffSignature: String((payload && payload.diffSignature) || ""),
+      command: (payload && payload.command) || [process.execPath, "-e", "process.exit(0)"],
+    }));
+    if (key) {
+      if (idempotency.size >= 500) idempotency.delete(idempotency.keys().next().value);
+      idempotency.set(key, result);
+    }
+    await audit.append({ type: "run", stepId: result.stepId, status: result.status });
+    sseBroadcast("run", result);
+    send(res, 200, result);
+  }
+
+  const server = createServer(async (req, res) => {
+    let body = "";
+    try {
+      const url = new URL(req.url || "/", `http://${req.headers.host || host}`);
+      if (req.method !== "GET" && req.method !== "HEAD") body = await readBody(req);
+      if (!verifySignature(secret, req.headers, req.method, url.pathname, body)) {
+        await audit.append({ type: "auth-reject", method: req.method, path: url.pathname });
+        return send(res, 401, { error: "BAD_SIGNATURE" });
+      }
+      if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { ok: true, version: RUNNER_VERSION });
+      if (req.method === "GET" && url.pathname === "/audit") return send(res, 200, { events: audit.recent() });
+      if (req.method === "GET" && url.pathname === "/events") { // SSE stream
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+        res.write(`event: hello\ndata: ${JSON.stringify({ version: RUNNER_VERSION })}\n\n`);
+        sseClients.add(res);
+        req.on("close", () => sseClients.delete(res));
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/run") {
+        let payload = {};
+        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        return await handleRun(payload, res);
+      }
+      if (req.method === "POST" && url.pathname === "/kill") { // TRUNCADOR_KILL
+        const killed = killAllTracked();
+        await audit.append({ type: "TRUNCADOR_KILL", killed });
+        sseBroadcast("kill", { killed });
+        return send(res, 200, { ok: true, killed });
+      }
+      return send(res, 404, { error: "NOT_FOUND" });
+    } catch (err) {
+      return send(res, 500, { error: String((err && err.message) || err) });
+    }
+  });
+
+  return {
+    server, secret, audit, gate,
+    get port() { const a = server.address(); return a && typeof a === "object" ? a.port : port; },
+    listen() { return new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, () => resolve(server)); }); },
+    async shutdown() {
+      killAllTracked(); // process-group cleanup on daemon shutdown
+      for (const res of [...sseClients]) { try { res.end(); } catch (err) { /* gone */ } }
+      sseClients.clear();
+      await new Promise((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+// --- CLI entry (guarded so `node --test` never starts a server) --------------------------
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT) });
+  await runner.listen();
+  console.log(`truncador-runner v${RUNNER_VERSION} listening on http://${DEFAULT_HOST}:${runner.port}`);
+  console.log(`TRUNCADOR_SECRET=${runner.secret}`);
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await runner.shutdown(); process.exit(0); });
+}

@@ -6,20 +6,59 @@
   <title>Truncador</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
-<body>
+<body class="mode-simple">
   <header class="topbar">
-    <h1>Truncador <span class="version">v0.2.0-dev</span></h1>
+    <h1>Truncador <span class="version version-badge">v0.2.1-dev Preview</span></h1>
     <p class="tagline" data-i18n="app.tagline">Local-first context compression &amp; handoffs</p>
   </header>
 
-  <nav class="tabs" role="tablist">
+  <div id="badge-note" class="badge-note" role="status">
+    <span data-i18n="badge.note">Core engine active — Pro &amp; Local Grid features rolling out incrementally.</span>
+    <button id="note-dismiss" class="cp-delete" data-i18n-title="badge.dismiss" title="Dismiss note">✕</button>
+  </div>
+
+  <div class="mode-switch" role="group" aria-label="UI mode">
+    <button id="mode-simple" class="mode-btn active" data-i18n="mode.simple">Simple</button>
+    <button id="mode-pro" class="mode-btn" data-i18n="mode.pro">Pro</button>
+  </div>
+
+  <!-- ============ Simple mode: 4 clean controls ============ -->
+  <section id="simple-view" class="panel active">
+    <label for="simple-target" data-i18n="simple.targetAi">Target AI</label>
+    <select id="simple-target">
+      <option value="chatgpt" data-i18n="target.chatgpt">ChatGPT</option>
+      <option value="claude" data-i18n="target.claude">Claude</option>
+      <option value="gemini" data-i18n="target.gemini">Gemini</option>
+      <option value="deepseek" data-i18n="target.deepseek">DeepSeek</option>
+      <option value="other" data-i18n="target.other">Other / local model</option>
+    </select>
+
+    <label for="simple-depth" data-i18n="simple.depth">Checkpoint Depth</label>
+    <select id="simple-depth">
+      <option value="compact" data-i18n="depth.compact">Compact — essentials only</option>
+      <option value="standard" selected data-i18n="depth.standard">Standard — delta + gotchas</option>
+      <option value="deep" data-i18n="depth.deep">Deep — full context gap checklist</option>
+    </select>
+
+    <label for="simple-scratch" data-i18n="simple.scratch">Project Scratchpad</label>
+    <textarea id="simple-scratch" rows="6" data-i18n-placeholder="simple.scratchPlaceholder" placeholder="Jot decisions, snippets, or your next prompt… autosaved redacted."></textarea>
+
+    <div class="row">
+      <button id="simple-copy-inject" class="primary" data-i18n="simple.copyInject">Copy / Inject Handoff</button>
+      <button id="simple-preview" data-i18n="preview.open">Preview Raw Payload</button>
+    </div>
+    <span id="simple-status" class="status" role="status"></span>
+  </section>
+
+  <!-- ============ Pro mode: main tabs ============ -->
+  <nav class="tabs pro-only" role="tablist">
     <button class="tab active" data-tab="profile" role="tab" aria-selected="true" data-i18n="tab.profile">Profile</button>
     <button class="tab" data-tab="checkpoints" role="tab" aria-selected="false" data-i18n="tab.checkpoints">Checkpoints</button>
     <button class="tab" data-tab="backup" role="tab" aria-selected="false" data-i18n="tab.backup">Backup</button>
   </nav>
 
   <!-- ============ Profile tab ============ -->
-  <section id="tab-profile" class="panel active">
+  <section id="tab-profile" class="panel pro-only">
     <h2 data-i18n="profile.title">Global Profile</h2>
     <p class="hint" data-i18n="profile.hint">Saved locally in <code>chrome.storage.local</code>. Included in every handoff.</p>
 
@@ -50,7 +89,7 @@
   </section>
 
   <!-- ============ Checkpoints tab ============ -->
-  <section id="tab-checkpoints" class="panel">
+  <section id="tab-checkpoints" class="panel pro-only">
     <h2 data-i18n="checkpoints.title">Project Checkpoints</h2>
 
     <label for="cp-name" data-i18n="checkpoints.name">Checkpoint name</label>
@@ -105,27 +144,14 @@
     <ul id="checkpoint-list" class="checkpoint-list"></ul>
 
     <div class="row">
-      <button id="copy-handoff" class="primary" data-i18n="checkpoints.copyHandoff">Copy Full Handoff</button>
+      <button id="copy-handoff" class="primary" data-i18n="checkpoints.copyHandoff">Copy Full Handoff (Global + Architect + Checkpoint)</button>
       <button id="preview-open" data-i18n="preview.open">Preview Raw Payload</button>
     </div>
     <span id="handoff-status" class="status" role="status"></span>
-
-    <h3 data-i18n="snooze.title">Snooze</h3>
-    <div class="row">
-      <button id="snooze-15m" data-i18n="snooze.15m">Snooze (15m)</button>
-      <button id="snooze-tab" data-i18n="snooze.tab">This Tab</button>
-      <button id="snooze-off" data-i18n="snooze.off">Off</button>
-      <span id="snooze-status" class="status" role="status"></span>
-    </div>
-
-    <div class="row">
-      <button id="enable-site" data-i18n="site.enable">Enable on Current Site</button>
-      <span id="site-status" class="status" role="status"></span>
-    </div>
   </section>
 
   <!-- ============ Backup tab ============ -->
-  <section id="tab-backup" class="panel">
+  <section id="tab-backup" class="panel pro-only">
     <h2 data-i18n="backup.title">JSON Backup</h2>
     <p class="hint" data-i18n="backup.hint">Exports are secret-redacted automatically before saving.</p>
 
@@ -139,6 +165,133 @@
     <h3 data-i18n="backup.danger">Danger zone</h3>
     <button id="wipe-all" class="danger" data-i18n="backup.wipe">Wipe all local Truncador data</button>
   </section>
+
+  <!-- ============ Pro drawer: 4 tabs ============ -->
+  <div id="pro-drawer" class="pro-only">
+    <nav class="tabs pro-tabs" role="tablist">
+      <button class="pro-tab active" data-ptab="presets" role="tab" aria-selected="true" data-i18n="pro.presets">Presets</button>
+      <button class="pro-tab" data-ptab="checkpoints" role="tab" aria-selected="false" data-i18n="pro.checkpoints">Checkpoints</button>
+      <button class="pro-tab" data-ptab="bridge" role="tab" aria-selected="false" data-i18n="pro.bridge">Bridge</button>
+      <button class="pro-tab" data-ptab="lab" role="tab" aria-selected="false" data-i18n="pro.lab">Lab</button>
+    </nav>
+
+    <!-- Presets: STEP_CONFIG axes + locks, CRITIQUE stance, ROADMAP -->
+    <section id="ptab-presets" class="panel pro-panel active">
+      <h2 data-i18n="presets.title">Step Config Preset</h2>
+      <p class="hint" data-i18n="presets.hint">Locked axes (🔒) survive later overrides and travel with every handoff.</p>
+
+      <label for="preset-persona" data-i18n="presets.persona">Persona</label>
+      <div class="row axis-row">
+        <select id="preset-persona"></select>
+        <label class="checkbox-row lock-row"><input id="lock-persona" type="checkbox" /><span>🔒</span></label>
+      </div>
+
+      <label for="preset-mod" data-i18n="presets.mod">Mode</label>
+      <div class="row axis-row">
+        <select id="preset-mod"></select>
+        <label class="checkbox-row lock-row"><input id="lock-mod" type="checkbox" /><span>🔒</span></label>
+      </div>
+
+      <label for="preset-depth" data-i18n="presets.depth">Depth</label>
+      <div class="row axis-row">
+        <select id="preset-depth"></select>
+        <label class="checkbox-row lock-row"><input id="lock-depth" type="checkbox" /><span>🔒</span></label>
+      </div>
+
+      <div class="row">
+        <button id="preset-apply" class="primary" data-i18n="presets.apply">Apply Preset</button>
+        <span id="preset-status" class="status" role="status"></span>
+      </div>
+
+      <h3 data-i18n="presets.critique">Co-Design Critic</h3>
+      <p class="hint" data-i18n="presets.critiqueHint">Attach a critique stance ([!CRITIQUE:]) to every handoff.</p>
+      <select id="critique-stance">
+        <option value="" data-i18n="presets.critiqueOff">Off</option>
+        <option value="Supportive Hardening" data-i18n="presets.stance.supportive">Supportive Hardening</option>
+        <option value="Balanced Critic" data-i18n="presets.stance.balanced">Balanced Critic</option>
+        <option value="Devil's Advocate" data-i18n="presets.stance.devil">Devil's Advocate</option>
+      </select>
+
+      <label class="checkbox-row">
+        <input id="roadmap-toggle" type="checkbox" />
+        <span data-i18n="presets.roadmap">Roadmap Architect prompt ([!ROADMAP])</span>
+      </label>
+    </section>
+
+    <!-- Checkpoints: quick capture -->
+    <section id="ptab-checkpoints" class="panel pro-panel">
+      <h2 data-i18n="qcp.title">Quick Capture</h2>
+      <p class="hint" data-i18n="qcp.hint">Move the Simple-mode scratchpad into a checkpoint draft in one step.</p>
+
+      <label for="qc-depth" data-i18n="checkpoints.depth">Depth</label>
+      <select id="qc-depth">
+        <option value="compact" data-i18n="depth.compact">Compact — essentials only</option>
+        <option value="standard" selected data-i18n="depth.standard">Standard — delta + gotchas</option>
+        <option value="deep" data-i18n="depth.deep">Deep — full context gap checklist</option>
+      </select>
+
+      <div class="row">
+        <button id="qc-capture-scratch" class="primary" data-i18n="qcp.captureScratch">Capture Scratchpad as Checkpoint Draft</button>
+      </div>
+      <span id="qc-status" class="status" role="status"></span>
+    </section>
+
+    <!-- Bridge: inject options, snooze, site enable -->
+    <section id="ptab-bridge" class="panel pro-panel">
+      <h2 data-i18n="bridge.title">Handoff Bridge</h2>
+      <p class="hint" data-i18n="bridge.hint">How payloads reach the target AI tab.</p>
+
+      <label for="bridge-target" data-i18n="bridge.target">Target AI</label>
+      <select id="bridge-target">
+        <option value="chatgpt" data-i18n="target.chatgpt">ChatGPT</option>
+        <option value="claude" data-i18n="target.claude">Claude</option>
+        <option value="gemini" data-i18n="target.gemini">Gemini</option>
+        <option value="deepseek" data-i18n="target.deepseek">DeepSeek</option>
+        <option value="other" data-i18n="target.other">Other / local model</option>
+      </select>
+
+      <label class="checkbox-row">
+        <input id="bridge-wrapfence" type="checkbox" checked />
+        <span data-i18n="bridge.wrapFence">Wrap injected text in a safe fence</span>
+      </label>
+      <label class="checkbox-row">
+        <input id="bridge-sendnow" type="checkbox" />
+        <span data-i18n="bridge.sendNow">Send immediately after inject</span>
+      </label>
+
+      <h3 data-i18n="snooze.title">Snooze</h3>
+      <div class="row">
+        <button id="snooze-15m" data-i18n="snooze.15m">Snooze (15m)</button>
+        <button id="snooze-tab" data-i18n="snooze.tab">This Tab</button>
+        <button id="snooze-off" data-i18n="snooze.off">Off</button>
+        <span id="snooze-status" class="status" role="status"></span>
+      </div>
+
+      <div class="row">
+        <button id="enable-site" data-i18n="site.enable">Enable on Current Site</button>
+        <span id="site-status" class="status" role="status"></span>
+      </div>
+    </section>
+
+    <!-- Lab: [!CADENCE:] Working Style Card + rollout note -->
+    <section id="ptab-lab" class="panel pro-panel">
+      <h2 data-i18n="lab.title">Lab</h2>
+      <p class="hint" data-i18n="lab.gridNote">Local Grid is rolling out incrementally — nothing to configure yet.</p>
+
+      <h3 data-i18n="lab.cadence">Working Style Card ([!CADENCE:])</h3>
+      <p class="hint" data-i18n="lab.cadenceHint">Opt-in, ≤90 tokens. Travels with handoffs when enabled.</p>
+      <label class="checkbox-row">
+        <input id="cadence-enable" type="checkbox" />
+        <span data-i18n="lab.cadenceEnable">Include Working Style Card</span>
+      </label>
+      <textarea id="cadence-card" rows="3" data-i18n-placeholder="lab.cadencePlaceholder" placeholder="e.g. Terse diffs, test-first, no drive-by refactors…"></textarea>
+      <div class="row">
+        <span id="cadence-count" class="count"></span>
+        <button id="cadence-save" data-i18n="lab.cadenceSave">Save Card</button>
+        <span id="cadence-status" class="status" role="status"></span>
+      </div>
+    </section>
+  </div>
 
   <!-- ============ Preview Raw Payload drawer ============ -->
   <div id="preview-overlay" class="preview-overlay" hidden>
@@ -165,6 +318,7 @@
   <script src="redactor.js"></script>
   <script src="protocol.js"></script>
   <script src="i18n.js"></script>
+  <script src="popup-pro.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

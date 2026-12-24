@@ -217,13 +217,33 @@
     return lines.join("\n");
   }
 
+  /** Directive lines from saved settings: STEP_CONFIG / CRITIQUE / ROADMAP / CADENCE. */
+  function buildDirectiveSection(settings) {
+    const P = globalThis.TruncadorProtocol;
+    if (!P) return "";
+    const d = (settings && settings.directives) || {};
+    const lines = [];
+    const v = P.validateStepAxes(d.stepConfig);
+    if (v.valid && Object.keys(v.axes).length) lines.push(P.formatStepConfig(v.axes));
+    if (d.critique) { try { lines.push(P.formatCritique(d.critique)); } catch (err) {} }
+    if (d.roadmap) lines.push(P.tagFor("ROADMAP"));
+    const cad = d.cadence;
+    if (cad && cad.enabled && cad.card) lines.push(P.formatCadence(cad.card));
+    return lines.join("\n\n");
+  }
+
   /** Build the exact payload + redaction stats for preview/copy/inject. */
   async function buildPayload() {
     const profile = await getJson(PROFILE_KEY, null);
+    const settings = await getJson(SETTINGS_KEY, {});
     const checkpoints = await getJson(CHECKPOINTS_KEY, []);
     const cp = checkpoints.find((c) => c.id === selectedCheckpointId) || [...checkpoints].sort((a, b) => b.createdAt - a.createdAt)[0];
     const sections = [buildGlobalSection(profile)];
     if (profile && profile.architectMode) sections.push("## Architect Mode Rules\n- 3-Strike Escalation: after 3 failed attempts, re-read the error and root cause.\n- git diff-first: inspect uncommitted state before proposing changes.");
+    const draft = $("draft-vault").value.trim();
+    if (draft) sections.push(`## Prompt Draft\n${draft}`);
+    const directives = buildDirectiveSection(settings);
+    if (directives) sections.push(directives);
     sections.push(buildCapturePrompt(cp));
     const text = sections.join("\n\n");
     return TruncadorRedactor.redact(globalThis.TruncadorProtocol ? TruncadorProtocol.mergePromptCheckpoint(text, "") : text);
@@ -232,56 +252,12 @@
   const handoffStatus = (ok) => setStatus($("handoff-status"), ok ? t("checkpoints.handoffCopied") : t("checkpoints.clipboardBlocked"), !ok);
 
   on("copy-handoff", "click", async () => { handoffStatus(await copyText((await buildPayload()).redactedText)); });
-  // --- Preview Raw Payload drawer --------------------------------------------------------------
-
-  async function openPreview() {
-    const p = await buildPayload();
-    $("preview-payload").textContent = p.redactedText; // textContent only, never innerHTML
-    $("preview-stats").textContent = p.redactionCount > 0 ? t("preview.stats", { count: p.redactionCount, rules: p.matchedRules.join(", ") }) : t("preview.clean");
-    $("preview-overlay").hidden = false;
-  }
-
-  on("preview-open", "click", openPreview);
-  on("preview-close", "click", () => { $("preview-overlay").hidden = true; });
-  on("preview-copy", "click", async () => { handoffStatus(await copyText($("preview-payload").textContent)); });
-  on("preview-inject", "click", async () => {
-    try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      await chrome.tabs.sendMessage(tab.id, { type: "truncador:insert-prompt", text: $("preview-payload").textContent, wrapFence: true, send: false });
-      setStatus($("handoff-status"), t("draft.copied"));
-    } catch (err) {
-      setStatus($("handoff-status"), t("site.denied"), true);
-    }
-  });
-  // --- Snooze -----------------------------------------------------------------------------------
-
-  async function snooze(mode, statusKey, vars) {
-    const res = await chrome.runtime.sendMessage({ type: "truncador:snooze", mode });
-    setStatus($("snooze-status"), res && res.active ? (vars ? t(statusKey, vars) : t(statusKey)) : t("snooze.cleared"));
-  }
-
-  on("snooze-15m", "click", () =>
-    snooze("15m", "snooze.active", { time: new Date(Date.now() + 15 * 60 * 1000).toLocaleTimeString() }));
-  on("snooze-tab", "click", () => snooze("tab", "snooze.tabActive"));
-  on("snooze-off", "click", () => snooze("off", "snooze.cleared"));
-  // --- Enable on Current Site (optional_host_permissions) ------------------------------------------
-
-  on("enable-site", "click", async () => {
-    try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      const url = new URL(tab.url); const origin = `${url.protocol}//${url.host}/*`;
-      const granted = await chrome.permissions.request({ origins: [origin] });
-      setStatus($("site-status"), granted ? t("site.enabled", { origin }) : t("site.denied"), !granted);
-    } catch (err) {
-      setStatus($("site-status"), t("site.denied"), true);
-    }
-  });
   // --- Backup ----------------------------------------------------------------------------------------
 
   on("export-backup", "click", async () => {
     const data = await store.get(null);
     const backup = TruncadorRedactor.redactDeep({
-      app: "truncador", version: "0.2.0-dev", exportedAt: new Date().toISOString(), data,
+      app: "truncador", version: "0.2.1-dev", exportedAt: new Date().toISOString(), data,
     }).value;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -337,6 +313,13 @@
     try { i18n = await TruncadorI18n.init(); } catch (err) { i18n = TruncadorI18n.createI18n({}, {}, "en"); }
     i18n.applyI18n(document);
     $("reply-lang").textContent = t("footer.replyIn", { lang: i18n.lang });
+  }
+
+  // Hand UI-extension hooks to popup-pro.js (Simple/Pro modes, drawer, presets).
+  if (globalThis.TruncadorPopupPro) {
+    globalThis.TruncadorPopupPro.init({
+      $, on, el, t, setStatus, copyText, getJson, store, buildPayload, handoffStatus, SETTINGS_KEY,
+    });
   }
 
   // Kick off all independent initializers (each handles its own errors).

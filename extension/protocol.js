@@ -3,15 +3,17 @@
  *
  * Zero-dependency, dual-environment module (browser global + Node export).
  * Defines the canonical command prefix/tags, the 3-axis STEP_CONFIG parser
- * with independent axis locks, the dynamic backtick fence sanitizer, and the
- * Prompt + Checkpoint merger. Wire tags are ALWAYS English regardless of UI
- * language — i18n only touches human-facing labels.
+ * with independent axis locks and closed-enum validation, Co-Design Critic
+ * ([!CRITIQUE: stance=...]), Roadmap Architect ([!ROADMAP]) prompts, the
+ * [!CADENCE:] Working Style Card (<=90 tokens), the dynamic backtick fence
+ * sanitizer, and the Prompt + Checkpoint merger. Wire tags are ALWAYS English
+ * regardless of UI language — i18n only touches human-facing labels.
  */
 
 (function (global) {
   "use strict";
 
-  const VERSION = "0.2.0-dev";
+  const VERSION = "0.2.1-dev";
 
   // Configurable command prefix. "[!" is canonical; "::" and "@trunc:" are
   // accepted alternatives for hosts/teams that prefer them.
@@ -28,12 +30,33 @@
     { name: "DROP", colon: true },
     { name: "ROLE", colon: true },
     { name: "STEP_CONFIG", colon: true },
+    { name: "CADENCE", colon: true },
     { name: "ROADMAP", colon: false },
-    { name: "CRITIQUE", colon: false },
+    { name: "CRITIQUE", colon: true },
     { name: "CHECKPOINT", colon: false },
   ];
 
   const STEP_AXES = ["persona", "mod", "depth"];
+
+  // Closed enums for the STEP_CONFIG axes. Values are matched case- and
+  // separator-insensitively, then normalized to these canonical spellings.
+  const STEP_ENUMS = {
+    persona: ["Architect", "Workhorse", "Reviewer", "Devils_Advocate", "Teacher"],
+    mod: ["Terse", "Standard", "Pragmatic_Ship", "Adversarial", "Creative_Lateral"],
+    depth: ["Compact", "Standard", "Deep", "Exhaustive"],
+  };
+
+  // Co-Design Critic stances and Roadmap Architect phases (wire English).
+  const CRITIQUE_STANCES = ["Supportive Hardening", "Balanced Critic", "Devil's Advocate"];
+  const ROADMAP_PHASES = [
+    "Phase 1 — Milestone & scope",
+    "Phase 2 — Architecture sketch",
+    "Phase 3 — Risks & sequencing",
+    "Phase 4 — Validation plan",
+  ];
+
+  // Working Style Card budget: hard cap so cadence never bloats a handoff.
+  const CADENCE_MAX_TOKENS = 90;
 
   function setPrefix(prefix) {
     if (typeof prefix !== "string" || !ALLOWED_PREFIXES.includes(prefix)) {
@@ -112,6 +135,86 @@
     return parts.length ? `${currentPrefix}STEP_CONFIG: ${parts.join(" ")}]` : "";
   }
 
+  // --- Closed-enum validation for STEP_CONFIG axes ---------------------------
+
+  /** Canonical enum value for an axis, or null. Case/separator-insensitive. */
+  function canonicalAxisValue(axis, raw) {
+    const allowed = STEP_ENUMS[axis];
+    if (!allowed) return null;
+    const norm = String(raw == null ? "" : raw).trim().toLowerCase().replace(/[\s-]+/g, "_");
+    return allowed.find((v) => v.toLowerCase() === norm) || null;
+  }
+
+  /** Validate an axis map {axis:{value,locked}} against the closed enums. */
+  function validateStepAxes(axes) {
+    const errors = [];
+    const clean = {};
+    for (const axis of STEP_AXES) {
+      const a = axes && axes[axis];
+      if (!a || !a.value) continue;
+      const value = canonicalAxisValue(axis, a.value);
+      if (!value) errors.push(`${axis}=${a.value}`);
+      else clean[axis] = { value, locked: Boolean(a.locked) };
+    }
+    return { valid: errors.length === 0, axes: clean, errors };
+  }
+
+  // --- Co-Design Critic ([!CRITIQUE: stance=...]) ----------------------------
+
+  /** Canonical `[!CRITIQUE: stance=...]` directive line; throws on bad stance. */
+  function formatCritique(stance) {
+    const s = String(stance == null ? "" : stance).trim().toLowerCase();
+    const match = CRITIQUE_STANCES.find((c) => c.toLowerCase() === s);
+    if (!match) {
+      throw new Error(`Unknown critique stance "${stance}" (allowed: ${CRITIQUE_STANCES.join(" | ")})`);
+    }
+    return `${currentPrefix}CRITIQUE: stance=${match}]`;
+  }
+
+  /** Extract the stance from a `[!CRITIQUE: stance=...]` tag, or null. */
+  function parseCritiqueStance(text) {
+    const m = String(text == null ? "" : text).match(/\[!CRITIQUE:\s*stance=([^\]]+)\]/);
+    return m ? m[1].trim() : null;
+  }
+
+  /** Critique directive plus a short reviewer instruction for the target AI. */
+  function buildCritiqueDirective(stance) {
+    const tag = formatCritique(stance); // validates first
+    return `${tag}\nReview the handoff from this stance: list concrete risks and gaps, then one hardening suggestion per finding.`;
+  }
+
+  // --- Roadmap Architect ([!ROADMAP]) -----------------------------------------
+
+  /** Structured phased milestone / architecture-planning prompt. */
+  function buildRoadmapPrompt(goal) {
+    const g = String(goal == null ? "" : goal).trim();
+    const lines = [tagFor("ROADMAP"), "Act as Roadmap Architect and produce a phased plan:"];
+    if (g) lines.push(`Goal: ${g}`);
+    for (const phase of ROADMAP_PHASES) lines.push(`- ${phase}`);
+    lines.push("End with the single riskiest assumption and how to test it first.");
+    return lines.join("\n");
+  }
+
+  // --- [!CADENCE:] Working Style Card (<=90 tokens, opt-in) -------------------
+
+  /** Rough token estimate: whitespace-separated words. */
+  function countTokens(text) {
+    return String(text == null ? "" : text).trim().split(/\s+/).filter(Boolean).length;
+  }
+
+  /** Clamp a working-style card to its first CADENCE_MAX_TOKENS tokens. */
+  function clampCadence(text, max = CADENCE_MAX_TOKENS) {
+    const words = String(text == null ? "" : text).trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, max).join(" ");
+  }
+
+  /** Render an enabled Working Style Card as a `[!CADENCE:]` block, or "". */
+  function formatCadence(card) {
+    const body = clampCadence(card);
+    if (!body) return "";
+    return `${tagFor("CADENCE")}\nWorking style: ${body}`;
+  }
+
   // --- Dynamic backtick fence sanitizer --------------------------------------
 
   /** Length of the longest run of consecutive backticks in `text`. */
@@ -168,12 +271,25 @@
     ALLOWED_PREFIXES,
     TAGS,
     STEP_AXES,
+    STEP_ENUMS,
+    CRITIQUE_STANCES,
+    ROADMAP_PHASES,
+    CADENCE_MAX_TOKENS,
     setPrefix,
     getPrefix,
     tagFor,
     parseStepConfig,
     mergeStepConfig,
     formatStepConfig,
+    canonicalAxisValue,
+    validateStepAxes,
+    formatCritique,
+    parseCritiqueStance,
+    buildCritiqueDirective,
+    buildRoadmapPrompt,
+    countTokens,
+    clampCadence,
+    formatCadence,
     maxBacktickRun,
     wrapSafeMarkdownFence,
     unwrapSafeMarkdownFence,

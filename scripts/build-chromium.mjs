@@ -27,6 +27,11 @@ await cp(src, out, { recursive: true });
 
 const manifestPath = join(out, "manifest.json");
 const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+const rawVersion = manifest.version;
+if (rawVersion.includes("-")) {
+  manifest.version = rawVersion.split("-")[0];
+  manifest.version_name = rawVersion;
+}
 
 // 1. Service worker background.
 if (manifest.background?.scripts) {
@@ -64,7 +69,7 @@ if (manifest.browser_specific_settings || manifest.sidebar_action) {
 // Package dist-chromium/ → dist-releases/truncador-chromium-v<version>.zip
 const releases = join(root, "dist-releases");
 await mkdir(releases, { recursive: true });
-const zipName = `truncador-chromium-v${manifest.version}.zip`;
+const zipName = `truncador-chromium-v${rawVersion}.zip`;
 const entries = await collectFiles(out);
 const zipPath = join(releases, zipName);
 await writeFile(zipPath, createZip(entries));
@@ -80,5 +85,5 @@ lines = lines.filter((l) => !l.endsWith(`  ${zipName}`));
 lines.push(`${hash}  ${zipName}`);
 await writeFile(sumsPath, lines.sort().join("\n") + "\n");
 
-console.log(`build-chromium: dist-chromium/ ready (Truncador v${manifest.version})`);
+console.log(`build-chromium: dist-chromium/ ready (Truncador v${rawVersion})`);
 console.log(`build-chromium: ${zipName} (${entries.length} files) sha256=${hash.slice(0, 16)}…`);

@@ -15,6 +15,10 @@
   const REDACTED = "[REDACTED]";
   const GUEST = "Guest";
 
+  // Redaction tiers: "local" (default — secrets, keys, home paths) and
+  // "cloud" (adds PII/network identifiers for anything leaving the machine).
+  const TIERS = ["local", "cloud"];
+
   // Ordered most-specific first so overlapping patterns don't leave residue.
   // Each rule may define a `replacer(match, ...groups)` to preserve structure.
   const REDACTION_RULES = [
@@ -75,21 +79,61 @@
       pattern: /(\\Users\\)(?!Guest\\)[A-Za-z0-9._-]+(?=\\)/gi,
       replacer: (match, lead) => `${lead}${GUEST}`,
     },
+
+    // --- Cloud-tier rules: applied only for redact(text, { tier: "cloud" }) --
+    {
+      // Tailscale/CGNAT range 100.64.0.0/10 — listed before generic IPv4 so
+      // matchedRules can distinguish it.
+      name: "tailscale-ip",
+      tier: "cloud",
+      pattern: /\b100\.(?:6[4-9]|[7-9]\d|1\d{2}|12[0-7])\.\d{1,3}\.\d{1,3}\b/g,
+    },
+    {
+      name: "ipv4-address",
+      tier: "cloud",
+      pattern: /\b(?:\d{1,3}\.){3}\d{1,3}\b/g,
+    },
+    {
+      // IPv6 (full + compressed forms). Lookarounds keep C++ scope
+      // resolution ("std::vector") and longer tokens from partial matches.
+      name: "ipv6-address",
+      tier: "cloud",
+      pattern: /(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|(?<![0-9A-Fa-f:])(?:(?:[0-9A-Fa-f]{1,4}:){1,6})?(?::{1,2})(?:[0-9A-Fa-f]{1,4})?(?![0-9A-Fa-f:])/g,
+    },
+    {
+      name: "email-address",
+      tier: "cloud",
+      pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+    },
+    {
+      name: "internal-hostname",
+      tier: "cloud",
+      pattern: /\b[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9-]+)*\.(?:internal|local|lan|corp|home\.arpa)\b/gi,
+    },
+    {
+      name: "uuid",
+      tier: "cloud",
+      pattern: /\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g,
+    },
   ];
 
   /**
    * Redact all known secret patterns from a string and report stats.
    * @param {string} text
+   * @param {{ tier?: "local"|"cloud" }} [options] "cloud" adds PII/network rules.
    * @returns {{ redactedText: *, redactionCount: number, matchedRules: string[] }}
    */
-  function redact(text) {
+  function redact(text, options) {
     if (typeof text !== "string" || text.length === 0) {
       return { redactedText: text, redactionCount: 0, matchedRules: [] };
     }
+    const opts = options || {};
+    const tier = TIERS.includes(opts.tier) ? opts.tier : "local";
     let out = text;
     let redactionCount = 0;
     const matchedRules = [];
     for (const rule of REDACTION_RULES) {
+      if (rule.tier === "cloud" && tier !== "cloud") continue;
       let hits = 0;
       out = out.replace(rule.pattern, (...args) => {
         hits += 1;
@@ -103,24 +147,25 @@
     return { redactedText: out, redactionCount, matchedRules };
   }
 
-  /** Convenience: redacted string only. */
-  function redactString(text) {
-    return redact(text).redactedText;
+  /** Convenience: redacted string only (options forwarded, e.g. { tier }). */
+  function redactString(text, options) {
+    return redact(text, options).redactedText;
   }
 
   /**
    * Recursively redact every string inside an object/array structure.
    * Returns a deep clone; input is never mutated.
    * @param {*} value
+   * @param {{ tier?: "local"|"cloud" }} [options] forwarded to redact().
    * @returns {{ value: *, redactionCount: number, matchedRules: string[] }}
    */
-  function redactDeep(value) {
+  function redactDeep(value, options) {
     let redactionCount = 0;
     const ruleSet = new Set();
 
     const walk = (v) => {
       if (typeof v === "string") {
-        const r = redact(v);
+        const r = redact(v, options);
         redactionCount += r.redactionCount;
         for (const name of r.matchedRules) ruleSet.add(name);
         return r.redactedText;
@@ -137,7 +182,7 @@
     return { value: walk(value), redactionCount, matchedRules: [...ruleSet] };
   }
 
-  const api = { REDACTED, GUEST, REDACTION_RULES, redact, redactString, redactDeep };
+  const api = { REDACTED, GUEST, TIERS, REDACTION_RULES, redact, redactString, redactDeep };
 
   // Expose for worker importScripts(), popup <script>, and Node tests.
   global.TruncadorRedactor = api;

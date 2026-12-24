@@ -13,7 +13,7 @@
   const SETTINGS_KEY = "truncador.settings";
   const DRAFT_KEY = "truncador.draftVault";
   const LAST_GRAB_KEY = "truncador:lastGrab";
-  const MAX_CHECKPOINTS = 500;
+  const MAX_CHECKPOINTS = (globalThis.TruncadorCheckpoints || {}).MAX_CHECKPOINTS || 500;
 
   const $ = (id) => document.getElementById(id);
   const on = (id, evt, fn) => $(id).addEventListener(evt, fn);
@@ -44,6 +44,7 @@
   }
 
   const getJson = async (key, fb) => { const d = await store.get(key); return d[key] !== undefined ? d[key] : fb; };
+  const renderCheckpoints = () => { if (globalThis.TruncadorCheckpoints) TruncadorCheckpoints.render(); };
   const reloadAll = async () => { await Promise.all([loadProfile(), loadSettings(), loadDraft()]); renderCheckpoints(); };
   // --- Profile --------------------------------------------------------------------
 
@@ -68,75 +69,63 @@
     setStatus($("profile-status"), t("profile.saved"));
   });
   // --- Checkpoints -------------------------------------------------------------------
+  // List rendering, Deep Save, Compact Send, project pills, sort and 📸 Snap Tab
+  // live in popup-checkpoints.js (wired through TruncadorPopupPro.init). Only the
+  // payload-side helper stays here.
 
-  let selectedCheckpointId = null, searchQuery = "";
   const depthLabel = (d) => (d === "deep" ? "Deep" : d === "compact" ? "Compact" : "Standard");
 
-  async function renderCheckpoints() {
-    const list = $("checkpoint-list");
-    list.textContent = ""; // safe clear, no innerHTML
-    const all = await getJson(CHECKPOINTS_KEY, []);
-    const q = searchQuery.toLowerCase();
-    const filtered = q
-      ? all.filter((cp) => [cp.name, cp.added, cp.changed, cp.gotchas].join("\n").toLowerCase().includes(q))
-      : all;
-    $("cp-count").textContent = `(${filtered.length}/${all.length}, max ${MAX_CHECKPOINTS})`;
-    if (filtered.length === 0) {
-      list.appendChild(el("li", "empty-note", q ? t("checkpoints.noMatch") : t("checkpoints.empty")));
-      return;
-    }
-    for (const cp of [...filtered].sort((a, b) => b.createdAt - a.createdAt)) {
-      const item = el("li", "checkpoint-item" + (cp.id === selectedCheckpointId ? " selected" : ""));
-      const main = el("div", "cp-main");
-      main.appendChild(el("div", "cp-title", cp.name || "(unnamed)"));
-      main.appendChild(el("div", "cp-meta", `${depthLabel(cp.depth)} · ${new Date(cp.createdAt).toLocaleString()}`));
-      main.addEventListener("click", () => { selectedCheckpointId = cp.id; renderCheckpoints(); });
-      const del = el("button", "cp-delete", "✕");
-      del.title = t("checkpoints.delete");
-      del.addEventListener("click", async () => {
-        const allNow = await getJson(CHECKPOINTS_KEY, []);
-        await store.set({ [CHECKPOINTS_KEY]: allNow.filter((c) => c.id !== cp.id) });
-        if (selectedCheckpointId === cp.id) selectedCheckpointId = null;
-        renderCheckpoints();
-      });
-      item.append(main, el("span", `depth-badge ${cp.depth}`, depthLabel(cp.depth)), del);
-      list.appendChild(item);
-    }
+  // --- Chunked send + emergency kill switch ----------------------------------------------
+
+  let chunkSignal = null;
+
+  /** Resolve the active hardware token budget from settings.directives.hardware. */
+  function hwBudget(hw) {
+    if (!hw || !hw.preset || hw.preset === "off") return null;
+    if (hw.preset === "custom") return Number.isFinite(hw.customTokens) && hw.customTokens > 0 ? { maxTokens: hw.customTokens } : null;
+    const table = (globalThis.TruncadorPopupPro && TruncadorPopupPro.HW_PRESETS) || {};
+    return table[hw.preset] || null;
   }
 
-  on("cp-search", "input", (e) => { searchQuery = e.target.value.trim(); renderCheckpoints(); });
-
-  function checkpointFromForm(name) {
-    return TruncadorRedactor.redactDeep({
-      id: `cp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      name, depth: $("cp-depth").value,
-      added: $("cp-added").value.trim(), changed: $("cp-changed").value.trim(),
-      gotchas: $("cp-gotchas").value.trim(), createdAt: Date.now(),
-    }).value;
+  /** Split + auto-sequence an over-budget payload into the active tab. True when chunked. */
+  async function sendChunked(text) {
+    const s = await getJson(SETTINGS_KEY, {});
+    const budget = hwBudget((s.directives || {}).hardware);
+    if (!budget || !globalThis.TruncadorChunker || TruncadorChunker.fitsBudget(text, budget.maxTokens)) return false;
+    chunkSignal = TruncadorChunker.createCancelSignal();
+    const { chunks } = TruncadorChunker.split(text, budget.maxTokens, "auto");
+    const res = await TruncadorChunker.runAutoSequence(chunks, async (chunk) => {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      await chrome.tabs.sendMessage(tab.id, { type: "truncador:insert-prompt", text: chunk.text, wrapFence: false, send: false });
+    }, { signal: chunkSignal });
+    setStatus($("handoff-status"), res.cancelled ? t("kill.aborted") : t("checkpoints.chunked", { count: chunks.length }));
+    return true;
   }
 
-  async function persistCheckpoint(cp) {
-    const all = await getJson(CHECKPOINTS_KEY, []);
-    all.push(cp);
-    while (all.length > MAX_CHECKPOINTS) all.shift();
-    await store.set({ [CHECKPOINTS_KEY]: all });
-    selectedCheckpointId = cp.id;
+  async function killTruncador() {
+    if (chunkSignal) chunkSignal.cancel(); // abort any in-flight chunk queue
+    try { await chrome.runtime.sendMessage({ type: "truncador:kill" }); } catch (err) {} // broadcast HALTED to tabs
+    document.body.classList.add("halted");
+    const badge = $("halted-badge"); if (badge) badge.hidden = false;
+    setStatus($("handoff-status"), t("kill.halted"));
   }
 
-  on("save-checkpoint", "click", async () => {
-    const name = $("cp-name").value.trim();
-    if (!name) { setStatus($("checkpoint-status"), t("checkpoints.needName"), true); return; }
-    await persistCheckpoint(checkpointFromForm(name));
-    for (const id of ["cp-name", "cp-added", "cp-changed", "cp-gotchas"]) $(id).value = "";
-    setStatus($("checkpoint-status"), t("checkpoints.saved"));
-    renderCheckpoints();
-  });
+  on("kill", "click", killTruncador);
   // --- Rolling checkpoints -------------------------------------------------------------
 
   async function loadSettings() {
     const s = await getJson(SETTINGS_KEY, {});
     $("rolling-turns").value = String(s.rollingTurns || 0);
+    $("stateless").checked = Boolean((s.directives || {}).stateless);
   }
+
+  on("stateless", "change", async () => {
+    const s = await getJson(SETTINGS_KEY, {});
+    const d = s.directives || {};
+    d.stateless = $("stateless").checked;
+    s.directives = d;
+    await store.set({ [SETTINGS_KEY]: s });
+  });
 
   on("rolling-turns", "change", async () => {
     const s = await getJson(SETTINGS_KEY, {});
@@ -145,10 +134,10 @@
   });
 
   on("rolling-save-now", "click", async () => {
-    const cp = checkpointFromForm(`Rolling @ ${new Date().toLocaleTimeString()}`);
+    const cp = TruncadorCheckpoints.fromForm(`Rolling @ ${new Date().toLocaleTimeString()}`);
     const draftText = $("draft-vault").value.trim();
     if (draftText) cp.added = draftText.slice(0, 2000);
-    await persistCheckpoint(cp);
+    await TruncadorCheckpoints.persist(cp);
     setStatus($("checkpoint-status"), t("rolling.savedNow"));
     renderCheckpoints();
   });
@@ -207,18 +196,22 @@
     return lines.join("\n");
   }
 
-  /** Directive lines from saved settings: STEP_CONFIG / CRITIQUE / ROADMAP / CADENCE. */
+  /** Directive lines from saved settings: STATELESS / STEP_CONFIG / CRITIQUE / ROADMAP / CADENCE / CONSTRAINTS / AUTO_DECIDE. */
   function buildDirectiveSection(settings) {
     const P = globalThis.TruncadorProtocol;
     if (!P) return "";
     const d = (settings && settings.directives) || {};
     const lines = [];
+    if (d.stateless) lines.push(P.formatStateless(d.statelessNote || ""));
     const v = P.validateStepAxes(d.stepConfig);
     if (v.valid && Object.keys(v.axes).length) lines.push(P.formatStepConfig(v.axes));
     if (d.critique) { try { lines.push(P.formatCritique(d.critique)); } catch (err) {} }
     if (d.roadmap) lines.push(P.tagFor("ROADMAP"));
     const cad = d.cadence;
     if (cad && cad.enabled && cad.card) lines.push(P.formatCadence(cad.card));
+    const hw = hwBudget(d.hardware);
+    if (hw) lines.push(P.formatConstraints({ maxTokens: hw.maxTokens, maxFileLoc: 350 }));
+    if (d.autoDecide) lines.push(P.formatAutoDecide());
     return lines.join("\n\n");
   }
 
@@ -226,28 +219,32 @@
   async function buildPayload() {
     const profile = await getJson(PROFILE_KEY, null);
     const settings = await getJson(SETTINGS_KEY, {});
-    const checkpoints = await getJson(CHECKPOINTS_KEY, []);
-    const cp = checkpoints.find((c) => c.id === selectedCheckpointId) || [...checkpoints].sort((a, b) => b.createdAt - a.createdAt)[0];
+    const d = (settings && settings.directives) || {};
+    const cp = globalThis.TruncadorCheckpoints ? await TruncadorCheckpoints.getSelected() : null;
     const sections = [buildGlobalSection(profile)];
     if (profile && profile.architectMode) sections.push("## Architect Mode Rules\n- 3-Strike Escalation: after 3 failed attempts, re-read the error and root cause.\n- git diff-first: inspect uncommitted state before proposing changes.");
     const draft = $("draft-vault").value.trim();
     if (draft) sections.push(`## Prompt Draft\n${draft}`);
     const directives = buildDirectiveSection(settings);
     if (directives) sections.push(directives);
-    sections.push(buildCapturePrompt(cp));
+    if (!d.stateless) sections.push(buildCapturePrompt(cp)); // [!STATELESS] suppresses prior checkpoint history
     const text = sections.join("\n\n");
     return TruncadorRedactor.redact(globalThis.TruncadorProtocol ? TruncadorProtocol.mergePromptCheckpoint(text, "") : text);
   }
 
   const handoffStatus = (ok) => setStatus($("handoff-status"), ok ? t("checkpoints.handoffCopied") : t("checkpoints.clipboardBlocked"), !ok);
 
-  on("copy-handoff", "click", async () => { handoffStatus(await copyText((await buildPayload()).redactedText)); });
+  on("copy-handoff", "click", async () => {
+    const p = await buildPayload();
+    if (await sendChunked(p.redactedText)) return; // over hardware budget → auto-sequenced chunk sends
+    handoffStatus(await copyText(p.redactedText));
+  });
   // --- Backup ----------------------------------------------------------------------------------------
 
   on("export-backup", "click", async () => {
     const data = await store.get(null);
     const backup = TruncadorRedactor.redactDeep({
-      app: "truncador", version: "0.2.1-dev", exportedAt: new Date().toISOString(), data,
+      app: "truncador", version: "0.2.2-dev", exportedAt: new Date().toISOString(), data,
     }).value;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -281,7 +278,7 @@
   on("wipe-all", "click", async () => {
     if (!window.confirm(t("backup.confirmWipe"))) return;
     await store.remove([PROFILE_KEY, CHECKPOINTS_KEY, SETTINGS_KEY, DRAFT_KEY, LAST_GRAB_KEY]);
-    selectedCheckpointId = null;
+    if (globalThis.TruncadorCheckpoints) TruncadorCheckpoints.reset();
     await reloadAll();
     setStatus($("backup-status"), t("backup.wiped"));
   });

@@ -6,6 +6,10 @@
  *    via tabs.sendMessage, with a chrome.scripting.executeScript fallback so
  *    it works even before a content script reload.
  *  - Alt+Shift+S → inject + send a [!CHECKPOINT] prompt (same fallback).
+ *  - Alt+Shift+K / 🛑 → emergency kill switch: broadcast TRUNCADOR_KILL to all
+ *    tabs so content.js stops typing/click/observer loops.
+ *  - 📸 Snap Tab → activeTab + scripting.executeScript extraction of the active
+ *    page's title/URL/selection, redacted at the boundary before the popup sees it.
  *  - Snooze (15m | This Tab | Off) via chrome.alarms; badge suppressed while
  *    snoozed. Passive context estimates still drive the color-coded badge.
  */
@@ -87,6 +91,47 @@ async function sendToActiveTab(message) {
   }
 }
 
+// --- Emergency kill switch -------------------------------------------------------
+
+/** Broadcast TRUNCADOR_KILL to every tab with a content script (Alt+Shift+K / 🛑). */
+async function broadcastKill() {
+  const tabs = await chrome.tabs.query({});
+  let sent = 0;
+  for (const tab of tabs) {
+    if (tab.id == null) continue;
+    try {
+      await chrome.tabs.sendMessage(tab.id, { type: "truncador:kill" });
+      sent += 1;
+    } catch (err) {
+      /* tab without a content script — nothing to halt */
+    }
+  }
+  return { ok: true, sent };
+}
+
+/** 📸 Snap Tab: extract title/URL/selection from the active tab via activeTab + scripting. */
+async function snapActiveTab() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || tab.id == null) return { ok: false, error: "no-active-tab" };
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => ({
+        title: document.title || "",
+        url: location.href,
+        selection: window.getSelection ? String(window.getSelection()) : "",
+      }),
+    });
+    const snap = results && results[0] ? results[0].result : null;
+    if (!snap) return { ok: false, error: "no-result" };
+    // Redact at the worker boundary; the popup sanitizes the URL query + redacts again.
+    const safe = TruncadorRedactor.redactDeep({ title: snap.title, url: snap.url, selection: snap.selection }).value;
+    return { ok: true, title: safe.title, url: safe.url, selection: safe.selection };
+  } catch (err) {
+    return { ok: false, error: "snap-failed" };
+  }
+}
+
 // --- Commands -----------------------------------------------------------------
 
 chrome.commands.onCommand.addListener(async (command) => {
@@ -115,6 +160,11 @@ chrome.commands.onCommand.addListener(async (command) => {
 
   if (command === "send-checkpoint") {
     await sendToActiveTab({ type: "truncador:send-checkpoint" });
+    return;
+  }
+
+  if (command === "kill-switch") { // Alt+Shift+K — same broadcast as the 🛑 button
+    await broadcastKill();
   }
 });
 
@@ -142,6 +192,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "truncador:snooze-state") {
     getSnoozeState().then(sendResponse);
     return true;
+  }
+
+  if (msg.type === "truncador:kill") { // 🛑 button in the popup → halt every tab
+    broadcastKill().then(sendResponse);
+    return true; // async
+  }
+
+  if (msg.type === "truncador:snap-tab") { // 📸 Snap Tab extraction request
+    snapActiveTab().then(sendResponse);
+    return true; // async
   }
 });
 

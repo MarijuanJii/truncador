@@ -7,7 +7,8 @@
  *  - sessionStorage turn counter, 500ms SPA route watcher, MutationObserver
  *    stream-completion detector, beforeunload crash-capture draft save.
  *  - Message handlers: copy, capture latest checkpoint/summary (Alt+Shift+C),
- *    insert/send [!CHECKPOINT] prompt (Alt+Shift+S).
+ *    insert/send [!CHECKPOINT] prompt (Alt+Shift+S), ⚡ auto-decide chip, and
+ *    TRUNCADOR_KILL emergency halt (stops all loops + red HALTED badge).
  * All dynamic DOM uses createElement/textContent — never innerHTML.
  */
 
@@ -83,10 +84,25 @@
     return getTurns();
   }
 
+  // --- Emergency kill state (TRUNCADOR_KILL broadcast from worker/popup) ----------------
+
+  let halted = false;
+
+  /** Red HALTED badge so the user sees why injections stopped. */
+  function showHaltedBadge() {
+    if (document.getElementById("truncador-halted")) return;
+    const b = document.createElement("div");
+    b.id = "truncador-halted";
+    b.textContent = "🛑 TRUNCADOR HALTED";
+    b.style.cssText = "position:fixed;top:8px;right:8px;z-index:2147483647;background:#b00020;color:#fff;padding:4px 10px;border-radius:6px;font:600 12px sans-serif;pointer-events:none";
+    document.body.appendChild(b);
+  }
+
   // --- SPA route watcher (500ms location.pathname poll) --------------------------
 
   let lastPath = location.pathname;
   setInterval(() => {
+    if (halted) return; // kill switch stops the poller loop
     if (location.pathname === lastPath) return;
     lastPath = location.pathname;
     bumpTurns(-getTurns()); // reset counter across conversation routes
@@ -101,7 +117,7 @@
 
   let wasStreaming = false;
   const observer = new MutationObserver(() => {
-    if (!selectors) return;
+    if (halted || !selectors) return; // kill switch stops the stream-detection loop
     const streaming = selectors.isStreaming(document);
     if (wasStreaming && !streaming) {
       // Reply finished: count the turn and notify the worker for the badge.
@@ -181,7 +197,16 @@
       return false;
     }
 
+    if (msg.type === "truncador:kill") {
+      halted = true; // stop typing/click/observer loops until page reload
+      try { observer.disconnect(); } catch (err) {}
+      showHaltedBadge();
+      sendResponse({ ok: true });
+      return false;
+    }
+
     if (msg.type === "truncador:insert-prompt") {
+      if (halted) { sendResponse({ ok: false, halted: true }); return false; }
       let text = typeof msg.text === "string" ? msg.text : "";
       if (protocol && msg.wrapFence) text = protocol.wrapSafeMarkdownFence(text);
       const ok = injectPrompt(text);
@@ -190,7 +215,17 @@
       return false;
     }
 
+    if (msg.type === "truncador:auto-decide-chip") { // ⚡ Pick Recommended chip text
+      if (halted) { sendResponse({ ok: false, halted: true }); return false; }
+      const chip = typeof msg.text === "string" && msg.text.trim()
+        ? msg.text
+        : protocol ? protocol.AUTO_DECIDE_CHIP_TEXT : "";
+      sendResponse({ ok: injectPrompt(chip) });
+      return false;
+    }
+
     if (msg.type === "truncador:send-checkpoint") {
+      if (halted) { sendResponse({ ok: false, halted: true }); return false; }
       const tag = protocol ? protocol.tagFor("CHECKPOINT") : "[!CHECKPOINT]";
       const ok = injectPrompt(tag);
       sendResponse({ ok, sent: ok && clickSend() });

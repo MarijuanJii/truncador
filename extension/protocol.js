@@ -13,7 +13,7 @@
 (function (global) {
   "use strict";
 
-  const VERSION = "0.2.1-dev";
+  const VERSION = "0.2.2-dev";
 
   // Configurable command prefix. "[!" is canonical; "::" and "@trunc:" are
   // accepted alternatives for hosts/teams that prefer them.
@@ -34,6 +34,9 @@
     { name: "ROADMAP", colon: false },
     { name: "CRITIQUE", colon: true },
     { name: "CHECKPOINT", colon: false },
+    { name: "STATELESS", colon: true },
+    { name: "CONSTRAINTS", colon: true },
+    { name: "AUTO_DECIDE", colon: true },
   ];
 
   const STEP_AXES = ["persona", "mod", "depth"];
@@ -215,6 +218,35 @@
     return `${tagFor("CADENCE")}\nWorking style: ${body}`;
   }
 
+  // --- v0.2.2 state directives (STATELESS / CONSTRAINTS / AUTO_DECIDE) -------
+
+  const STATELESS_DIRECTIVE = "ignore prior thread memory; rely strictly on this payload";
+  const AUTO_DECIDE_DIRECTIVE =
+    "split=auto_recommended — select your top-recommended bounded pass split and emit Pass 1 immediately without pausing for scoping confirmation";
+  // Text the ⚡ Pick Recommended chip injects into the chat composer.
+  const AUTO_DECIDE_CHIP_TEXT =
+    "Proceed with your #1 recommended bounded split and emit Pass 1 immediately.";
+
+  /** `[!STATELESS: ...]` — opt-in memory reset; optional extra instruction. */
+  function formatStateless(note) {
+    const extra = String(note == null ? "" : note).trim();
+    return `${currentPrefix}STATELESS: ${STATELESS_DIRECTIVE}${extra ? `; ${extra}` : ""}]`;
+  }
+
+  /** `[!CONSTRAINTS: max_tokens=N max_file_loc=M modular=strict]`, or "" if no budget. */
+  function formatConstraints(constraints) {
+    const c = constraints || {};
+    const maxTokens = Math.floor(Number(c.maxTokens));
+    if (!Number.isFinite(maxTokens) || maxTokens < 1) return "";
+    const maxLoc = Math.floor(Number(c.maxFileLoc)) || 350;
+    return `${currentPrefix}CONSTRAINTS: max_tokens=${maxTokens} max_file_loc=${maxLoc} modular=strict]`;
+  }
+
+  /** `[!AUTO_DECIDE: ...]` — opt-in "emit Pass 1 now, no scoping pause". */
+  function formatAutoDecide() {
+    return `${currentPrefix}AUTO_DECIDE: ${AUTO_DECIDE_DIRECTIVE}]`;
+  }
+
   // --- Dynamic backtick fence sanitizer --------------------------------------
 
   /** Length of the longest run of consecutive backticks in `text`. */
@@ -294,6 +326,12 @@
     wrapSafeMarkdownFence,
     unwrapSafeMarkdownFence,
     mergePromptCheckpoint,
+    STATELESS_DIRECTIVE,
+    AUTO_DECIDE_DIRECTIVE,
+    AUTO_DECIDE_CHIP_TEXT,
+    formatStateless,
+    formatConstraints,
+    formatAutoDecide,
   };
 
   global.TruncadorProtocol = api;

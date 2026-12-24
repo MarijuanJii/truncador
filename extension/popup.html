@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Truncador</title>
   <link rel="stylesheet" href="popup.css" />
+  <link rel="stylesheet" href="popup-pro.css" />
 </head>
 <body class="mode-simple">
   <header class="topbar">
-    <h1>Truncador <span class="version version-badge">v0.2.1-dev Preview</span></h1>
+    <h1>Truncador <span class="version version-badge">v0.2.2-dev Preview</span></h1>
     <p class="tagline" data-i18n="app.tagline">Local-first context compression &amp; handoffs</p>
   </header>
 
@@ -22,6 +23,9 @@
     <button id="mode-pro" class="mode-btn" data-i18n="mode.pro">Pro</button>
     <button id="dock-btn" class="mode-btn dock-btn" data-i18n="dock.open" data-i18n-title="dock.title" title="Open Truncador in the persistent side panel">📌 Dock</button>
   </div>
+
+  <!-- Emergency kill switch: 🛑 button + red HALTED badge (Alt+Shift+K also works) -->
+  <div class="kill-row"><button id="kill" class="kill" data-i18n="kill.button" data-i18n-title="kill.title" title="Emergency stop (Alt+Shift+K)">🛑 Kill Switch</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span></div>
 
   <!-- ============ Simple mode: 4 clean controls ============ -->
   <section id="simple-view" class="panel active">
@@ -102,6 +106,21 @@
         <span data-i18n="presets.roadmap">Roadmap Architect prompt ([!ROADMAP])</span>
       </label>
 
+      <!-- Hardware Auto-Configure presets → [!CONSTRAINTS] + chunker budget -->
+      <h2 data-i18n="hardware.title">Hardware Auto-Configure</h2>
+      <div class="hw-row"><label for="hw-preset" data-i18n="hardware.preset">GPU budget</label><select id="hw-preset">
+        <option value="off" data-i18n="hardware.off">Off</option>
+        <option value="rtx4070ti" data-i18n="hardware.rtx4070ti">RTX 4070 Ti — 4,096 tokens</option>
+        <option value="pascal6gb" data-i18n="hardware.pascal6gb">Pascal 6GB — 1,800 tokens</option>
+        <option value="custom" data-i18n="hardware.custom">Custom…</option>
+      </select></div>
+      <div class="hw-row" id="hw-custom-row" hidden><label for="hw-custom-tokens" data-i18n="hardware.customTokens">Max tokens</label><input id="hw-custom-tokens" type="number" min="256" step="256" placeholder="e.g. 2048" /></div>
+      <div class="autodecide-row">
+        <label class="checkbox-row"><input id="auto-decide-toggle" type="checkbox" /><span data-i18n="autodecide.label">[!AUTO_DECIDE] let the AI choose the split</span></label>
+        <button id="pick-recommended" class="chip" data-i18n="autodecide.chip" data-i18n-title="autodecide.chipTitle" title="Inject the recommended-split prompt">⚡ Pick Recommended</button>
+        <span id="hw-status" class="status" role="status"></span>
+      </div>
+
       <!-- Global Profile (merged from legacy Profile tab) -->
       <h2 data-i18n="profile.title">Global Profile</h2>
       <p class="hint" data-i18n="profile.hint">Saved locally in <code>chrome.storage.local</code>. Included in every handoff.</p>
@@ -121,10 +140,7 @@
       <label for="profile-rules" data-i18n="profile.rules">Permanent Security Rules</label>
       <textarea id="profile-rules" rows="4" placeholder="One rule per line. e.g. Never commit secrets. Always run tests before push."></textarea>
 
-      <label class="checkbox-row">
-        <input id="profile-architect-mode" type="checkbox" />
-        <span><strong data-i18n="profile.architectMode">Coding / Architect Mode</strong></span>
-      </label>
+      <label class="checkbox-row"><input id="profile-architect-mode" type="checkbox" /><span><strong data-i18n="profile.architectMode">Coding / Architect Mode</strong></span></label>
 
       <div class="row">
         <button id="save-profile" class="primary" data-i18n="profile.save">Save Profile</button>
@@ -147,6 +163,9 @@
       <div class="row">
         <button id="qc-capture-scratch" class="primary" data-i18n="qcp.captureScratch">Capture Scratchpad as Checkpoint Draft</button>
       </div>
+
+      <!-- 📸 Snap Tab: pull sanitized title/URL/selection from the active tab -->
+      <div class="snap-row"><button id="snap-tab" data-i18n="snap.tab" data-i18n-title="snap.title" title="Snap the active tab into a checkpoint draft">📸 Snap Tab</button></div>
       <span id="qc-status" class="status" role="status"></span>
 
       <!-- Project checkpoints (merged from legacy Checkpoints tab) -->
@@ -154,6 +173,9 @@
 
       <label for="cp-name" data-i18n="checkpoints.name">Checkpoint name</label>
       <input id="cp-name" type="text" placeholder="e.g. auth refactor — milestone 3" />
+
+      <label for="cp-project" data-i18n="checkpoints.project">Project</label>
+      <input id="cp-project" type="text" data-i18n-placeholder="checkpoints.projectPlaceholder" placeholder="e.g. truncador (groups the pills below)" />
 
       <label for="cp-depth" data-i18n="checkpoints.depth">Depth</label>
       <select id="cp-depth">
@@ -173,6 +195,7 @@
 
       <div class="row">
         <button id="save-checkpoint" class="primary" data-i18n="checkpoints.save">Save Checkpoint</button>
+        <button id="cp-compact-send" data-i18n="checkpoints.compactSend" data-i18n-title="checkpoints.compactSendTitle" title="Copy a ≤180-token redacted version instead">Compact Send</button>
         <span id="checkpoint-status" class="status" role="status"></span>
       </div>
 
@@ -199,9 +222,20 @@
       </div>
 
       <h3><span data-i18n="checkpoints.savedList">Saved checkpoints</span> <span id="cp-count" class="count"></span></h3>
+
+      <!-- Project pills + sort toggle (Newest / Project A-Z / Pinned) -->
+      <div class="cp-toolbar"><select id="cp-sort" data-i18n-title="checkpoints.sortTitle" title="Sort checkpoints">
+        <option value="newest" data-i18n="checkpoints.sortNewest">Newest first</option>
+        <option value="project" data-i18n="checkpoints.sortProject">Project A-Z</option>
+        <option value="pinned" data-i18n="checkpoints.sortPinned">Pinned first</option>
+      </select></div>
+      <div id="cp-pills" class="cp-pills"></div>
+
       <label for="cp-search" class="visually-hidden" data-i18n="checkpoints.search">Search checkpoints…</label>
       <input id="cp-search" type="search" data-i18n-placeholder="checkpoints.search" placeholder="Search checkpoints…" />
       <ul id="checkpoint-list" class="checkpoint-list"></ul>
+
+      <label class="checkbox-row"><input id="stateless" type="checkbox" /><span data-i18n="stateless.label">[!STATELESS] ignore prior thread memory for this handoff</span></label>
 
       <div class="row">
         <button id="copy-handoff" class="primary" data-i18n="checkpoints.copyHandoff">Copy Full Handoff (Global + Architect + Checkpoint)</button>
@@ -306,6 +340,8 @@
   <script src="redactor.js"></script>
   <script src="protocol.js"></script>
   <script src="i18n.js"></script>
+  <script src="chunker.js"></script>
+  <script src="popup-checkpoints.js"></script>
   <script src="popup-pro.js"></script>
   <script src="popup.js"></script>
 </body>

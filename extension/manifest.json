@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Truncador",
-  "version": "0.2.1-dev",
+  "version": "0.2.2-dev",
   "description": "Local-first AI context compression: rolling project checkpoints, secret redaction, and Cloud Architect + Local Workhorse handoffs.",
   "permissions": ["activeTab", "storage", "alarms", "scripting", "clipboardWrite"],
   "host_permissions": [
@@ -55,6 +55,10 @@
     "send-checkpoint": {
       "suggested_key": { "default": "Alt+Shift+S", "mac": "Alt+Shift+S" },
       "description": "Inject and send a [!CHECKPOINT] prompt in the active chat tab"
+    },
+    "kill-switch": {
+      "suggested_key": { "default": "Alt+Shift+K", "mac": "Alt+Shift+K" },
+      "description": "Emergency kill switch: halt chunk queues, cancel injections, clear buffers"
     }
   },
   "action": {

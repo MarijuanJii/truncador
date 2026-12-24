@@ -1,13 +1,11 @@
 /**
  * Truncador — Simple/Pro mode UI + Pro drawer (popup-pro.js)
  *
- * Zero-dependency popup extension. Owns: the mode switch (Simple default,
- * Pro opt-in), the dismissible preview badge note, the embedded scratchpad
- * bridge, the 📌 Dock pin, the 4-tab Pro drawer (Presets / Checkpoints / Bridge / Lab), the
- * STEP_CONFIG preset controls with axis locks, Co-Design Critic stances,
- * Roadmap toggle, [!CADENCE:] Working Style Card, Preview drawer wiring,
- * snooze and site-enable. popup.js injects its helpers via init(deps);
- * all DOM updates use createElement/textContent — never innerHTML.
+ * Zero-dependency popup extension. Owns: mode switch, dismissible badge note,
+ * 📌 Dock pin, 4-tab Pro drawer shell (Checkpoints/Bridge/Lab panels are wired
+ * by popup-checkpoints.js), STEP_CONFIG axes + locks, Critic stances, Roadmap,
+ * hardware presets, [!AUTO_DECIDE] + ⚡ chip, Preview drawer. popup.js injects
+ * helpers via init(deps); DOM via createElement/textContent — never innerHTML.
  */
 
 "use strict";
@@ -39,10 +37,6 @@
     document.body.classList.toggle("mode-simple", !pro);
     $("mode-simple").classList.toggle("active", !pro);
     $("mode-pro").classList.toggle("active", pro);
-    const sv = $("simple-view");
-    const pd = $("pro-drawer");
-    if (sv) sv.hidden = pro;
-    if (pd) pd.hidden = !pro;
     // Mutually exclusive views: exactly one of simple-view / pro-drawer is shown.
     $("simple-view").hidden = pro;
     $("pro-drawer").hidden = !pro;
@@ -165,80 +159,53 @@
     });
   }
 
-  // --- Quick-capture panel (drawer > Checkpoints) ------------------------------------------
+  // --- Hardware Auto-Configure presets (RTX 4070 Ti / Pascal 6GB / Custom / Off) -----
 
-  function wireQuickCapture() {
-    D.on("qc-depth", "change", () => {
-      $("cp-depth").value = $("qc-depth").value;
-      saveSettings({ simpleDepth: $("qc-depth").value });
-    });
-    D.on("qc-capture-scratch", "click", () => {
-      const scratch = $("simple-scratch").value.trim();
-      if (scratch) $("cp-added").value = scratch.slice(0, 2000);
-      activateDrawerTab("checkpoints");
-      $("cp-name").focus();
-      D.setStatus($("qc-status"), D.t("qcp.captured"));
-    });
+  const HW_PRESETS = { off: null, rtx4070ti: { maxTokens: 4096, maxLoc: 350 }, pascal6gb: { maxTokens: 1800, maxLoc: 350 } };
+  const HW_CUSTOM_KEY = "custom";
+  const applyHwVisibility = (preset) => { const row = $("hw-custom-row"); if (row) row.hidden = preset !== HW_CUSTOM_KEY; };
+
+  async function saveHardware() {
+    const preset = $("hw-preset").value;
+    let budget = HW_PRESETS[preset] || null;
+    if (preset === HW_CUSTOM_KEY) { const n = parseInt($("hw-custom-tokens").value, 10); budget = Number.isFinite(n) && n > 0 ? { maxTokens: n, maxLoc: 350 } : null; }
+    await patchDirectives((d) => { d.hardware = { preset, customTokens: budget ? budget.maxTokens : null }; });
+    applyHwVisibility(preset);
+    D.setStatus($("hw-status"), D.t("hardware.applied", { tokens: budget ? budget.maxTokens : 0 }));
   }
 
-  // --- Bridge panel: inject options, snooze, site enable --------------------------------------
-
-  async function snooze(mode, statusKey, vars) {
-    const res = await chrome.runtime.sendMessage({ type: "truncador:snooze", mode });
-    D.setStatus($("snooze-status"), res && res.active ? (vars ? D.t(statusKey, vars) : D.t(statusKey)) : D.t("snooze.cleared"));
+  function wireHardware() {
+    D.on("hw-preset", "change", saveHardware);
+    D.on("hw-custom-tokens", "change", () => { if ($("hw-preset").value === HW_CUSTOM_KEY) saveHardware(); });
   }
 
-  function wireBridge() {
-    const saveInject = () => saveSettings({ inject: { wrapFence: $("bridge-wrapfence").checked, sendNow: $("bridge-sendnow").checked } });
-    D.on("bridge-target", "change", () => { $("simple-target").value = $("bridge-target").value; saveSettings({ targetAi: $("bridge-target").value }); });
-    D.on("bridge-wrapfence", "change", saveInject);
-    D.on("bridge-sendnow", "change", saveInject);
-    D.on("snooze-15m", "click", () => snooze("15m", "snooze.active", { time: new Date(Date.now() + 15 * 60 * 1000).toLocaleTimeString() }));
-    D.on("snooze-tab", "click", () => snooze("tab", "snooze.tabActive"));
-    D.on("snooze-off", "click", () => snooze("off", "snooze.cleared"));
-    D.on("enable-site", "click", async () => {
+  async function loadHardware() {
+    const s = await D.getJson(D.SETTINGS_KEY, {});
+    const d = s.directives || {};
+    const hw = d.hardware || {};
+    const preset = HW_PRESETS[hw.preset] || hw.preset === HW_CUSTOM_KEY ? hw.preset : "off";
+    $("hw-preset").value = preset;
+    if (hw.customTokens) $("hw-custom-tokens").value = String(hw.customTokens);
+    applyHwVisibility(preset);
+    $("auto-decide-toggle").checked = Boolean(d.autoDecide);
+  }
+
+  // --- [!AUTO_DECIDE] toggle + ⚡ Pick Recommended chip ---------------------------------
+
+  function wireAutoDecide() {
+    D.on("auto-decide-toggle", "change", async () => {
+      await patchDirectives((d) => { d.autoDecide = $("auto-decide-toggle").checked; });
+      D.setStatus($("hw-status"), D.t("autodecide.saved"));
+    });
+    D.on("pick-recommended", "click", async () => {
       try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        const url = new URL(tab.url); const origin = `${url.protocol}//${url.host}/*`;
-        const granted = await chrome.permissions.request({ origins: [origin] });
-        D.setStatus($("site-status"), granted ? D.t("site.enabled", { origin }) : D.t("site.denied"), !granted);
+        await chrome.tabs.sendMessage(tab.id, { type: "truncador:auto-decide-chip", text: P().AUTO_DECIDE_CHIP_TEXT });
+        D.setStatus($("hw-status"), D.t("autodecide.chipSent"));
       } catch (err) {
-        D.setStatus($("site-status"), D.t("site.denied"), true);
+        D.setStatus($("hw-status"), D.t("site.denied"), true);
       }
     });
-  }
-
-  async function loadBridge() {
-    const s = await D.getJson(D.SETTINGS_KEY, {});
-    if (s.targetAi) $("bridge-target").value = s.targetAi;
-    const inject = s.inject || {};
-    $("bridge-wrapfence").checked = inject.wrapFence !== false;
-    $("bridge-sendnow").checked = Boolean(inject.sendNow);
-  }
-
-  // --- Lab panel: [!CADENCE:] Working Style Card -----------------------------------------------
-
-  function updateCadenceCount() {
-    $("cadence-count").textContent = `${P().countTokens($("cadence-card").value)} / ${P().CADENCE_MAX_TOKENS}`;
-  }
-
-  function wireLab() {
-    D.on("cadence-card", "input", updateCadenceCount);
-    D.on("cadence-save", "click", async () => {
-      const card = P().clampCadence($("cadence-card").value);
-      await patchDirectives((d) => { d.cadence = { enabled: $("cadence-enable").checked, card }; });
-      $("cadence-card").value = card;
-      updateCadenceCount();
-      D.setStatus($("cadence-status"), D.t("lab.cadenceSaved", { tokens: P().countTokens(card) }));
-    });
-  }
-
-  async function loadLab() {
-    const s = await D.getJson(D.SETTINGS_KEY, {});
-    const cad = (s.directives || {}).cadence || {};
-    $("cadence-enable").checked = Boolean(cad.enabled);
-    $("cadence-card").value = cad.card || "";
-    updateCadenceCount();
   }
 
   // --- Dock: one-click pin to the persistent side panel / sidebar -------------------------------
@@ -291,15 +258,18 @@
   // --- Init -----------------------------------------------------------------------------------
 
   globalThis.TruncadorPopupPro = {
+    HW_PRESETS, // hardware token budgets (popup.js chunker + [!CONSTRAINTS] resolution)
     // Test seam (tests/dock.test.js): the exact handlers bound to #dock-btn / panel init.
     _dockOpen: dockOpen,
     _hideDockIfSidePanel: hideDockIfSidePanel,
+    _activateDrawerTab: activateDrawerTab, // used by popup-checkpoints.js quick-capture handoff
     init(deps) {
       D = deps;
       fillPresetSelects();
       applyMode("simple"); // provisional until settings load
       wireSimple(); wirePreviewHandlers(); wireDrawerTabs(); wirePresets();
-      wireQuickCapture(); wireBridge(); wireLab();
+      wireHardware(); wireAutoDecide();
+      if (globalThis.TruncadorCheckpoints) globalThis.TruncadorCheckpoints.init(deps); // checkpoints + bridge + lab panels
       D.on("mode-simple", "click", () => { applyMode("simple"); saveSettings({ mode: "simple" }); });
       D.on("mode-pro", "click", () => { applyMode("pro"); saveSettings({ mode: "pro" }); });
       D.on("note-dismiss", "click", () => { $("badge-note").hidden = true; saveSettings({ noteDismissed: true }); });
@@ -309,7 +279,7 @@
         const s = await D.getJson(D.SETTINGS_KEY, {});
         applyMode(s.mode || "simple");
         if (s.noteDismissed) $("badge-note").hidden = true;
-        await Promise.all([loadSimple(), loadPresets(), loadBridge(), loadLab()]);
+        await Promise.all([loadSimple(), loadPresets(), loadHardware()]); // loadHardware also restores the AUTO_DECIDE toggle
       })();
     },
   };

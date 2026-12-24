@@ -1,0 +1,101 @@
+/* Truncador — v0.2.2 Pro drawer additions (popup-pro.css). Zero dependencies.
+ * Loaded after popup.css; only new surfaces live here: emergency kill switch,
+ * project pills, 📸 Snap Tab row, hardware Auto-Configure presets and the
+ * [!AUTO_DECIDE] toggle + ⚡ Pick Recommended chip. */
+
+/* --- Emergency kill switch (Alt+Shift+K) ------------------------------------ */
+
+.kill-row { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
+
+button.kill {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.kill:hover { background: #b52b27; border-color: #b52b27; }
+
+.halted-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--danger);
+  background: rgba(217, 48, 37, 0.15);
+  color: var(--danger);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.halted-badge[hidden] { display: none; }
+
+/* --- Checkpoints: project pills + sort + Snap Tab ---------------------------- */
+
+.cp-toolbar { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.cp-toolbar select { flex: 1; min-width: 0; }
+
+.cp-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 72px;
+  overflow-y: auto;
+  margin: 0 0 8px;
+}
+
+.project-pill {
+  padding: 2px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.project-pill:hover { border-color: var(--accent); color: var(--text); }
+
+.project-pill.active {
+  border-color: var(--accent);
+  background: rgba(79, 140, 255, 0.18);
+  color: var(--text);
+}
+
+.cp-pin {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.cp-pin.pinned { border-color: #f9ab00; }
+.cp-pin:hover { border-color: var(--accent); }
+
+.snap-row { display: flex; gap: 8px; margin: 0 0 8px; }
+.snap-row button { flex: 1; }
+
+/* --- Hardware Auto-Configure presets ----------------------------------------- */
+
+.hw-row { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.hw-row label { flex: 0 0 auto; color: var(--muted); font-size: 11px; }
+.hw-row select, .hw-row input { flex: 1; min-width: 0; }
+
+/* --- [!AUTO_DECIDE] toggle + ⚡ Pick Recommended chip -------------------------- */
+
+.autodecide-row { margin: 0 0 8px; }
+
+button.chip {
+  border-color: #f9ab00;
+  color: #f9ab00;
+  font-weight: 600;
+}
+
+button.chip:hover { background: rgba(249, 171, 0, 0.15); border-color: #f9ab00; }

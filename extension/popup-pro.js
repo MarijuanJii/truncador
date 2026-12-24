@@ -39,6 +39,10 @@
     document.body.classList.toggle("mode-simple", !pro);
     $("mode-simple").classList.toggle("active", !pro);
     $("mode-pro").classList.toggle("active", pro);
+    const sv = $("simple-view");
+    const pd = $("pro-drawer");
+    if (sv) sv.hidden = pro;
+    if (pd) pd.hidden = !pro;
     // Mutually exclusive views: exactly one of simple-view / pro-drawer is shown.
     $("simple-view").hidden = pro;
     $("pro-drawer").hidden = !pro;

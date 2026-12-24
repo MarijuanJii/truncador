@@ -243,22 +243,41 @@
 
   // --- Dock: one-click pin to the persistent side panel / sidebar -------------------------------
 
+  /** Open a persistent Truncador surface; Brave/Chromium falls back to a popup window. */
   async function dockOpen() {
+    // Register the panel path first so sidePanel.open() has an enabled target (Brave/Chromium).
+    try {
+      if (chrome.sidePanel && typeof chrome.sidePanel.setOptions === "function") {
+        await chrome.sidePanel.setOptions({ path: "popup.html", enabled: true });
+      }
+    } catch (err) {}
     let opened = false;
     try {
       if (chrome.sidePanel && typeof chrome.sidePanel.open === "function") {
         const [win] = await chrome.windows.getCurrent();
-        await chrome.sidePanel.open({ windowId: win.id });
+        await chrome.sidePanel.open({ windowId: win.id }); // user gesture still active here
         opened = true;
       } else if (globalThis.browser && browser.sidebarAction && typeof browser.sidebarAction.open === "function") {
         await browser.sidebarAction.open();
         opened = true;
       }
     } catch (err) {}
+    if (!opened) {
+      // sidePanel.open missing or rejected → persistent popup window before closing this one.
+      try {
+        await chrome.windows.create({
+          url: chrome.runtime.getURL("popup.html?view=panel"),
+          type: "popup", width: 420, height: 760,
+        });
+        opened = true;
+      } catch (err) {}
+    }
     if (opened) window.close(); // transient popup hands off to the persistent panel
   }
 
   async function hideDockIfSidePanel() {
+    // The ?view=panel fallback window IS the persistent panel: hide the pin there too.
+    if (new URLSearchParams(location.search).get("view") === "panel") { $("dock-btn").hidden = true; return; }
     const rts = [chrome.runtime, globalThis.browser && browser.runtime].filter(Boolean);
     for (const rt of rts) {
       if (typeof rt.getContexts !== "function") continue; // no detection API: keep the button visible
@@ -272,6 +291,9 @@
   // --- Init -----------------------------------------------------------------------------------
 
   globalThis.TruncadorPopupPro = {
+    // Test seam (tests/dock.test.js): the exact handlers bound to #dock-btn / panel init.
+    _dockOpen: dockOpen,
+    _hideDockIfSidePanel: hideDockIfSidePanel,
     init(deps) {
       D = deps;
       fillPresetSelects();

@@ -12,6 +12,9 @@
 
   const FALLBACK_LANG = "en";
 
+  // The ten languages this build ships locale bundles for (locales/<lang>.json).
+  const SUPPORTED_LANGS = ["en", "zh-CN", "zh-TW", "es", "ru", "ja", "ko", "de", "fr", "pt-BR"];
+
   function interpolate(text, vars) {
     if (!vars) return text;
     let out = String(text);
@@ -54,11 +57,32 @@
     return { lang: lang || FALLBACK_LANG, messages: store, t, applyI18n };
   }
 
-  /** Normalize a browser language tag to one we ship ("zh-CN", "en", ...). */
+  /** Normalize any browser language tag to one of SUPPORTED_LANGS. */
   function normalizeLang(tag) {
-    const raw = String(tag || "").replace(/_/g, "-");
-    if (/^zh/i.test(raw)) return "zh-CN";
-    return FALLBACK_LANG;
+    const raw = String(tag || "").replace(/_/g, "-").trim();
+    if (!raw) return FALLBACK_LANG;
+    const exact = SUPPORTED_LANGS.find((l) => l.toLowerCase() === raw.toLowerCase());
+    if (exact) return exact;
+    const parts = raw.toLowerCase().split("-");
+    const base = parts[0];
+    const region = parts[1] || "";
+    if (base === "zh") return ["tw", "hk", "mo", "hant"].includes(region) ? "zh-TW" : "zh-CN";
+    if (base === "pt") return "pt-BR"; // the only Portuguese bundle we ship
+    const baseHit = SUPPORTED_LANGS.find((l) => l.split("-")[0] === base);
+    return baseHit || FALLBACK_LANG;
+  }
+
+  /** Read the user's saved language choice from chrome.storage.local, if any. */
+  async function savedLang() {
+    try {
+      const store = typeof chrome !== "undefined" && chrome.storage ? chrome.storage.local : null;
+      if (!store) return null;
+      const got = await store.get("truncador.lang");
+      const raw = got ? got["truncador.lang"] : null;
+      return raw ? normalizeLang(raw) : null;
+    } catch (err) {
+      return null; // storage unavailable (tests, non-extension contexts)
+    }
   }
 
   /**
@@ -81,9 +105,10 @@
     }
   }
 
-  /** Build a fully-wired i18n instance for the current browser language. */
+  /** Build a fully-wired i18n instance: saved choice first, then browser language. */
   async function init(load) {
-    const lang = normalizeLang(
+    const saved = await savedLang();
+    const lang = saved || normalizeLang(
       typeof navigator !== "undefined" ? navigator.language : FALLBACK_LANG,
     );
     const fallback = await loadLocale(FALLBACK_LANG, load);
@@ -91,7 +116,7 @@
     return createI18n(messages, fallback, lang);
   }
 
-  const api = { FALLBACK_LANG, createI18n, normalizeLang, loadLocale, init };
+  const api = { FALLBACK_LANG, SUPPORTED_LANGS, createI18n, normalizeLang, savedLang, loadLocale, init };
 
   global.TruncadorI18n = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

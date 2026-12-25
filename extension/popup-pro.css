@@ -255,6 +255,10 @@ button.chip:hover { background: rgba(249, 171, 0, 0.15); border-color: #f9ab00; 
 .profile-head { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .profile-name { font-weight: 700; overflow-wrap: anywhere; }
 .master-save { border-color: #f9ab00; color: #f9ab00; }
+.profile-emblem { width: 48px; height: 48px; border-radius: 10px; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center; background: var(--border); }
+.profile-emblem svg { width: 100%; height: 100%; display: block; }
+.profile-monogram { font-weight: 700; font-size: 18px; color: #a78bfa; }
+.emblem-spark { border-color: #7c5cff; }
 .pd-drawer { margin-top: 6px; }
 .pd-toggle { padding: 2px 8px; font-size: 11px; }
 .pd-body { text-align: left; margin-top: 4px; }

@@ -17,6 +17,16 @@ any failure receipt is allowed to burn another turn.
 Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no
 telemetry, no dependencies — not even at build time.
 
+## Why Most AI Tools Fail on 8GB–16GB Consumer GPUs
+
+You do not need a cloud bill or a 24GB card to run a serious AI workflow. This
+rig is a **gaming laptop + a dusty spare GPU (a GTX 1060 6GB)** plus a **free
+cloud Architect tier** — and Truncador is what makes that mix work: strict
+anonymization keeps secrets home, redacted checkpoints keep context windows
+alive, and the local Sentinel referee keeps small models honest. The spare GPU
+runs the Workhorse; the free cloud tier runs the Architect; everything else
+never leaves `127.0.0.1`.
+
 ## The 6-Role Autonomous Stack
 
 Six role contracts form the operational core — a *role contract* is a directive

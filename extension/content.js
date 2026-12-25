@@ -1,15 +1,11 @@
 /**
- * Truncador — content script (content.js)
- *
- * Runs only on allowlisted AI hosts (manifest matches). Zero dependencies.
- *  - Native-prototype value setter + bubbling InputEvent/insertText injection
- *    so framework state (React/Vue/Angular) stays in sync.
- *  - sessionStorage turn counter, 500ms SPA route watcher, MutationObserver
- *    stream-completion detector, beforeunload crash-capture draft save.
- *  - Message handlers: copy, capture latest checkpoint/summary (Alt+Shift+C),
- *    insert/send [!CHECKPOINT] prompt (Alt+Shift+S), ⚡ auto-decide chip, and
- *    TRUNCADOR_KILL emergency halt (stops all loops + red HALTED badge).
- * All dynamic DOM uses createElement/textContent — never innerHTML.
+ * Truncador — content script (content.js): runs only on allowlisted AI hosts; zero dependencies.
+ * Native-prototype value setter + bubbling InputEvent/insertText injection keeps framework state
+ * (React/Vue/Angular) in sync; sessionStorage turn counter, 500ms SPA route watcher, MutationObserver
+ * stream-completion detector, beforeunload crash-capture draft save. Message handlers: copy, capture
+ * checkpoint/summary (Alt+Shift+C), insert/send [!CHECKPOINT] prompt (Alt+Shift+S), ⚡ auto-decide
+ * chip, TRUNCADOR_KILL emergency halt (stops loops + red HALTED badge). All dynamic DOM uses
+ * createElement/textContent — never innerHTML.
  */
 
 "use strict";
@@ -160,26 +156,13 @@
   // --- Message handlers -----------------------------------------------------------------
 
   async function copyToClipboard(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (err) {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.setAttribute("aria-hidden", "true");
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      let ok = false;
-      try {
-        ok = document.execCommand("copy");
-      } catch (e) {
-        ok = false;
-      }
-      ta.remove();
-      return ok;
-    }
+    try { await navigator.clipboard.writeText(text); return true; } catch (err) { /* fall back below */ }
+    const ta = document.createElement("textarea"); // execCommand fallback for denied clipboard perms
+    ta.value = text; ta.setAttribute("aria-hidden", "true");
+    ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove(); return ok;
   }
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

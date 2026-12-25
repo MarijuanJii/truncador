@@ -7,7 +7,7 @@
 "use strict";
 
 (() => {
-  const PROFILES_KEY = "truncador_project_profiles";
+  const PROFILES_KEY = "truncador_project_profiles"; const EMBLEM_KEY = "truncador_emblems"; // ✨ emblems are written by popup-copilot
   const SLICE_FILTERS = ["all", "comprehensive", "noted"];
   let D = null; // deps from popup-checkpoints init: $, el, t, setStatus, getJson, store, SETTINGS_KEY
   let H = null; // hooks from popup-checkpoints: onSliceFilterChange
@@ -95,16 +95,30 @@
     });
     row.append(cb, D.el("span", null, D.t("profiles.aiNotes"))); wrap.querySelector(".pd-body").appendChild(row);
   }
+  function emblemTile(key, ems) { // 48×48 tile: sanitized stored SVG via importNode; monogram fallback
+    const C = globalThis.TruncadorCopilot || {}; const tile = D.el("div", "profile-emblem");
+    const svg = String(((ems || {})[key]) || ""); let drawn = false;
+    if (svg && typeof C.sanitizeSvg === "function" && typeof DOMParser !== "undefined") {
+      const parsed = C.sanitizeSvg(svg, new DOMParser());
+      if (parsed.ok) { tile.appendChild(document.importNode(parsed.root, true)); drawn = true; }
+    }
+    if (!drawn) tile.appendChild(D.el("span", "profile-monogram", typeof C.monogram === "function" ? C.monogram(key) : "TD"));
+    return tile;
+  }
   async function renderProfileCard(project) {
     const card = $("trunc-profile-card"); if (!card) return;
     const key = profileId(project); if (cardProject === key) return; // keep in-progress drawer edits across re-renders
     cardProject = key; card.textContent = "";
+    const [profilesMap, ems] = await Promise.all([getProfiles(), D.getJson(EMBLEM_KEY, {})]);
+    const profile = profilesMap[key] || null;
     const head = D.el("div", "profile-head");
+    head.appendChild(emblemTile(key, ems));
     head.appendChild(D.el("span", "profile-name", key || D.t("profiles.none")));
+    const spark = D.el("button", "emblem-spark", "✨"); spark.dataset.hintKey = "hint.aiEmblem";
+    spark.addEventListener("click", () => { const b = $("task-emblem"); if (b) b.click(); }); // delegate to the copilot ✨ flow
     const master = D.el("button", "master-save", D.t("profiles.masterSave"));
     master.dataset.hintKey = "hint.masterSave"; master.addEventListener("click", onMasterSave);
-    head.appendChild(master); card.appendChild(head);
-    const profile = (await getProfiles())[key] || null;
+    head.append(spark, master); card.appendChild(head);
     card.appendChild(buildDrawer("profiles.description", "hint.profileDescription",
       "profiles.descPlaceholder", "description", key, profile));
     const notesWrap = buildDrawer("profiles.notes", "hint.profileNotes", "profiles.notesPlaceholder", "notes", key, profile);
@@ -205,7 +219,13 @@
   }
 
   // --- Init / exports ---------------------------------------------------------------
-  function init(deps, hooks) { D = deps; H = hooks || {}; }
+  function init(deps, hooks) {
+    D = deps; H = hooks || {};
+    const cs = globalThis.chrome && globalThis.chrome.storage; // re-render the card when ✨ saves a new emblem
+    if (cs && cs.onChanged) cs.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes[EMBLEM_KEY] && cardProject !== undefined) { const k = cardProject; cardProject = undefined; renderProfileCard(k); }
+    });
+  }
   globalThis.TruncadorProfiles = {
     PROFILES_KEY, SLICE_FILTERS, init,
     profileId, sliceKind, filterSlices, mergeNote, autoSliceNote, withAutoNote, // pure test seams

@@ -10,7 +10,7 @@
 <body class="mode-simple">
   <header class="topbar">
     <div class="topbar-row"><h1><img class="brand-icon" src="icons/bracket-slice.svg" width="28" height="28" alt="" /> Truncador</h1>
-      <div class="topbar-actions"><span class="version version-badge">v0.2.3-dev Preview</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button><button id="kill-btn" class="kill-btn" data-i18n="kill.compact" data-i18n-title="kill.title" data-hint-key="hint.killBtn" title="Emergency stop (Alt+Shift+K)">🛑 Kill</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span></div>
+      <div class="topbar-actions"><span class="version version-badge">v0.2.3-dev Preview</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button><span id="model-pill" class="autoai-pill autoai-off" title="Live model status">⚪ No model in use</span><button id="kill-btn" class="kill-btn" data-i18n="kill.compact" data-i18n-title="kill.title" data-hint-key="hint.killBtn" title="Emergency stop (Alt+Shift+K)">🛑 Kill</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span></div>
     </div>
     <p class="tagline" data-i18n="app.tagline">Local-first context compression &amp; handoffs</p>
   </header>
@@ -29,19 +29,9 @@
   <!-- ============ Simple mode: 4 clean controls ============ -->
   <section id="simple-view" class="panel active">
     <label for="simple-target" data-i18n="simple.targetAi">Target AI</label>
-    <select id="simple-target" data-hint-key="hint.simpleTarget">
-      <option value="chatgpt" data-i18n="target.chatgpt">ChatGPT</option>
-      <option value="claude" data-i18n="target.claude">Claude</option>
-      <option value="gemini" data-i18n="target.gemini">Gemini</option>
-      <option value="deepseek" data-i18n="target.deepseek">DeepSeek</option>
-      <option value="other" data-i18n="target.other">Other / local model</option>
-    </select>
+    <select id="simple-target" data-hint-key="hint.simpleTarget"><option value="chatgpt" data-i18n="target.chatgpt">ChatGPT</option><option value="claude" data-i18n="target.claude">Claude</option><option value="gemini" data-i18n="target.gemini">Gemini</option><option value="deepseek" data-i18n="target.deepseek">DeepSeek</option><option value="other" data-i18n="target.other">Other / local model</option></select>
     <label for="simple-depth" data-i18n="simple.depth">Checkpoint Depth</label>
-    <select id="simple-depth" data-hint-key="hint.simpleDepth">
-      <option value="compact" data-i18n="depth.compact">Compact — essentials only</option>
-      <option value="standard" selected data-i18n="depth.standard">Standard — delta + gotchas</option>
-      <option value="deep" data-i18n="depth.deep">Deep — full context gap checklist</option>
-    </select>
+    <select id="simple-depth" data-hint-key="hint.simpleDepth"><option value="compact" data-i18n="depth.compact">Compact — essentials only</option><option value="standard" selected data-i18n="depth.standard">Standard — delta + gotchas</option><option value="deep" data-i18n="depth.deep">Deep — full context gap checklist</option></select>
     <label for="simple-scratch" data-i18n="simple.scratch">Project Scratchpad</label>
     <textarea id="simple-scratch" rows="6" data-i18n-placeholder="simple.scratchPlaceholder" data-hint-key="hint.simpleScratch" placeholder="Jot decisions, snippets, or your next prompt… autosaved redacted."></textarea>
     <div class="row">
@@ -49,6 +39,10 @@
       <button id="simple-preview" data-i18n="preview.open" data-hint-key="hint.simplePreview">Preview Raw Payload</button>
     </div>
     <span id="simple-status" class="status" role="status"></span>
+    <h3 data-i18n="copilot.title">Cloud Architect Co-Pilot</h3>
+    <label for="copilot-tier" data-i18n="copilot.tierLabel">Architect Tier</label>
+    <select id="copilot-tier" data-hint-key="hint.copilotTier"><option value="free" data-i18n="copilot.tierFree">Free — 10 turns, Strict Anonymize ON</option><option value="paid" data-i18n="copilot.tierPaid">Paid — 25 turns, Strict Anonymize ON</option><option value="local" data-i18n="copilot.tierLocal">Local — no limits, stays on device</option></select>
+    <div class="row copilot-row"><button id="task-emblem" data-hint-key="hint.aiEmblem" title="✨ AI Emblem">✨ Emblem</button><button id="task-summarize" data-hint-key="hint.aiSummarize" title="📝 AI Summarize &amp; Annotate Slice">📝 Summarize</button><button id="task-blueprint" data-hint-key="hint.aiBlueprint" title="🗺️ AI Refactor Blueprint">🗺️ Blueprint</button><button id="task-bughunt" data-hint-key="hint.aiBugHunt" title="🛡️ AI Bug Hunt">🛡️ Bug Hunt</button><button id="task-tune" data-hint-key="hint.aiTune" title="⚙️ AI Tune Rig">⚙️ Tune</button></div>
   </section>
 
   <!-- ============ Pro drawer: 4 tabs (legacy Profile/Checkpoints/Backup merged in) ============ -->
@@ -90,17 +84,9 @@
 
       <h3 data-i18n="presets.critique">Co-Design Critic</h3>
       <p class="hint" data-i18n="presets.critiqueHint">Attach a critique stance ([!CRITIQUE:]) to every handoff.</p>
-      <select id="critique-stance" data-hint-key="hint.critiqueStance">
-        <option value="" data-i18n="presets.critiqueOff">Off</option>
-        <option value="Supportive Hardening" data-i18n="presets.stance.supportive">Supportive Hardening</option>
-        <option value="Balanced Critic" data-i18n="presets.stance.balanced">Balanced Critic</option>
-        <option value="Devil's Advocate" data-i18n="presets.stance.devil">Devil's Advocate</option>
-      </select>
+      <select id="critique-stance" data-hint-key="hint.critiqueStance"><option value="" data-i18n="presets.critiqueOff">Off</option><option value="Supportive Hardening" data-i18n="presets.stance.supportive">Supportive Hardening</option><option value="Balanced Critic" data-i18n="presets.stance.balanced">Balanced Critic</option><option value="Devil's Advocate" data-i18n="presets.stance.devil">Devil's Advocate</option></select>
 
-      <label class="checkbox-row">
-        <input id="roadmap-toggle" type="checkbox" data-hint-key="hint.roadmapToggle" />
-        <span data-i18n="presets.roadmap">Roadmap Architect prompt ([!ROADMAP])</span>
-      </label>
+      <label class="checkbox-row"><input id="roadmap-toggle" type="checkbox" data-hint-key="hint.roadmapToggle" /><span data-i18n="presets.roadmap">Roadmap Architect prompt ([!ROADMAP])</span></label>
 
       <!-- Hardware Auto-Configure presets → [!CONSTRAINTS] + chunker budget -->
       <h2 data-i18n="hardware.title">Hardware Auto-Configure</h2>
@@ -336,6 +322,7 @@
   <script src="protocol.js"></script>
   <script src="i18n.js"></script>
   <script src="chunker.js"></script>
+  <script src="popup-copilot.js"></script>
   <script src="popup-project-profiles.js"></script>
   <script src="popup-checkpoints.js"></script>
   <script src="popup-pro.js"></script>

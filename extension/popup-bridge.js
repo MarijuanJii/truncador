@@ -1,7 +1,6 @@
-/**
- * Truncador — Auto-AI Orchestrator bridge (extension/popup-bridge.js). v0.2.3 Pass 1: 🤖 card arms bounded
- * Architect dispatch verified via Sentinel; launches cwd-pinned opencode sessions on the local runner; DOM only.
- */
+/** Truncador — Auto-AI Orchestrator bridge (popup-bridge.js). v0.2.3 Pass 4: 🤖 card arms bounded Architect
+ * dispatch verified via Sentinel, launches cwd-pinned opencode sessions, Runner Online/Off pill + ⏹/📋/▶ controls,
+ * and mirrors the /health model to storage for the copilot pill. DOM only. */
 
 "use strict";
 
@@ -12,17 +11,17 @@
   const SLASH_CMDS = ["/new", "/compact", "/undo", "/status"];
   const CMD_HINT = { "/new": "hint.autoaiCmdNew", "/compact": "hint.autoaiCmdCompact",
     "/undo": "hint.autoaiCmdUndo", "/status": "hint.autoaiCmdStatus" };
-  const DEFAULTS = { enabled: false, cwd: "", sessionId: null, preAutoDeepSnapshot: null,
-    url: DEFAULT_URL, secret: "" };
+  const DEFAULTS = { enabled: false, cwd: "", sessionId: null, preAutoDeepSnapshot: null, url: DEFAULT_URL, secret: "" };
   const HEALTH_EVERY_MS = 5000;
+  const MODEL_KEY = "truncador_model"; // health.model mirror — the copilot model pill reads this
+  const START_CMD = "node runner/truncador-runner.mjs"; // ▶ Start Runner fallback copy target
 
-  let env = null; // { store } injected by boot(); defaults to chrome.storage.local
-  let i18n = null; // own TruncadorI18n instance (popup.js keeps its private one)
-  let state = null; // settings.autoAi mirror, shape per DEFAULTS
-  const views = []; // mounted card instances: Simple view + Pro → Bridge
+  let env = null, i18n = null, state = null; // injected store; own i18n instance; settings.autoAi mirror per DEFAULTS
+  let lastModel = ""; const views = []; // /health model echo (storage write on change); mounted cards: Simple + Pro Bridge
 
   const t = (key, vars) => (i18n ? i18n.t(key, vars) : key);
   const client = () => RC.createClient({ url: state.url, secret: state.secret });
+  const runnerAddr = () => { try { return new URL(state.url).host; } catch (err) { return state.url; } };
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -139,6 +138,28 @@
     } catch (err) { fail(err); }
   }
 
+  /** ⏹ Stop Runner: POST /shutdown; the pill flips to Off on the next health poll. */
+  async function stopRunner() {
+    try { await client().call("POST", "/shutdown", {}); setStatus(t("autoai.runnerStopping"), false); }
+    catch (err) { fail(err); }
+  }
+
+  /** 📋 Copy Start Cmd: hand the user the exact terminal line to boot the runner. */
+  async function copyStartCmd() {
+    const c = globalThis.TruncadorCopilot || {}; const ok = c.copyText ? await c.copyText(START_CMD) : false;
+    setStatus(ok ? t("autoai.startCmdCopied") : START_CMD, !ok);
+  }
+
+  /** ▶ Start Runner: this build ships no nativeMessaging permission — try, else copy the start command. */
+  async function startRunner() {
+    const rt = globalThis.chrome && chrome.runtime;
+    if (rt && typeof rt.sendNativeMessage === "function") {
+      try { rt.sendNativeMessage("dev.truncador.runner", { action: "start" }, () => void chrome.runtime.lastError); return; }
+      catch (err) { /* no native host registered — fall through to the copy fallback */ }
+    }
+    await copyStartCmd();
+  }
+
   /** Card UI — built twice (Simple view + Pro → Bridge); shared state, per-view refs. */
   function buildCard() {
     const title = btn("", "autoai-toggle", "hint.autoaiToggle", () => toggleAutoAi());
@@ -152,14 +173,18 @@
     const life = el("div", "row autoai-life");
     life.append(btn(t("autoai.shelve"), "", "hint.autoaiShelve", () => shelveRun(cwd.value)),
       btn(t("autoai.resume"), "", "hint.autoaiResume", () => resumeShelved()));
+    const rPill = el("span", "autoai-pill autoai-off"); const rBar = el("div", "row autoai-life");
+    rBar.append(rPill, btn(t("autoai.stopRunner"), "", "hint.stopRunner", () => stopRunner()),
+      btn(t("autoai.copyStartCmd"), "", "hint.copyStartCmd", () => copyStartCmd()),
+      btn(t("autoai.startRunner"), "", "hint.startRunner", () => startRunner()));
     const url = input("text", "autoai-url", "autoai.urlPlaceholder", "hint.autoaiUrl",
       () => saveAutoAi({ url: url.value.trim() || DEFAULT_URL }));
     const secret = input("password", "autoai-secret", "autoai.secretPlaceholder", "hint.autoaiSecret",
       () => saveAutoAi({ secret: secret.value.trim() }));
     const status = el("span", "status autoai-status"); status.setAttribute("role", "status");
     const root = el("div", "autoai-card");
-    root.append(head, el("label", "", t("autoai.cwd")), cwd, launch, bar, life, url, secret, status);
-    return { root, refs: { title, pill, cwd, url, secret, status } };
+    root.append(head, el("label", "", t("autoai.cwd")), cwd, launch, bar, life, rBar, url, secret, status);
+    return { root, refs: { title, pill, rPill, cwd, url, secret, status } };
   }
 
   function setStatus(msg, isError) {
@@ -178,14 +203,15 @@
     }
   }
 
-  /** Live Bridge pill: signed GET /health → Connected (host:port) / Disconnected. */
+  /** Live pills: signed GET /health → Bridge Connected + Runner Online/Off; mirrors the model to storage. */
   async function pollHealth() {
-    let ok = false;
-    try { ok = Boolean((await client().health()).ok); } catch (err) { ok = false; }
-    let addr = state.url; try { addr = new URL(state.url).host; } catch (err) { /* keep the raw value */ }
+    let health = null; try { health = await client().health(); } catch (err) { health = null; }
+    const ok = Boolean(health && health.ok), addr = runnerAddr(), model = String((health && health.model) || "");
+    if (model !== lastModel) { lastModel = model; env.store.set({ [MODEL_KEY]: model }); }
     for (const v of views) {
       v.refs.pill.textContent = ok ? t("autoai.pillOn", { addr }) : t("autoai.pillOff");
-      v.refs.pill.className = `autoai-pill ${ok ? "autoai-on" : "autoai-off"}`;
+      v.refs.rPill.textContent = ok ? `🟢 Runner: Online (${addr})` : "⚪ Runner: Off";
+      v.refs.pill.className = v.refs.rPill.className = `autoai-pill ${ok ? "autoai-on" : "autoai-off"}`;
     }
   }
 
@@ -209,7 +235,7 @@
     pollHealth(); if (views.length) setInterval(pollHealth, HEALTH_EVERY_MS);
   }
 
-  const api = { SETTINGS_KEY, DEFAULT_URL, SLASH_CMDS, boot, armAutoAi, disarmAutoAi, shelveRun, resumeShelved };
+  const api = { SETTINGS_KEY, DEFAULT_URL, SLASH_CMDS, boot, armAutoAi, disarmAutoAi, shelveRun, resumeShelved, stopRunner, startRunner };
   globalThis.TruncadorBridge = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 

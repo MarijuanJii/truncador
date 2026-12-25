@@ -193,6 +193,14 @@ export function createRunner(opts = {}) {
     send(res, 200, result);
   }
 
+  async function runnerShutdown() { // shared by POST /shutdown and CLI signal handlers
+    killAllTracked(); // process-group cleanup on daemon shutdown
+    sessions.shutdown(); // v0.2.3: also tear down launched opencode sessions
+    for (const res of [...sseClients]) { try { res.end(); } catch (err) { /* gone */ } }
+    sseClients.clear();
+    await new Promise((resolve) => server.close(() => resolve()));
+  }
+
   const server = createServer(async (req, res) => {
     let body = "";
     try {
@@ -202,7 +210,9 @@ export function createRunner(opts = {}) {
         await audit.append({ type: "auth-reject", method: req.method, path: url.pathname });
         return send(res, 401, { error: "BAD_SIGNATURE" });
       }
-      if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { ok: true, version: RUNNER_VERSION });
+      if (req.method === "GET" && url.pathname === "/health") {
+        return send(res, 200, { ok: true, version: RUNNER_VERSION, model: process.env.TRUNCADOR_MODEL || "" });
+      }
       if (req.method === "GET" && url.pathname === "/audit") return send(res, 200, { events: audit.recent() });
       if (req.method === "GET" && url.pathname === "/events") { // SSE stream
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
@@ -289,6 +299,12 @@ export function createRunner(opts = {}) {
         sseBroadcast("kill", { killed });
         return send(res, 200, { ok: true, killed });
       }
+      if (req.method === "POST" && url.pathname === "/shutdown") { // ⏹ Stop Runner (respond, then tear down)
+        await audit.append({ type: "runner-shutdown" });
+        send(res, 200, { ok: true, shuttingDown: true });
+        setTimeout(() => runnerShutdown().catch(() => {}), 50); // let the response flush first
+        return;
+      }
       return send(res, 404, { error: "NOT_FOUND" });
     } catch (err) {
       return send(res, 500, { error: String((err && err.message) || err) });
@@ -299,13 +315,7 @@ export function createRunner(opts = {}) {
     server, secret, audit, gate, sessions, shelve,
     get port() { const a = server.address(); return a && typeof a === "object" ? a.port : port; },
     listen() { return new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, () => resolve(server)); }); },
-    async shutdown() {
-      killAllTracked(); // process-group cleanup on daemon shutdown
-      sessions.shutdown(); // v0.2.3: also tear down launched opencode sessions
-      for (const res of [...sseClients]) { try { res.end(); } catch (err) { /* gone */ } }
-      sseClients.clear();
-      await new Promise((resolve) => server.close(() => resolve()));
-    },
+    shutdown: runnerShutdown,
   };
 }
 

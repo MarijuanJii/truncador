@@ -1,10 +1,10 @@
 # Truncador — Architecture
 
-**v0.2.2-dev** design reference. Every component below obeys the two hard
+**v0.2.3-dev** design reference. Every component below obeys the two hard
 constraints of this codebase: **≤350 LOC per file** (enforced by
 `scripts/audit.mjs`) and **zero runtime npm dependencies** (Node built-ins +
 browser Web APIs only). Roadmap sections are forward-looking blueprints; the
-v0.2.2-dev core is fully implemented and tested in `tests/`.
+v0.2.3-dev core is fully implemented and tested in `tests/`.
 
 ## 1. The 6-role autonomous stack
 
@@ -85,6 +85,11 @@ have to referee anyway.
   human-facing labels (`data-i18n` + locale bundles).
 - Dynamic backtick fence sanitizer normalizes model output before it is stored
   or forwarded, so nested code fences can't corrupt the checkpoint schema.
+- `[!THINKING: off|low|med|high|auto]` — reasoning-effort dial with closed-enum
+  validation (`formatThinking` / `parseThinkingLevel`); unknown levels throw.
+- Every `[!CONSTRAINTS]` payload ends with `style=extract_not_golf`: the wire
+  counterpart of the audit's anti-golf rule — no line may pack 3+ top-level
+  statements outside `for (` headers.
 
 ## 5. Redaction tiers (`extension/redactor.js`)
 
@@ -158,7 +163,32 @@ overrides saved baseline defaults (`[!STATELESS]`, `[!CONSTRAINTS]`,
 - **Orphan recovery**: state persisted under `truncador_ai_override_state` is
   reconciled at popup init, so a crashed session can't strand the HUD.
 
-## 9. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
+## 9. Auto-AI Orchestrator bridge & session deck (v0.2.3-dev)
+
+The popup's 🤖 **Auto-AI Orchestrator** card (`extension/popup-bridge.js`) turns
+the extension into a bounded dispatch console. Flipping the toggle ON snapshots
+your latest Deep Save as `preAutoDeepSnapshot`, arms the Override HUD (§8) with
+`{ autoDecide: true }`, and shows a live bridge-status pill. Flipping OFF — or
+hitting **Revert & Stop Now** — calls `reconcileAutoRunCheckpoint()`
+(`extension/popup-deepsave.js`), which merges the pinned pre-run goal with the
+post-run verified state into a new `ds-*-merge` checkpoint; if the snapshot is
+gone it rolls back cleanly instead of writing anything.
+
+On the runner side, `runner/session-deck.mjs` owns the sessions:
+
+- **`POST /session/launch`** spawns `opencode` with `{ cwd }` pinned (validated
+  to exist and be a directory), a deterministic `sess-NNN` id + PID, detached
+  process group, and a warning on shared-cwd collision.
+- **`POST /session/cmd`** writes `/new`, `/compact`, `/undo`, or `/status` —
+  strictly to the target session's stdin, nothing else. Unknown sessions,
+  duplicate ids, and unsupported commands are rejected with a 400.
+- The popup signs every call (including `GET /health`) with the same HMAC-SHA256
+  scheme as §6 via `extension/runner-client.js` (Web Crypto in the browser).
+
+The slash-command bar is bound to the active `sessionId`; bridge health is
+polled every 5 s. Tests: `tests/bridge-session.test.js`.
+
+## 10. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
 
 The design goal: heterogeneous GPUs (e.g., RTX 4070 Ti + RTX 3060 + GTX 1060
 6GB on x1/x4 mining-riser lanes) join one Squad **without** pretending to be
@@ -173,7 +203,7 @@ one big GPU.
   and chunker behavior; the Dispatcher's HardwareFit factor routes steps to
   nodes that fit them whole.
 
-## 10. Squads & federation (v0.4.0)
+## 11. Squads & federation (v0.4.0)
 
 - **Hierarchical 4–6 node Squads**: one Architect per Squad, Workhorse/Distiller
   roles replicated, Sentinel shared. Role promotion on failure (a Distiller can
@@ -186,7 +216,7 @@ one big GPU.
   in-flight step, then publishes a live countdown ETA while the Dispatcher
   re-scores the queue around it. No preemption, no orphaned steps.
 
-## 11. Shadow Architect (v0.4.0–v0.5.0) — crash failover
+## 12. Shadow Architect (v0.4.0–v0.5.0) — crash failover
 
 A standby node can take over an Architect session without losing context:
 
@@ -203,7 +233,7 @@ A standby node can take over an Architect session without losing context:
    returns, it reclaims with priority — the shadow drains like any
    `DRAINING_NODE`.
 
-## 12. Signaling & receipts (v0.5.0)
+## 13. Signaling & receipts (v0.5.0)
 
 - **$0 signaling**: P2P first, Tailscale fallback, Cloudflare Worker as last
   resort — coordination never requires paid infrastructure.
@@ -211,7 +241,7 @@ A standby node can take over an Architect session without losing context:
   receipts for every dispatched step; a Squad can prove a step ran without
   trusting any single node's word.
 
-## 13. Security, moderation & the unified PWA (`/deck` + `/arena`)
+## 14. Security, moderation & the unified PWA (`/deck` + `/arena`)
 
 One PWA, two surfaces: **/deck** (Fleet Command Deck — operate your Squads)
 and **/arena** (per-role leaderboards and match view).
@@ -254,14 +284,14 @@ Save ticker** — celebrating the step that unblocked the queue or caught a
 Saboteur crash. Sentinels are excluded from MVP scoring by design: the referee
 doesn't compete.
 
-## 14. File map (v0.2.2-dev)
+## 15. File map (v0.2.3-dev)
 
 ```
-extension/            MV3 extension (popup, protocol, redactor, chunker, HUD…)
+extension/            MV3 extension (popup, bridge, protocol, redactor, chunker, HUD…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
-runner/               truncador-runner.mjs + sentinel-gate.mjs (127.0.0.1:4815)
+runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, build-chromium.mjs, build-firefox.mjs
-tests/                11 test files — node --test tests/
+tests/                12 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

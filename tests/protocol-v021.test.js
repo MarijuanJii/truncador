@@ -170,5 +170,5 @@ test("mergeStepConfig() never overrides a locked axis", () => {
 test("protocol VERSION matches manifest version", () => {
   const manifest = req("../extension/manifest.json");
   assert.equal(P.VERSION, manifest.version);
-  assert.equal(P.VERSION, "0.2.2-dev");
+  assert.equal(P.VERSION, "0.2.3-dev");
 });

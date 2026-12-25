@@ -15,8 +15,8 @@ const { createRequire } = require("node:module");
 const req = createRequire(__filename);
 const P = req("../extension/protocol.js");
 
-test("VERSION is 0.2.2-dev", () => {
-  assert.equal(P.VERSION, "0.2.2-dev");
+test("VERSION is 0.2.3-dev", () => {
+  assert.equal(P.VERSION, "0.2.3-dev");
 });
 
 test("STATELESS / CONSTRAINTS / AUTO_DECIDE are registered as colon tags", () => {
@@ -48,11 +48,11 @@ test("formatStateless(note) appends the extra instruction after a semicolon", ()
 test("formatConstraints() emits the documented line with default max_file_loc", () => {
   assert.equal(
     P.formatConstraints({ maxTokens: 1800 }),
-    "[!CONSTRAINTS: max_tokens=1800 max_file_loc=350 modular=strict]",
+    "[!CONSTRAINTS: max_tokens=1800 max_file_loc=350 modular=strict style=extract_not_golf]",
   );
   assert.equal(
     P.formatConstraints({ maxTokens: 4096, maxFileLoc: 200 }),
-    "[!CONSTRAINTS: max_tokens=4096 max_file_loc=200 modular=strict]",
+    "[!CONSTRAINTS: max_tokens=4096 max_file_loc=200 modular=strict style=extract_not_golf]",
   );
 });
 

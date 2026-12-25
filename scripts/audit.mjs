@@ -16,6 +16,8 @@
  *   5. Hint-key coverage: every <button>/<select> in popup.html carries a
  *      non-empty data-hint-key, and every "hint.*" key referenced from the
  *      extension HTML/JS exists in BOTH locale bundles.
+ *   6. Anti-golf (style=extract_not_golf): no single line packs 3+ top-level
+ *      statements (depth-0 semicolons) outside for(...) headers.
  * Exits non-zero on any violation.
  */
 
@@ -138,6 +140,28 @@ for (const k of [...referenced].sort()) {
 }
 ok(`${controls} popup controls keyed; ${referenced.size} hint.* keys resolve in both locales`);
 
+// --- 6. Anti-golf (style=extract_not_golf): no golfed statement stacks --------------
+const stripStrings = (text) => text.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/'(?:[^'\\]|\\.)*'/g, "''");
+const topSemicolons = (line) => {
+  let depth = 0;
+  let n = 0;
+  for (const c of stripStrings(line)) {
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (c === ";" && depth === 0) n++;
+  }
+  return n;
+};
+for (const dir of ["extension", "runner", "scripts"]) {
+  for (const file of walk(join(ROOT, dir)).filter((f) => /\.(js|mjs)$/.test(f))) {
+    stripComments(readFileSync(file, "utf8")).split("\n").forEach((line, i) => {
+      const n = topSemicolons(line);
+      if (n >= 3 && !line.includes("for (")) fail(`${relative(ROOT, file)} (line ${i + 1}): packs ${n} top-level statements`);
+    });
+  }
+}
+if (!failures) ok("anti-golf: no line packs 3+ top-level statements outside for(...) headers");
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icon wiring, hint keys.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icon wiring, hint keys, anti-golf.");

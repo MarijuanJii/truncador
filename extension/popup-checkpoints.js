@@ -311,14 +311,17 @@
       return all.find((c) => c.id === selectedCheckpointId) || sortCheckpoints(all, "newest")[0] || null;
     },
     reset() {
-      selectedCheckpointId = null; activeProject = null; searchQuery = "";
+      selectedCheckpointId = null; activeProject = null;
+      searchQuery = "";
       const s = $("cp-search"); if (s) s.value = "";
     },
     fromForm: checkpointFromForm,
     persist,
     init(deps) {
       D = deps;
-      wireList(); wireSnapTab(); wireQuickCapture(); wireBridge(); wireLab();
+      wireList(); wireSnapTab();
+      wireQuickCapture(); wireBridge();
+      wireLab();
       loadBridge(); loadLab();
     },
   };

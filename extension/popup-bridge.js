@@ -1,0 +1,179 @@
+/**
+ * Truncador — Auto-AI Orchestrator bridge (extension/popup-bridge.js). v0.2.3 Pass 1: 🤖 card arms bounded
+ * Architect dispatch verified via Sentinel; launches cwd-pinned opencode sessions on the local runner; DOM only.
+ */
+
+"use strict";
+
+(() => {
+  const SETTINGS_KEY = "truncador.settings";
+  const RC = globalThis.TruncadorRunnerClient || {};
+  const DEFAULT_URL = RC.DEFAULT_URL || "http://127.0.0.1:4815";
+  const SLASH_CMDS = ["/new", "/compact", "/undo", "/status"];
+  const CMD_HINT = { "/new": "hint.autoaiCmdNew", "/compact": "hint.autoaiCmdCompact",
+    "/undo": "hint.autoaiCmdUndo", "/status": "hint.autoaiCmdStatus" };
+  const DEFAULTS = { enabled: false, cwd: "", sessionId: null, preAutoDeepSnapshot: null,
+    url: DEFAULT_URL, secret: "" };
+  const HEALTH_EVERY_MS = 5000;
+
+  let env = null; // { store } injected by boot(); defaults to chrome.storage.local
+  let i18n = null; // own TruncadorI18n instance (popup.js keeps its private one)
+  let state = null; // settings.autoAi mirror, shape per DEFAULTS
+  const views = []; // mounted card instances: Simple view + Pro → Bridge
+
+  const t = (key, vars) => (i18n ? i18n.t(key, vars) : key);
+  const client = () => RC.createClient({ url: state.url, secret: state.secret });
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls; if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function btn(label, cls, hintKey, onClick) {
+    const b = el("button", cls, label);
+    b.type = "button"; b.dataset.hintKey = hintKey;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function input(type, cls, phKey, hintKey, onCh) {
+    const n = el("input", cls);
+    n.type = type; n.placeholder = t(phKey);
+    n.dataset.hintKey = hintKey; n.addEventListener("change", onCh);
+    return n;
+  }
+
+  const getSettings = async () => ((await env.store.get(SETTINGS_KEY)) || {})[SETTINGS_KEY] || {};
+
+  /** Read-modify-write truncador.settings so popup.js fields are never clobbered. */
+  async function saveAutoAi(patch) {
+    Object.assign(state, patch);
+    const s = await getSettings();
+    s.autoAi = state;
+    await env.store.set({ [SETTINGS_KEY]: s });
+  }
+
+  /** Arm: pin the latest Deep Save as pre-run snapshot; HUD banner only on a real diff. */
+  async function armAutoAi() {
+    const ds = globalThis.TruncadorDeepSave;
+    const latest = ds && ds.latestDeepSave ? await ds.latestDeepSave({ store: env.store }) : null;
+    await saveAutoAi({ enabled: true, preAutoDeepSnapshot: latest ? latest.id : null });
+    const hud = globalThis.TruncadorOverrideHud;
+    if (hud && hud.activate) await hud.activate({ autoDecide: true }, hud.captureBaseline(await getSettings()));
+    return t("autoai.armed");
+  }
+
+  /** Disarm / Revert & Stop Now: merge pinned pre-run goal with post-run verified state. */
+  async function disarmAutoAi() {
+    const snap = state.preAutoDeepSnapshot;
+    await saveAutoAi({ enabled: false, sessionId: null });
+    const hud = globalThis.TruncadorOverrideHud; if (hud && hud.complete) await hud.complete();
+    const ds = globalThis.TruncadorDeepSave;
+    if (!ds || !ds.reconcileAutoRunCheckpoint) return t("autoai.stopped");
+    const r = await ds.reconcileAutoRunCheckpoint({ store: env.store, snapshotId: snap });
+    await saveAutoAi({ preAutoDeepSnapshot: null });
+    return r.rolledBack ? t("autoai.rolledBack") : t("autoai.merged");
+  }
+
+  async function toggleAutoAi() {
+    setStatus(state.enabled ? await disarmAutoAi() : await armAutoAi(), false); refresh();
+  }
+
+  const fail = (err) => setStatus(t("autoai.failed", { error: String((err && err.message) || err) }), true);
+
+  async function launchSession(cwdValue) {
+    try {
+      const cwd = String(cwdValue == null ? state.cwd : cwdValue).trim();
+      await saveAutoAi({ cwd });
+      const rec = await client().call("POST", "/session/launch", { cwd });
+      if (rec.error) throw new Error(rec.error);
+      await saveAutoAi({ sessionId: rec.sessionId });
+      setStatus(rec.warning ? t("autoai.launchedWarn", { id: rec.sessionId, warning: rec.warning })
+        : t("autoai.launched", { id: rec.sessionId, pid: rec.pid }), false);
+    } catch (err) { fail(err); }
+  }
+
+  async function sendSlash(cmd) {
+    if (!state.sessionId) return setStatus(t("autoai.noSession"), true);
+    try {
+      const rec = await client().call("POST", "/session/cmd", { sessionId: state.sessionId, cmd });
+      if (rec.error) throw new Error(rec.error);
+      setStatus(t("autoai.cmdSent", { cmd }), false);
+    } catch (err) { fail(err); }
+  }
+
+  /** Card UI — built twice (Simple view + Pro → Bridge); shared state, per-view refs. */
+  function buildCard() {
+    const title = btn("", "autoai-toggle", "hint.autoaiToggle", () => toggleAutoAi());
+    const pill = el("span", "autoai-pill autoai-off");
+    const head = el("div", "autoai-head"); head.append(title, pill);
+    const cwd = input("text", "autoai-cwd", "autoai.cwdPlaceholder", "hint.autoaiCwd",
+      () => saveAutoAi({ cwd: cwd.value.trim() }));
+    const launch = btn(t("autoai.launch"), "primary", "hint.autoaiLaunch", () => launchSession(cwd.value));
+    const bar = el("div", "row autoai-slash");
+    for (const cmd of SLASH_CMDS) bar.appendChild(btn(cmd, "", CMD_HINT[cmd], () => sendSlash(cmd)));
+    const url = input("text", "autoai-url", "autoai.urlPlaceholder", "hint.autoaiUrl",
+      () => saveAutoAi({ url: url.value.trim() || DEFAULT_URL }));
+    const secret = input("password", "autoai-secret", "autoai.secretPlaceholder", "hint.autoaiSecret",
+      () => saveAutoAi({ secret: secret.value.trim() }));
+    const status = el("span", "status autoai-status"); status.setAttribute("role", "status");
+    const root = el("div", "autoai-card");
+    root.append(head, el("label", "", t("autoai.cwd")), cwd, launch, bar, url, secret, status);
+    return { root, refs: { title, pill, cwd, url, secret, status } };
+  }
+
+  function setStatus(msg, isError) {
+    for (const v of views) {
+      v.refs.status.textContent = msg || ""; v.refs.status.classList.toggle("error", Boolean(isError));
+    }
+  }
+
+  /** Repaint every mounted card from shared state. */
+  function refresh() {
+    for (const v of views) {
+      const word = state.enabled ? t("autoai.armedWord") : t("autoai.offWord");
+      v.refs.title.textContent = `${t("autoai.title")}: ${word}`;
+      v.refs.cwd.value = state.cwd || ""; v.refs.url.value = state.url || DEFAULT_URL;
+      v.refs.secret.value = state.secret || "";
+    }
+  }
+
+  /** Live Bridge pill: signed GET /health → Connected (host:port) / Disconnected. */
+  async function pollHealth() {
+    let ok = false;
+    try { ok = Boolean((await client().health()).ok); } catch (err) { ok = false; }
+    let addr = state.url; try { addr = new URL(state.url).host; } catch (err) { /* keep the raw value */ }
+    for (const v of views) {
+      v.refs.pill.textContent = ok ? t("autoai.pillOn", { addr }) : t("autoai.pillOff");
+      v.refs.pill.className = `autoai-pill ${ok ? "autoai-on" : "autoai-off"}`;
+    }
+  }
+
+  function mount() {
+    if (typeof document === "undefined" || !document.getElementById) return; // headless: tests only
+    for (const id of ["simple-view", "ptab-bridge"]) {
+      const host = document.getElementById(id);
+      if (!host) continue;
+      const card = buildCard(); views.push(card);
+      host.appendChild(card.root); // Simple: below core actions; Pro: end of Bridge tab
+    }
+  }
+
+  /** Boot: load settings + own i18n, mount cards, start health polling. */
+  async function boot(deps = {}) {
+    env = Object.assign({ store: globalThis.chrome && globalThis.chrome.storage.local }, deps);
+    state = Object.assign({}, DEFAULTS, (await getSettings()).autoAi || {});
+    try { i18n = globalThis.TruncadorI18n ? await TruncadorI18n.init(deps.i18nLoad) : null; }
+    catch (err) { i18n = null; } // labels fall back to raw keys; the card still works
+    mount(); refresh();
+    pollHealth(); if (views.length) setInterval(pollHealth, HEALTH_EVERY_MS);
+  }
+
+  const api = { SETTINGS_KEY, DEFAULT_URL, SLASH_CMDS, boot, armAutoAi, disarmAutoAi };
+  globalThis.TruncadorBridge = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+
+  // Popup context: self-mount once the DOM is parsed (scripts sit at end of <body>).
+  if (typeof document !== "undefined" && document.getElementById && document.getElementById("simple-view")) boot().catch(() => {});
+})();

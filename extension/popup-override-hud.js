@@ -98,7 +98,8 @@
   function text(tag, cls, str) { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = str; return n; }
   function button(id, label, cls, fn, hintKey) {
     const b = document.createElement("button");
-    b.id = id; b.type = "button"; if (cls) b.className = cls; b.textContent = label;
+    b.id = id; b.type = "button";
+    if (cls) b.className = cls; b.textContent = label;
     if (hintKey) b.dataset.hintKey = hintKey;
     b.addEventListener("click", () => { fn(); }); return b;
   }
@@ -110,7 +111,8 @@
     const st = live; if (!st) return;
     const t = (env && env.t) || ((k) => k);
     const bar = document.createElement("div");
-    bar.id = "override-hud"; bar.className = "override-hud"; bar.setAttribute("role", "status");
+    bar.id = "override-hud"; bar.className = "override-hud";
+    bar.setAttribute("role", "status");
     if (st.active) {
       bar.append(text("strong", "override-hud-title", t("hud.title")), text("p", "override-hud-msg", t("hud.message")));
       const chips = document.createElement("div"); chips.className = "override-chips";
@@ -135,7 +137,9 @@
     },
     async activate(overrides, baseline) { // apply an AI override set; shows the banner
       const base = baseline || (live && live.baseline) || (await getRec(STORAGE_KEY) || {}).baseline || captureBaseline((await getRec(env.settingsKey)) || {});
-      const st = applyAiOverrides(base, overrides); if (st) await persist(st); return st;
+      const st = applyAiOverrides(base, overrides);
+      if (st) await persist(st);
+      return st;
     },
     async complete() { // task finished → auto-revert to baseline
       const st = live || (await getRec(STORAGE_KEY));

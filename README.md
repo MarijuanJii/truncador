@@ -4,7 +4,7 @@
 
 # Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-**v0.2.2-dev** — local-first context compression, secret redaction, and QA
+**v0.2.3-dev** — local-first context compression, secret redaction, and QA
 gating for long AI coding sessions. Zero runtime npm dependencies: Node
 built-ins in the runner, browser Web APIs in the extension, nothing else.
 
@@ -84,7 +84,7 @@ one tab away in Pro mode but are always one click from Simple:
 | **Deep Save** | Pro → Checkpoints | Full structured Deep Save schema (≤1,200 tokens, redacted): dirty files, last command, uncommitted diff, test status, next step. |
 | **Chunk & Send** | Pro → Bridge / chunker | Splits over-budget payloads into labeled `[CHUNK i/N]` pieces — `manual` (step through) or `auto` (sequenced sends with delay + kill-switch cancel hook). |
 
-## v0.2.2-dev cheat-sheet
+## v0.2.3-dev cheat-sheet
 
 ### Wire directives (always English, any UI language)
 
@@ -95,8 +95,9 @@ one tab away in Pro mode but are always one click from Simple:
 | `[!ROADMAP]` | Roadmap Architect prompt — asks the AI to extend, not just fix. |
 | `[!CADENCE:]` | Working Style Card (≤90 tokens): pacing, turn length, check-in rhythm. |
 | `[!STATELESS]` | Forces a from-scratch re-read; no reliance on remembered file contents. |
-| `[!CONSTRAINTS]` | Hard bounds: token budget, hardware ceiling, forbidden actions. |
+| `[!CONSTRAINTS]` | Hard bounds: token budget, hardware ceiling, forbidden actions — plus `style=extract_not_golf` on every handoff (clean vertical code; no golfed one-liners). |
 | `[!AUTO_DECIDE]` | Delegates the split decision to the AI (with `⚡ Pick Recommended` chip). |
+| `[!THINKING]` | Reasoning-effort dial: `off / low / med / high / auto`. Closed enum — unknown levels are rejected, never guessed. |
 | `[!CHECKPOINT]` | Marks a resumable state boundary in the stream. |
 
 Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
@@ -123,6 +124,10 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
   Project A-Z / Pinned); up to 500 checkpoints, all redacted.
 - **🛑 Kill Switch** (`Alt+Shift+K`) — halts auto-chunk delivery and flips the
   runner's `TRUNCADOR_KILL` (SIGKILL to every tracked process group).
+- **🤖 Auto-AI Orchestrator** — popup bridge toggle that snapshots your latest
+  Deep Save, launches a cwd-pinned session on the runner, drives it with slash
+  commands (`/new`, `/compact`, `/undo`, `/status`), and reconciles pre/post
+  state when you stop or hit **Revert & Stop Now**.
 - **Top Docked AI Override HUD** — persistent banner (never a modal) when an
   AI handoff overrides saved baseline defaults. Snapshots your baseline,
   protects locked axes from being overwritten, auto-reverts on completion or

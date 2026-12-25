@@ -1,7 +1,7 @@
 # Truncador — Recipes
 
 Hands-on setups from a solo desk to a friend-group compute squad. Recipes 1
-and the build/test workflow are **live v0.2.2-dev**; Recipes 2–4 mix live
+and the build/test workflow are **live v0.2.3-dev**; Recipes 2–4 mix live
 pieces with clearly-marked roadmap blueprints (v0.3.0 → v0.5.0, see
 [ARCHITECTURE.md](ARCHITECTURE.md)).
 
@@ -45,7 +45,7 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 ## Recipe 1 — Solo: RTX 4070 Ti 12GB + Frontier Cloud Architect
 
-**Live today (v0.2.2-dev).** The reference setup: a local Workhorse on an
+**Live today (v0.2.3-dev).** The reference setup: a local Workhorse on an
 RTX 4070 Ti, a frontier cloud model as Architect, Truncador gluing them.
 
 ### Hardware & roles
@@ -60,8 +60,9 @@ RTX 4070 Ti, a frontier cloud model as Architect, Truncador gluing them.
 ```sh
 # 1. Clone and verify the repo is green before touching anything
 cd truncador
-node --test tests/          # 10 test files: redactor, tiers, protocol v0.2.1/v0.2.2,
-                            # fence-sanitizer, dock, chunker, checkpoints, override-hud, runner
+node --test tests/          # 12 test files: redactor+tiers, protocol v0.2.1/v0.2.2,
+                            # fence-sanitizer, dock, chunker, checkpoints, hints,
+                            # override-hud, runner, bridge-session
 node scripts/audit.mjs      # LOC ceiling, no dynamic HTML sinks, locale parity, icon wiring
 
 # 2. Build both browser targets
@@ -101,7 +102,7 @@ node runner/truncador-runner.mjs
 
 ## Recipe 2 — Mismatched multi-GPU rig (mining-riser friendly)
 
-**Blueprint v0.3.0** (port/role pinning design is in ARCHITECTURE.md §9; the
+**Blueprint v0.3.0** (port/role pinning design is in ARCHITECTURE.md §10; the
 pieces below are live, federation glue is not yet shipped).
 
 **Rig:** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (x4 riser) + GTX 1060 6GB
@@ -145,8 +146,9 @@ phones you only when it needs a decision.
 
 ### Away Mode mechanics (v0.2.3-dev blueprint)
 
-- **cwd-locked stdin adapters**: every spawned step is pinned to its working
-  directory and fed via stdin — no step can wander into another project's tree.
+- **cwd-locked stdin adapters** *(live in v0.2.3-dev)*: every spawned session
+  is pinned to its working directory (`POST /session/launch`) and fed via
+  stdin slash commands — no step can wander into another project's tree.
 - **Auto-KV Reset**: when a node's context crosses its budget, it hard-resets
   from the last Deep Save instead of degrading silently.
 - **Diff-Hash Loop Breaker**: hashes each proposed diff; a hash repeat within a
@@ -157,8 +159,10 @@ phones you only when it needs a decision.
 - **⏸ Pause & Shelve → ▶ Resume**: shelve the whole queue to disk; resume from
   the last checkpoint in the morning.
 - **VRAM Yield + Anti-Cheat Safe-Mode**: before yielding VRAM to another local
-  process, the node checkpoints and verifies its own state hash first — safe
-  even on rigs that also run games or render jobs.
+  process, the node checkpoints and verifies its own state hash first. The
+  `yieldOnApps` list (game launchers, render jobs) auto-suspends Truncador's
+  synthetic input and screenshot capture while those apps run — zero handles on
+  game processes, so anti-cheat sees nothing but an idle browser.
 
 ### Approval flow while you're away
 
@@ -181,6 +185,19 @@ rather than guessing.
    until each piece fits the ≤350 LOC ceiling *and* survives one sabotage
    replay clean. Small files are the fix; the ceiling enforces it.
 
+### Disposable sandboxes for hostile experiments
+
+Two isolation modes keep risky work away from your working tree:
+
+- **Saboteur replays** run in a `--network=none` container *and* a disposable
+  `git worktree` (`git worktree add --detach /tmp/sab-replay HEAD`): the replay
+  gets its own checkout, and `git worktree remove --force` destroys it — a
+  sabotaged tree never touches your working copy.
+- **`[!LANG_ADVISOR]` PoC benchmarks**: language/library decisions are settled
+  by throwaway proofs-of-concept drafted in an isolated `/tmp/truncador-poc-*`
+  directory and benchmarked there; only the numbers return to the queue, and
+  the repo is never written to.
+
 ---
 
 ## Recipe 4 — Friend-group compute squad & spot-rental pooling
@@ -190,7 +207,7 @@ rented spot GPUs), one Squad with fair accounting.
 
 ### Squad formation
 
-- Hierarchical 4–6 node Squad (ARCHITECTURE.md §10): one Architect (whoever has
+- Hierarchical 4–6 node Squad (ARCHITECTURE.md §11): one Architect (whoever has
   the frontier subscription), Workhorse/Distiller replicated across rigs, one
   shared Sentinel. Role promotion when a node fails: a clean-Distiller gets
   promoted to Workhorse for the session.
@@ -212,7 +229,7 @@ Rented spot GPUs are untrusted by default. Two mechanisms contain them:
 ### Shadow Architect crash failover (v0.5.0)
 
 Mid-session, the Architect's machine dies. The standby takes over with zero
-re-typing (ARCHITECTURE.md §11):
+re-typing (ARCHITECTURE.md §12):
 
 1. Standby holds a signed `#shadow=` invite and has been syncing <10 KB
    encrypted JSON deltas on a 30s heartbeat lease.
@@ -230,4 +247,4 @@ Even friends need guardrails: Room Policy Manifest (`minContextTokens`,
 `localOnly`), Rookie Probation for new rigs, Ed25519 + fingerprint bans for the
 one laptop that keeps corrupting diffs, and opt-in INPUT_LEASE if you ever let
 someone drive your keyboard remotely (PID focus lock, ghost cursor,
-HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder: ARCHITECTURE.md §13.
+HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder: ARCHITECTURE.md §14.

@@ -271,9 +271,9 @@
     }).value;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = el("a"); a.href = url; a.download = "truncador-backup.json";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const a = Object.assign(el("a"), { href: url, download: "truncador-backup.json" });
+    document.body.appendChild(a); a.click();
+    a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
     setStatus($("backup-status"), t("backup.exported"));
   });
 

@@ -267,7 +267,8 @@
       D = deps;
       fillPresetSelects();
       applyMode("simple"); // provisional until settings load
-      wireSimple(); wirePreviewHandlers(); wireDrawerTabs(); wirePresets();
+      wireSimple(); wirePreviewHandlers();
+      wireDrawerTabs(); wirePresets();
       wireHardware(); wireAutoDecide();
       if (globalThis.TruncadorCheckpoints) globalThis.TruncadorCheckpoints.init(deps); // checkpoints + bridge + lab panels
       D.on("mode-simple", "click", () => { applyMode("simple"); saveSettings({ mode: "simple" }); });

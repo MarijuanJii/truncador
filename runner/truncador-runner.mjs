@@ -18,8 +18,9 @@ import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createGate } from "./sentinel-gate.mjs";
+import { createSessionDeck } from "./session-deck.mjs";
 
-export const RUNNER_VERSION = "0.2.2-dev";
+export const RUNNER_VERSION = "0.2.3-dev";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const REPLAY_WINDOW_MS = 60_000;
@@ -159,6 +160,7 @@ export function createRunner(opts = {}) {
   const mutex = createMutex();
   const idempotency = new Map(); // idempotencyKey → settled result (bounded)
   const sseClients = new Set();
+  const sessions = createSessionDeck({ spawnImpl: opts.spawnImpl }); // v0.2.3 multi-session deck
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -210,6 +212,30 @@ export function createRunner(opts = {}) {
         try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
         return await handleRun(payload, res);
       }
+      if (req.method === "POST" && url.pathname === "/session/launch") {
+        let payload = {};
+        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        try {
+          const rec = sessions.launch(payload);
+          await audit.append({ type: "session-launch", sessionId: rec.sessionId, cwd: rec.cwd, pid: rec.pid });
+          sseBroadcast("session", rec);
+          return send(res, 200, rec);
+        } catch (err) {
+          return send(res, 400, { error: String((err && err.message) || err) });
+        }
+      }
+      if (req.method === "POST" && url.pathname === "/session/cmd") {
+        let payload = {};
+        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        try {
+          const rec = sessions.command(payload.sessionId, payload.cmd);
+          await audit.append({ type: "session-cmd", sessionId: rec.sessionId, cmd: rec.cmd });
+          sseBroadcast("session", rec);
+          return send(res, 200, rec);
+        } catch (err) {
+          return send(res, 400, { error: String((err && err.message) || err) });
+        }
+      }
       if (req.method === "POST" && url.pathname === "/kill") { // TRUNCADOR_KILL
         const killed = killAllTracked();
         await audit.append({ type: "TRUNCADOR_KILL", killed });
@@ -223,11 +249,12 @@ export function createRunner(opts = {}) {
   });
 
   return {
-    server, secret, audit, gate,
+    server, secret, audit, gate, sessions,
     get port() { const a = server.address(); return a && typeof a === "object" ? a.port : port; },
     listen() { return new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, () => resolve(server)); }); },
     async shutdown() {
       killAllTracked(); // process-group cleanup on daemon shutdown
+      sessions.shutdown(); // v0.2.3: also tear down launched opencode sessions
       for (const res of [...sseClients]) { try { res.end(); } catch (err) { /* gone */ } }
       sseClients.clear();
       await new Promise((resolve) => server.close(() => resolve()));

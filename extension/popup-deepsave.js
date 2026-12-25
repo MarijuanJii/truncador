@@ -86,7 +86,47 @@
     return ds;
   }
 
-  const api = { DEEPSAVE_KEY, MAX_TOKENS, SECTIONS, estimateTokens, buildDeepSave, deepSaveText, clampDeepSave, saveDeepSave };
+  /** Latest persisted Deep Save checkpoint (or null when history is empty). */
+  async function latestDeepSave(deps) {
+    const d = deps || {};
+    const store = d.store || (globalThis.chrome && globalThis.chrome.storage && globalThis.chrome.storage.local);
+    if (!store) return null;
+    const rec = await store.get(DEEPSAVE_KEY);
+    const all = (rec && rec[DEEPSAVE_KEY]) || [];
+    return all.length ? all[all.length - 1] : null;
+  }
+
+  /**
+   * v0.2.3 Auto-AI reconciliation: when auto-run stops, merge the pinned pre-run
+   * Environment & Invariants/Goal (checkpoint `snapshotId`) with the post-run
+   * verified state (latest checkpoint). No pinned snapshot → clean rollback.
+   * Returns { merged, rolledBack }.
+   */
+  async function reconcileAutoRunCheckpoint(deps) {
+    const d = deps || {};
+    const store = d.store || (globalThis.chrome && globalThis.chrome.storage && globalThis.chrome.storage.local);
+    if (!store) return { merged: null, rolledBack: true };
+    const rec = await store.get(DEEPSAVE_KEY);
+    const all = ((rec && rec[DEEPSAVE_KEY]) || []).slice();
+    const pre = d.snapshotId ? all.find((x) => x && x.id === d.snapshotId) : null;
+    if (!pre) return { merged: null, rolledBack: true }; // clean rollback path
+    const post = all[all.length - 1] || pre;
+    const merged = clampDeepSave({
+      version: 2, savedAt: new Date().toISOString(), id: `ds-${Date.now()}-merge`,
+      goal: { statement: str(pre.goal && pre.goal.statement), doneCriteria: list(pre.goal && pre.goal.doneCriteria) },
+      stepConfig: post.stepConfig || {}, files: post.files || [], interfaces: post.interfaces || [],
+      bugs: post.bugs || { open: [], lastSentinelVerdict: "" }, nextAction: str(post.nextAction, 300),
+    });
+    all.push(merged);
+    while (all.length > MAX_HISTORY) all.shift();
+    await store.set({ [DEEPSAVE_KEY]: all });
+    return { merged, rolledBack: false };
+  }
+
+  const api = {
+    DEEPSAVE_KEY, MAX_TOKENS, SECTIONS, estimateTokens, buildDeepSave, deepSaveText,
+    clampDeepSave, saveDeepSave, latestDeepSave, reconcileAutoRunCheckpoint,
+  };
   globalThis.TruncadorDeepSave = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

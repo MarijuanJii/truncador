@@ -1,28 +1,20 @@
 /**
  * Truncador — wire protocol (protocol.js)
- *
- * Zero-dependency, dual-environment module (browser global + Node export).
- * Defines the canonical command prefix/tags, the 3-axis STEP_CONFIG parser
- * with independent axis locks and closed-enum validation, Co-Design Critic
- * ([!CRITIQUE: stance=...]), Roadmap Architect ([!ROADMAP]) prompts, the
- * [!CADENCE:] Working Style Card (<=90 tokens), the dynamic backtick fence
- * sanitizer, and the Prompt + Checkpoint merger. Wire tags are ALWAYS English
- * regardless of UI language — i18n only touches human-facing labels.
+ * Zero-dep dual-env module: canonical tags, STEP_CONFIG axis locks, Critic/Roadmap prompts,
+ * CADENCE card, fence sanitizer, merger, [!THINKING:] budget. Tags are ALWAYS English.
  */
 
 (function (global) {
   "use strict";
 
-  const VERSION = "0.2.2-dev";
+  const VERSION = "0.2.3-dev";
 
-  // Configurable command prefix. "[!" is canonical; "::" and "@trunc:" are
-  // accepted alternatives for hosts/teams that prefer them.
+  // Configurable command prefix. "[!" is canonical; "::" and "@trunc:" also accepted.
   const DEFAULT_PREFIX = "[!";
   const ALLOWED_PREFIXES = ["[!", "::", "@trunc:"];
   let currentPrefix = DEFAULT_PREFIX;
 
-  // Canonical tags. `colon` marks tags written as `[!NAME:]`; the rest are
-  // bare switches (`[!ROADMAP]`).
+  // Canonical tags. `colon` marks `[!NAME:]` tags; the rest are bare switches.
   const TAGS = [
     { name: "FOCUS", colon: true },
     { name: "KEEP", colon: true },
@@ -37,12 +29,12 @@
     { name: "STATELESS", colon: true },
     { name: "CONSTRAINTS", colon: true },
     { name: "AUTO_DECIDE", colon: true },
+    { name: "THINKING", colon: true },
   ];
 
   const STEP_AXES = ["persona", "mod", "depth"];
 
-  // Closed enums for the STEP_CONFIG axes. Values are matched case- and
-  // separator-insensitively, then normalized to these canonical spellings.
+  // Closed enums for the STEP_CONFIG axes; values match case/separator-insensitively.
   const STEP_ENUMS = {
     persona: ["Architect", "Workhorse", "Reviewer", "Devils_Advocate", "Teacher"],
     mod: ["Terse", "Standard", "Pragmatic_Ship", "Adversarial", "Creative_Lateral"],
@@ -81,10 +73,8 @@
     return `${currentPrefix}${upper}${spec.colon ? ":" : ""}]`;
   }
 
-  // --- STEP_CONFIG: 3-axis parser with independent axis locks ---------------
-  // Syntax: [!STEP_CONFIG: persona=architect mod=code depth=deep]
-  // An axis value suffixed with "!" is LOCKED: later configs cannot override
-  // a locked axis unless they re-lock it explicitly.
+  // --- STEP_CONFIG: 3-axis parser, e.g. [!STEP_CONFIG: persona=architect mod=code depth=deep]
+  // An axis value suffixed with "!" is LOCKED: later configs cannot override a locked axis.
 
   function parseStepConfig(text) {
     if (typeof text !== "string") return null;
@@ -218,12 +208,12 @@
     return `${tagFor("CADENCE")}\nWorking style: ${body}`;
   }
 
-  // --- v0.2.2 state directives (STATELESS / CONSTRAINTS / AUTO_DECIDE) -------
+  // --- v0.2.3 state & budget directives (STATELESS / CONSTRAINTS / THINKING) --
 
   const STATELESS_DIRECTIVE = "ignore prior thread memory; rely strictly on this payload";
   const AUTO_DECIDE_DIRECTIVE =
-    "split=auto_recommended — select your top-recommended bounded pass split and emit Pass 1 immediately without pausing for scoping confirmation";
-  // Text the ⚡ Pick Recommended chip injects into the chat composer.
+    "split=auto_recommended — select your top-recommended bounded pass split" +
+    " and emit Pass 1 immediately without pausing for scoping confirmation";
   const AUTO_DECIDE_CHIP_TEXT =
     "Proceed with your #1 recommended bounded split and emit Pass 1 immediately.";
 
@@ -233,18 +223,34 @@
     return `${currentPrefix}STATELESS: ${STATELESS_DIRECTIVE}${extra ? `; ${extra}` : ""}]`;
   }
 
-  /** `[!CONSTRAINTS: max_tokens=N max_file_loc=M modular=strict]`, or "" if no budget. */
+  /** `[!CONSTRAINTS: ... modular=strict style=extract_not_golf]`, or "" if no budget. */
   function formatConstraints(constraints) {
     const c = constraints || {};
     const maxTokens = Math.floor(Number(c.maxTokens));
     if (!Number.isFinite(maxTokens) || maxTokens < 1) return "";
     const maxLoc = Math.floor(Number(c.maxFileLoc)) || 350;
-    return `${currentPrefix}CONSTRAINTS: max_tokens=${maxTokens} max_file_loc=${maxLoc} modular=strict]`;
+    return `${currentPrefix}CONSTRAINTS: max_tokens=${maxTokens} max_file_loc=${maxLoc} modular=strict style=extract_not_golf]`;
   }
 
   /** `[!AUTO_DECIDE: ...]` — opt-in "emit Pass 1 now, no scoping pause". */
   function formatAutoDecide() {
     return `${currentPrefix}AUTO_DECIDE: ${AUTO_DECIDE_DIRECTIVE}]`;
+  }
+
+  const THINKING_LEVELS = ["off", "low", "med", "high", "auto"];
+
+  /** `[!THINKING: off|low|med|high|auto]` — bounded reasoning budget for the next pass. */
+  function formatThinking(level) {
+    const lv = String(level == null ? "" : level).trim().toLowerCase();
+    if (!THINKING_LEVELS.includes(lv)) throw new Error(`Unknown THINKING level "${level}"`);
+    return `${currentPrefix}THINKING: ${lv}]`;
+  }
+
+  /** Canonical `[!THINKING: ...]` level found in text, or null when absent/invalid. */
+  function parseThinkingLevel(text) {
+    const m = String(text == null ? "" : text).match(/\[!THINKING:\s*([^\]]+)\]/);
+    const lv = m ? m[1].trim().toLowerCase() : "";
+    return THINKING_LEVELS.includes(lv) ? lv : null;
   }
 
   // --- Dynamic backtick fence sanitizer --------------------------------------
@@ -332,6 +338,9 @@
     formatStateless,
     formatConstraints,
     formatAutoDecide,
+    THINKING_LEVELS,
+    formatThinking,
+    parseThinkingLevel,
   };
 
   global.TruncadorProtocol = api;

@@ -110,7 +110,7 @@
     setStatus($("handoff-status"), t("kill.halted"));
   }
 
-  on("kill", "click", killTruncador);
+  on("kill-btn", "click", killTruncador);
   // --- Rolling checkpoints -------------------------------------------------------------
 
   async function loadSettings() {
@@ -293,6 +293,7 @@
     if (!grab || !grab.text) return;
     const btn = el("button", "", "Copy last grabbed checkpoint");
     btn.style.cssText = "padding:2px 8px;font-size:11px";
+    btn.dataset.hintKey = "hint.copyLastGrab";
     btn.addEventListener("click", async () => { hint.textContent = (await copyText(grab.text)) ? "Copied." : t("checkpoints.clipboardBlocked"); });
     hint.append(document.createTextNode(`Alt+Shift+C fallback ready (${grab.text.length} chars). `), btn);
   }
@@ -320,5 +321,8 @@
   // Kick off all independent initializers (each handles its own errors).
   // Checkpoints render only after i18n resolves so localized labels never flash raw keys.
   for (const fn of [loadProfile, loadSettings, loadDraft, showLastGrabHint]) fn();
-  initI18n().then(renderCheckpoints);
+  initI18n().then(() => {
+    renderCheckpoints();
+    if (globalThis.TruncadorHints) globalThis.TruncadorHints.init({ store, t }).catch(() => {});
+  });
 })();

@@ -3,18 +3,55 @@
  * project pills, 📸 Snap Tab row, hardware Auto-Configure presets and the
  * [!AUTO_DECIDE] toggle + ⚡ Pick Recommended chip. */
 
-/* --- Emergency kill switch (Alt+Shift+K) ------------------------------------ */
+/* --- Top bar row: title left, actions right (version · 💡 hints · 🛑 Kill) ----- */
 
-.kill-row { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; }
+.topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-button.kill {
-  background: var(--danger);
-  border-color: var(--danger);
+/* --- Emergency kill switch (Alt+Shift+K): crimson, always in reach -------------- */
+
+#kill-btn {
+  background: #ef4444;
+  border: 1px solid #ef4444;
   color: #fff;
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  cursor: pointer;
 }
+#kill-btn:hover { background: #dc2626; border-color: #dc2626; }
+#kill-btn:active { background: #b91c1c; border-color: #b91c1c; transform: translateY(1px); }
 
-button.kill:hover { background: #b52b27; border-color: #b52b27; }
+/* --- 💡 Hints mode pill (off → hover → always), label set by popup-hints.js ----- */
+
+.hints-pill {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hints-pill:hover { border-color: var(--accent); color: var(--accent); }
+
+/* --- Hint banner (built by popup-hints.js with textContent only) ---------------- */
+
+.hint-banner {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: rgba(79, 140, 255, 0.08);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.hint-banner[hidden] { display: none; }
+
+/* --- HALTED badge + live pulse (body.halted is set by the kill switch) ---------- */
 
 .halted-badge {
   display: inline-flex;
@@ -31,6 +68,13 @@ button.kill:hover { background: #b52b27; border-color: #b52b27; }
 }
 
 .halted-badge[hidden] { display: none; }
+
+body.halted .halted-badge { animation: halted-pulse 1.2s ease-in-out infinite; }
+
+@keyframes halted-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
 
 /* --- Checkpoints: project pills + sort + Snap Tab ---------------------------- */
 
@@ -120,7 +164,7 @@ button.chip:hover { background: rgba(249, 171, 0, 0.15); border-color: #f9ab00; 
 }
 .override-actions { display: flex; gap: 8px; }
 .override-actions button { flex: 1; font-size: 11px; padding: 4px 8px; }
-.override-actions button.kill { border-color: var(--danger); color: var(--danger); font-weight: 600; }
+.override-actions button.kill { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
 .override-hud.reverted span { color: var(--ok); font-size: 11px; }
 
 /* Brand icon in the popup header (bracket-slice.svg via <img>, no inline SVG). */

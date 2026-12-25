@@ -101,6 +101,7 @@
     const groups = [...groupProjects(all).entries()].sort((a, b) => a[0].localeCompare(b[0]));
     for (const [project, items] of groups) {
       const pill = D.el("button", "project-pill" + (activeProject === project ? " active" : ""), `${project} (${items.length})`);
+      pill.dataset.hintKey = "hint.projectPill";
       pill.addEventListener("click", () => { activeProject = activeProject === project ? null : project; render(); });
       wrap.appendChild(pill);
     }
@@ -131,6 +132,7 @@
       main.addEventListener("click", () => { selectedCheckpointId = cp.id; render(); });
       const pin = D.el("button", "cp-pin" + (cp.pinned ? " pinned" : ""), cp.pinned ? "📌" : "📍");
       pin.title = D.t("checkpoints.pin");
+      pin.dataset.hintKey = "hint.cpPin";
       pin.addEventListener("click", async () => {
         const now = await D.getJson(CHECKPOINTS_KEY, []);
         const target = now.find((c) => c.id === cp.id);
@@ -139,6 +141,7 @@
       });
       const del = D.el("button", "cp-delete", "✕");
       del.title = D.t("checkpoints.delete");
+      del.dataset.hintKey = "hint.cpDelete";
       del.addEventListener("click", async () => {
         const now = await D.getJson(CHECKPOINTS_KEY, []);
         await D.store.set({ [CHECKPOINTS_KEY]: now.filter((c) => c.id !== cp.id) });

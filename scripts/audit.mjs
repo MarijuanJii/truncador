@@ -12,6 +12,9 @@
  *   4. Dual-icon wiring: bracket-slice.svg (toolbar/sidebar, via generated
  *      16/32/48/128 PNGs) + triad.svg (PWA /arena & /deck hero badge) exist,
  *      every manifest icon path resolves on disk, sentinel-shield.svg is gone.
+ *   5. Hint-key coverage: every <button>/<select> in popup.html carries a
+ *      non-empty data-hint-key, and every "hint.*" key referenced from the
+ *      extension HTML/JS exists in BOTH locale bundles.
  * Exits non-zero on any violation.
  */
 
@@ -112,6 +115,26 @@ for (const set of iconSets) {
 if (!wired) fail("manifest wires no icons at all");
 else ok(`dual icons present; ${wired} manifest icon paths resolve on disk`);
 
+// --- 5. Hint-key coverage -----------------------------------------------------------
+const popupHtml = readFileSync(join(EXT, "popup.html"), "utf8");
+let controls = 0;
+for (const m of popupHtml.matchAll(/<(button|select)\b[^>]*>/g)) {
+  controls++;
+  const keyed = /data-hint-key="([^"]*)"/.exec(m[0]);
+  if (!keyed || !keyed[1].trim()) fail(`popup.html: <${m[1]}> missing data-hint-key: ${m[0].slice(0, 70)}`);
+}
+const referenced = new Set();
+for (const m of popupHtml.matchAll(/data-hint-key="([^"]+)"/g)) referenced.add(m[1]);
+for (const file of walk(EXT).filter((f) => f.endsWith(".js"))) {
+  const text = stripComments(readFileSync(file, "utf8"));
+  for (const m of text.matchAll(/"hint\.[A-Za-z0-9]+"/g)) referenced.add(m[0].slice(1, -1));
+}
+for (const k of [...referenced].sort()) {
+  if (!(k in en)) fail(`hint key "${k}" missing from en.json`);
+  if (!(k in zh)) fail(`hint key "${k}" missing from zh-CN.json`);
+}
+ok(`${controls} popup controls keyed; ${referenced.size} hint.* keys resolve in both locales`);
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icon wiring.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icon wiring, hint keys.");

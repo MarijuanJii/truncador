@@ -96,9 +96,11 @@
   }
   const fmt = (v) => (v == null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v));
   function text(tag, cls, str) { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = str; return n; }
-  function button(id, label, cls, fn) {
+  function button(id, label, cls, fn, hintKey) {
     const b = document.createElement("button");
-    b.id = id; b.type = "button"; if (cls) b.className = cls; b.textContent = label; b.addEventListener("click", () => { fn(); }); return b;
+    b.id = id; b.type = "button"; if (cls) b.className = cls; b.textContent = label;
+    if (hintKey) b.dataset.hintKey = hintKey;
+    b.addEventListener("click", () => { fn(); }); return b;
   }
   /** Render (or clear) the persistent banner. No-op outside a DOM. */
   function render() {
@@ -114,7 +116,7 @@
       const chips = document.createElement("div"); chips.className = "override-chips";
       for (const c of st.chips || []) chips.appendChild(text("span", "override-chip", `${c.axis}: ${fmt(c.from)} → ${fmt(c.to)}`));
       const row = document.createElement("div"); row.className = "override-actions";
-      row.append(button("override-revert", t("hud.revertStop"), "kill", revertNow), button("override-keep", t("hud.keepBaseline"), "", keepAsNewBaseline));
+      row.append(button("override-revert", t("hud.revertStop"), "kill", revertNow, "hint.hudRevert"), button("override-keep", t("hud.keepBaseline"), "", keepAsNewBaseline, "hint.hudKeep"));
       bar.append(chips, row);
     } else {
       bar.classList.add("reverted"); bar.appendChild(text("span", "", t("hud.reverted")));

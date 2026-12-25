@@ -7,6 +7,42 @@ pieces with clearly-marked roadmap blueprints (v0.3.0 → v0.5.0, see
 
 ---
 
+## Hardware → model pairings (copy-paste)
+
+Three proven VRAM classes mapped to stack roles. Every server binds
+`127.0.0.1`; the Sentinel gate caps prompts at each role's preset budget.
+
+| VRAM | Rig | Stack role(s) | Model | Budget |
+|---|---|---|---|---|
+| 6 GB | Pascal GTX 1060 | Verifier / Scout | `Qwen2.5-Coder-3B` or `Qwen3-4B` (Q4) | ≤1,800 tok preset |
+| 12 GB | RTX 4070 Ti / RTX 3060 | Workhorse | `Qwen2.5-Coder-7B/14B`; rec `Qwen4-35B-A3B` `UD-Q4_K_XL` | ≤4,096 tok preset |
+| 24 GB | 2× RTX 3060 | Local Architect + parallel Workhorses | `Qwen4-35B-A3B` `UD-Q4_K_XL` split across both cards; Workhorses `Qwen2.5-Coder-14B` ×2 | 8,192 ctx / ≤4,096 tok |
+
+```sh
+# --- 6 GB Pascal GTX 1060 → Verifier / Scout ----------------------------
+llama-server -m Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf \
+  -c 2048 --host 127.0.0.1 --port 4811   # gate caps prompts at 1,800 tok
+
+# --- 12 GB RTX 4070 Ti / 3060 → Workhorse --------------------------------
+llama-server -m Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf \
+  -c 4096 --host 127.0.0.1 --port 4812
+# Rec upgrade: Qwen4-35B-A3B UD-Q4_K_XL (~21 GB) — MoE with 3B active params,
+# so offload experts to RAM (--n-cpu-moe) and decode stays fast on 12 GB.
+
+# --- 24 GB 2× RTX 3060 → Local Architect + parallel Workhorses ----------
+# Mode A — Local Architect: Qwen4-35B-A3B UD-Q4_K_XL layer-split across cards
+llama-server -m Qwen4-35B-A3B-UD-Q4_K_XL.gguf \
+  --tensor-split 1,1 -c 8192 --host 127.0.0.1 --port 4820
+# Mode B — parallel Workhorses: one Qwen2.5-Coder-14B per card (~9 GB each),
+# serving split queues or conditional [!RACE: n=2] dispatch:
+CUDA_VISIBLE_DEVICES=0 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --port 4821
+CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --port 4822
+# Swap A↔B with ⏸ Pause & Shelve + VRAM Yield (v0.2.3-dev): checkpoint, unload,
+# reload — or keep Mode A here and run Mode B on a second rig.
+```
+
+---
+
 ## Recipe 1 — Solo: RTX 4070 Ti 12GB + Frontier Cloud Architect
 
 **Live today (v0.2.2-dev).** The reference setup: a local Workhorse on an
@@ -65,7 +101,7 @@ node runner/truncador-runner.mjs
 
 ## Recipe 2 — Mismatched multi-GPU rig (mining-riser friendly)
 
-**Blueprint v0.3.0** (port/role pinning design is in ARCHITECTURE.md §7; the
+**Blueprint v0.3.0** (port/role pinning design is in ARCHITECTURE.md §9; the
 pieces below are live, federation glue is not yet shipped).
 
 **Rig:** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (x4 riser) + GTX 1060 6GB
@@ -154,7 +190,7 @@ rented spot GPUs), one Squad with fair accounting.
 
 ### Squad formation
 
-- Hierarchical 4–6 node Squad (ARCHITECTURE.md §8): one Architect (whoever has
+- Hierarchical 4–6 node Squad (ARCHITECTURE.md §10): one Architect (whoever has
   the frontier subscription), Workhorse/Distiller replicated across rigs, one
   shared Sentinel. Role promotion when a node fails: a clean-Distiller gets
   promoted to Workhorse for the session.
@@ -176,7 +212,7 @@ Rented spot GPUs are untrusted by default. Two mechanisms contain them:
 ### Shadow Architect crash failover (v0.5.0)
 
 Mid-session, the Architect's machine dies. The standby takes over with zero
-re-typing (ARCHITECTURE.md §9):
+re-typing (ARCHITECTURE.md §11):
 
 1. Standby holds a signed `#shadow=` invite and has been syncing <10 KB
    encrypted JSON deltas on a 30s heartbeat lease.
@@ -194,4 +230,4 @@ Even friends need guardrails: Room Policy Manifest (`minContextTokens`,
 `localOnly`), Rookie Probation for new rigs, Ed25519 + fingerprint bans for the
 one laptop that keeps corrupting diffs, and opt-in INPUT_LEASE if you ever let
 someone drive your keyboard remotely (PID focus lock, ghost cursor,
-HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder: ARCHITECTURE.md §11.
+HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder: ARCHITECTURE.md §13.

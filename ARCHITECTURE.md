@@ -6,25 +6,55 @@ constraints of this codebase: **≤350 LOC per file** (enforced by
 browser Web APIs only). Roadmap sections are forward-looking blueprints; the
 v0.2.2-dev core is fully implemented and tested in `tests/`.
 
-## 1. The nine-role ecosystem
+## 1. The 6-role autonomous stack
 
-Every AI persona in Truncador is a *role contract* — a directive bundle plus a
-verification obligation — not a separate process. Roles compose: one physical
-model can wear several hats across turns, but never within the same turn.
+Six role contracts form the operational core — a *role contract* is a directive
+bundle plus a verification obligation, not a separate process. Roles compose:
+one physical model can wear several hats across turns, but never within the
+same turn. Minimum vs. recommended models per VRAM class live in
+[RECIPES.md](RECIPES.md).
 
 | # | Role | Contract |
 |---|---|---|
-| 1 | **Architect** | Plans, decomposes, emits `[!STEP_CONFIG]` / `[!ROADMAP]`. Never edits code directly; owns the queue order. |
-| 2 | **Workhorse** | Executes one step at a time inside its hardware budget. Reports `+ Added / ~ Changed / ! Gotchas`, never free-associates. |
-| 3 | **Distiller** | Compresses any payload to ≤180 tokens without losing decision-relevant facts. The compressor behind Compact Send. |
-| 4 | **Verifier** | Runs the step command and nothing else — no DOM, no opinions. Emits `{ code, stdout, stderr }` through an injected `exec` seam so tests stay hermetic (`runner/sentinel-gate.mjs`). |
-| 5 | **Saboteur** | Chaos tester: replays checkpoints against a `--network=none` sandbox to prove the system degrades gracefully offline. Finds the crash before users do. |
-| 6 | **Observer** | DOM + VLM inspector for UI work. Asserts visual state with `[!VISUAL_ASSERT]` instead of trusting textual claims about rendered output. |
-| 7 | **Sentinel** | The canonical referee. Summarizes PASS or a surgical FAIL receipt ≤180 tokens, redacted through TruncadorRedactor so secrets never leave the machine. Owns the 2-Turn Escalation breaker. |
-| 8 | **Meta-Observer** | Taps the model's `⟨think⟩` stream. Detectors: **FACT_PIN** (a fact got locked in that contradicts ground truth) and **THRASHING** (repeated attempts without state change). Both raise flags to the Dispatcher, not to the user mid-turn. |
-| 9 | **Scribe** | Live docs/i18n sync: keeps README/ARCHITECTURE/RECIPES and locale bundles (`en.json`, `zh-CN.json`) consistent with shipped behavior. Locale parity is audit-enforced. |
+| 1 | **Architect** | Director / planner. Plans, decomposes, emits `[!STEP_CONFIG]` / `[!ROADMAP]`. Never edits code directly; owns the queue order. |
+| 2 | **Scout** | Repo mapper & AST/log eyes. Maps project structure, test runners, and runtime before any edit; runs the read-only pre-flight probe (§2). |
+| 3 | **Workhorse** | Executes one step at a time inside its hardware budget. Reports `+ Added / ~ Changed / ! Gotchas`, never free-associates. |
+| 4 | **Verifier** | Diff & two-axis `Severity × Intent` security critic. Runs the step command and nothing else — no DOM, no opinions. Emits `{ code, stdout, stderr }` through an injected `exec` seam so tests stay hermetic (`runner/sentinel-gate.mjs`). |
+| 5 | **Observer** | Browser DOM scrubbing & `📸 Snap Tab` visual eyes. Asserts visual state with `[!VISUAL_ASSERT]` instead of trusting textual claims about rendered output. Pairs with the runner's pluggable reload/click "hands" for UI self-testing (§7). |
+| 6 | **Sentinel** | The canonical referee — deterministic code, never a prompt. Summarizes PASS or a surgical FAIL receipt ≤180 tokens, redacted through TruncadorRedactor so secrets never leave the machine. Owns the authoritative `ISO-8601` clock, the X/X DAG barrier, quarantine debates, and 2-Turn Escalation (§7). |
 
-## 2. Dispatcher: non-preemptive ticks + weighted queue
+Auxiliary personas layer onto the core six with the same contract style:
+**Distiller** (compresses any payload to ≤180 tokens without losing
+decision-relevant facts — the compressor behind Compact Send), **Saboteur**
+(chaos tester: replays checkpoints in a `--network=none` sandbox to prove
+graceful offline degradation), **Meta-Observer** (taps the model's `⟨think⟩`
+stream; detectors FACT_PIN and THRASHING raise flags to the Dispatcher, never
+mid-turn), and **Scribe** (keeps README/ARCHITECTURE/RECIPES and locale bundles
+`en.json` / `zh-CN.json` consistent with shipped behavior; parity is
+audit-enforced).
+
+## 2. The 3-step pre-flight readiness handshake (`truncador.qa.json`)
+
+Nothing executes against an unknown rig. Before the first QA step of a session,
+Truncador runs a three-step handshake:
+
+1. **Scout auto-probe** — read-only scan of project + runtime: package manager,
+   test runner, Node version, GPU/VRAM class, browser targets, and which QA
+   surfaces exist (Extension / Web / Desktop / CLI). No writes, no installs.
+2. **Auto-Configure `truncador.qa.json`** — probe results compile into a driver
+   match: each surface gets its driver (Extension → `content.js` injection;
+   Web → allowlisted-host DOM scrub; Desktop → runner-spawned harness; CLI →
+   `node --test` + audit), plus per-role token budgets and sandbox flags. The
+   file is the single source of truth the Sentinel gate reads on every dispatch.
+3. **One-click scoped consent card** — the user sees exactly what was probed and
+   what will run, with scopes listed; one click arms it. The 🛑 Kill Switch
+   (`Alt+Shift+K`) is armed *before* the first step executes — halt is always
+   one keystroke away.
+
+Re-running the handshake after hardware or stack changes is cheap and
+idempotent; `truncador.qa.json` diffs are <10 KB JSON like every other payload.
+
+## 3. Dispatcher: non-preemptive ticks + weighted queue
 
 The Dispatcher never interrupts a running step. It advances on **ticks** —
 bounded scheduling opportunities between steps — and reorders the pending
@@ -44,7 +74,7 @@ groups regardless of tick phase. Non-preemption is deliberate: mid-step
 preemption is what produces half-applied diffs, which the Sentinel would then
 have to referee anyway.
 
-## 3. Wire protocol (`extension/protocol.js`)
+## 4. Wire protocol (`extension/protocol.js`)
 
 - Configurable command prefix — `[!` canonical; `::` and `@trunc:` accepted.
 - Canonical tags: bare switches (`[!ROADMAP]`) and colon forms (`[!CADENCE:]`).
@@ -56,7 +86,7 @@ have to referee anyway.
 - Dynamic backtick fence sanitizer normalizes model output before it is stored
   or forwarded, so nested code fences can't corrupt the checkpoint schema.
 
-## 4. Redaction tiers (`extension/redactor.js`)
+## 5. Redaction tiers (`extension/redactor.js`)
 
 | Tier | Rules | Applied when |
 |---|---|---|
@@ -68,7 +98,7 @@ with a second hard cap after redaction because `[REDACTED]` markers lengthen
 text. Token estimates are deliberately cheap and consistent: `ceil(chars/4)`
 in the runner, `ceil(chars/3.6)` in the chunker/popup budget path.
 
-## 5. Local orchestration daemon (`runner/truncador-runner.mjs`)
+## 6. Local orchestration daemon (`runner/truncador-runner.mjs`)
 
 - HTTP + SSE server bound to **127.0.0.1 only**, default port **4815**
   (`TRUNCADOR_PORT` overrides; tests use ephemeral port 0).
@@ -86,7 +116,36 @@ in the runner, `ceil(chars/3.6)` in the chunker/popup budget path.
   `RETRY_ALLOWED`, or `ESCALATION_REQUIRED`. The breaker key is
   `${stepId}|${diffSignature}`: an unchanged diff failing twice halts the run.
 
-## 6. AI Override HUD (`extension/popup-override-hud.js`)
+## 7. Sentinel: the deterministic core
+
+The Sentinel is pure Node.js/extension code — `0` VRAM, `0` LLM tokens. Four
+guarantees it owns outright:
+
+- **Authoritative `ISO-8601` clock.** Every receipt, audit event, and
+  checkpoint stamp uses the Sentinel's clock; models never self-date. Timestamp
+  ordering in `audit.jsonl` is therefore trustworthy even when a model
+  hallucinates one.
+- **X/X DAG barrier.** Steps sit in a dependency DAG; downstream steps unlock
+  only when all X of X prerequisites report. No partial unlocks, no racing
+  dependents — the barrier is re-checked at every tick.
+- **Two-axis quarantine debate.** When the Verifier or Meta-Observer flags a
+  suspicious diff/output, Sentinel convenes a debate on two independent axes —
+  **Severity** (blast radius if real) × **Malicious Intent** (adversarial
+  injection vs. honest mistake) — while the suspect artifact is quarantined in
+  a `--network=none --read-only --cap-drop=ALL` sandbox. Both axes must clear
+  to requeue; either one hot trips 2-Turn Escalation.
+- **Soft-Skip UI QA deferral.** UI steps whose harness errors are *unforeseen*
+  (selector drift, unexpected modal, mid-assertion re-render) are deferred by
+  the Soft-Skip Gate: marked SKIPPED — no turn burned, no escalation — and
+  appended to a final `[!TEST_WALKTHROUGH]` checklist for human eyes.
+  Deterministic failures (test exit codes, red console) never soft-skip.
+
+The **hands + eyes** loop rides on these guarantees: Observer (`content.js`
+DOM map + `📸 Snap Tab`) supplies the eyes; `truncador-runner` supplies
+pluggable reload/click/type hands; Sentinel referees the snapshots through the
+gate above — so Architect and Workhorse self-test UI builds automatically.
+
+## 8. AI Override HUD (`extension/popup-override-hud.js`)
 
 A persistent **top-docked banner — never a modal** — shown when an AI handoff
 overrides saved baseline defaults (`[!STATELESS]`, `[!CONSTRAINTS]`,
@@ -99,7 +158,7 @@ overrides saved baseline defaults (`[!STATELESS]`, `[!CONSTRAINTS]`,
 - **Orphan recovery**: state persisted under `truncador_ai_override_state` is
   reconciled at popup init, so a crashed session can't strand the HUD.
 
-## 7. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
+## 9. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
 
 The design goal: heterogeneous GPUs (e.g., RTX 4070 Ti + RTX 3060 + GTX 1060
 6GB on x1/x4 mining-riser lanes) join one Squad **without** pretending to be
@@ -114,7 +173,7 @@ one big GPU.
   and chunker behavior; the Dispatcher's HardwareFit factor routes steps to
   nodes that fit them whole.
 
-## 8. Squads & federation (v0.4.0)
+## 10. Squads & federation (v0.4.0)
 
 - **Hierarchical 4–6 node Squads**: one Architect per Squad, Workhorse/Distiller
   roles replicated, Sentinel shared. Role promotion on failure (a Distiller can
@@ -127,7 +186,7 @@ one big GPU.
   in-flight step, then publishes a live countdown ETA while the Dispatcher
   re-scores the queue around it. No preemption, no orphaned steps.
 
-## 9. Shadow Architect (v0.4.0–v0.5.0) — crash failover
+## 11. Shadow Architect (v0.4.0–v0.5.0) — crash failover
 
 A standby node can take over an Architect session without losing context:
 
@@ -144,7 +203,7 @@ A standby node can take over an Architect session without losing context:
    returns, it reclaims with priority — the shadow drains like any
    `DRAINING_NODE`.
 
-## 10. Signaling & receipts (v0.5.0)
+## 12. Signaling & receipts (v0.5.0)
 
 - **$0 signaling**: P2P first, Tailscale fallback, Cloudflare Worker as last
   resort — coordination never requires paid infrastructure.
@@ -152,7 +211,7 @@ A standby node can take over an Architect session without losing context:
   receipts for every dispatched step; a Squad can prove a step ran without
   trusting any single node's word.
 
-## 11. Security, moderation & the unified PWA (`/deck` + `/arena`)
+## 13. Security, moderation & the unified PWA (`/deck` + `/arena`)
 
 One PWA, two surfaces: **/deck** (Fleet Command Deck — operate your Squads)
 and **/arena** (per-role leaderboards and match view).
@@ -189,20 +248,20 @@ A room host can grant temporary control of an input surface:
 
 ### /arena leaderboards
 
-Per-role leaderboards (Architect / Workhorse / Distiller / Verifier / Saboteur /
-Observer) with **Apex badge caps at 250 / 500 / 2,500** wins per role, plus an
-**MVP & Clutch Save ticker** — Celebrating the step that unblocked the queue or
-caught a Saboteur crash. Sentinels are excluded from MVP scoring by design:
-the referee doesn't compete.
+Per-role leaderboards (Architect / Scout / Workhorse / Verifier / Observer) with
+**Apex badge caps at 250 / 500 / 2,500** wins per role, plus an **MVP & Clutch
+Save ticker** — celebrating the step that unblocked the queue or caught a
+Saboteur crash. Sentinels are excluded from MVP scoring by design: the referee
+doesn't compete.
 
-## 12. File map (v0.2.2-dev)
+## 14. File map (v0.2.2-dev)
 
 ```
 extension/            MV3 extension (popup, protocol, redactor, chunker, HUD…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
 runner/               truncador-runner.mjs + sentinel-gate.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, build-chromium.mjs, build-firefox.mjs
-tests/                10 test files — node --test tests/
+tests/                11 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

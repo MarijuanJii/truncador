@@ -2,7 +2,7 @@
   <img src="extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
 </p>
 
-# Truncador — Bounded, Redacted, Multi-Node AI Orchestration
+# Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
 **v0.2.2-dev** — local-first context compression, secret redaction, and QA
 gating for long AI coding sessions. Zero runtime npm dependencies: Node
@@ -16,6 +16,60 @@ any failure receipt is allowed to burn another turn.
 
 Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no
 telemetry, no dependencies — not even at build time.
+
+## The 6-Role Autonomous Stack
+
+Six role contracts form the operational core — a *role contract* is a directive
+bundle plus a verification obligation, not a separate process. One physical
+model can wear several hats across turns; the Sentinel never wears one (it is
+code, not a prompt). Model pairings per VRAM class: [RECIPES.md](RECIPES.md).
+
+| # | Role | Job | Minimum rig | Recommended |
+|---|---|---|---|---|
+| 1 | **Architect** | Director / Planner — decomposes work, owns queue order | Local `12GB` `Qwen4-35B-A3B` + SearXNG or free cloud chat | Cloud frontier `Gemini 2.5 Pro` / `Claude` / `GPT-5`, or `70B–235B+` open-weight |
+| 2 | **Scout** | Repo mapper & AST/log eyes — maps terrain before anyone edits | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B` (`≤1,800` tok) | `8GB–12GB` `Qwen2.5-Coder-7B` or `Qwen4-35B-A3B` (`≤4,096` tok) |
+| 3 | **Workhorse** | Code executor — one step at a time inside its budget | `8GB–12GB` `Qwen2.5-Coder-7B/14B` | `12GB+` `Qwen4-35B-A3B` `UD-Q4_K_XL` (`≤4,096` tok) |
+| 4 | **Verifier** | Diff & two-axis `Severity × Intent` security critic | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B` (`≤1,800` tok) | `12GB+` `Qwen4-35B-A3B`, or 2-of-2 quorum |
+| 5 | **Observer** | Browser DOM scrubbing & `📸 Snap Tab` visual eyes | `0` VRAM — `content.js` heuristic meter | `content.js` + local `1.5B–3B` classifier / `Qwen-VL` |
+| 6 | **Sentinel** | Deterministic gate & authoritative `ISO-8601` clock | `0` VRAM, `0` LLM tokens — pure Node.js/extension code | Same — determinism is the feature |
+
+Every session opens with the **3-step pre-flight readiness handshake**: Scout
+project/runtime auto-probe → auto-configured `truncador.qa.json` driver match
+(Extension / Web / Desktop / CLI) → one-click scoped consent card with the
+🛑 Kill Switch (`Alt+Shift+K`) armed. Full spec: [ARCHITECTURE.md](ARCHITECTURE.md) §2.
+
+### 6-Role Interaction Map
+
+```
+  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
+   (plan)                    (code eyes)               (executes)         (two-axis QA)
+     ▲                                                                             │
+     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
+     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
+                                   deterministic gate · X/X DAG barrier
+                                        ▲                ▲
+                     Observer (eyes)    │                │    hands
+        content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
+                                        │                │  reload / click / type drivers
+                                        └──── UI steps from Workhorse ────────────┘
+             Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```
+
+### Hands + Eyes: automatic UI self-testing
+
+The **Observer** is the eyes (`content.js` DOM map + `📸 Snap Tab` visual
+capture — zero VRAM at minimum); **truncador-runner** is the hands (pluggable
+reload/click/type drivers). Together they let Architect and Workhorse verify UI
+builds with no human in the loop:
+
+1. **Self-test loop** — Workhorse patches a panel; Observer scrubs the DOM
+   before/after while the runner reloads, clicks through the flow, and captures
+   console errors. Sentinel diffs the two DOM maps + snapshots; both axes clean
+   → PASS, queue advances automatically.
+2. **Soft-Skip Gate** — a refactor pops an unexpected modal that blocks the
+   harness selector: an *unforeseen* UI harness error, not a product failure.
+   The step is marked SKIPPED (no turn burned, no escalation) and appended to a
+   final `[!TEST_WALKTHROUGH]` checklist for human eyes at walkthrough time.
 
 ## The four core actions (Simple mode)
 

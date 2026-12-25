@@ -249,3 +249,27 @@ button.chip:hover { background: rgba(249, 171, 0, 0.15); border-color: #f9ab00; 
 .autoai-slash button { flex: 1 1 auto; font-family: monospace; }
 
 .autoai-status { display: block; margin-top: 8px; overflow-wrap: anywhere; }
+
+/* --- Pass 3: project profiles + annotated slice groups ------------------------- */
+.profile-card { text-align: center; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 8px 0; }
+.profile-head { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.profile-name { font-weight: 700; overflow-wrap: anywhere; }
+.master-save { border-color: #f9ab00; color: #f9ab00; }
+.pd-drawer { margin-top: 6px; }
+.pd-toggle { padding: 2px 8px; font-size: 11px; }
+.pd-body { text-align: left; margin-top: 4px; }
+.pd-save { margin-top: 4px; padding: 2px 8px; font-size: 11px; }
+.slice-filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.slice-group { border: 1px solid var(--border); border-radius: 10px; padding: 8px; margin: 6px 0; background: var(--panel); }
+.slice-group.selected { border-color: var(--accent); }
+.sg-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sg-main { flex: 1; min-width: 0; cursor: pointer; }
+.badge { font-size: 10px; border-radius: 999px; padding: 1px 6px; white-space: nowrap; }
+.badge.normal { color: #22d3ee; border-color: #22d3ee; }
+.badge.comprehensive { color: #34d399; border-color: #34d399; }
+.badge.master { color: #f9ab00; border-color: #f9ab00; }
+.sg-note-toggle, .sg-note-edit { padding: 1px 6px; font-size: 11px; }
+.note-drawer { margin-left: 12px; margin-top: 6px; padding: 4px 8px; border-left: 2px solid var(--accent); }
+.note-preview { margin-top: 6px; padding: 6px 8px; border: 1px dashed var(--border); border-radius: 8px; }
+.note-drawer, .note-preview { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.note-editor { margin-top: 6px; }

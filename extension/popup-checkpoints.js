@@ -19,6 +19,7 @@
 
   let D = null; // deps injected by popup.js: $, on, el, t, setStatus, copyText, getJson, store, SETTINGS_KEY
   const P = () => globalThis.TruncadorProtocol;
+  const PF = () => globalThis.TruncadorProfiles; // Pass 3: profiles + annotated slice UI
   const $ = (id) => document.getElementById(id);
 
   const saveSettings = async (patch) => {
@@ -92,7 +93,6 @@
   // --- Checkpoint list state + rendering -------------------------------------------
 
   let selectedCheckpointId = null, searchQuery = "", activeProject = null, sortMode = "newest";
-  const depthLabel = (d) => (d === "deep" ? "Deep" : d === "compact" ? "Compact" : "Standard");
 
   function renderPills(all) {
     const wrap = $("cp-pills");
@@ -117,6 +117,9 @@
     if (activeProject) {
       filtered = filtered.filter((cp) => (String(cp.project || "").trim() || "(none)") === activeProject);
     }
+    PF().renderProfileCard(activeProject);
+    PF().renderFilters();
+    filtered = PF().filterSlices(filtered, PF().getSliceFilter()); // All | Comprehensive | 📝 Noted
     $("cp-count").textContent = `(${filtered.length}/${all.length}, max ${MAX_CHECKPOINTS})`;
     renderPills(all);
     if (filtered.length === 0) {
@@ -124,47 +127,51 @@
       return;
     }
     for (const cp of sortCheckpoints(filtered, sortMode)) {
-      const item = D.el("li", "checkpoint-item" + (cp.id === selectedCheckpointId ? " selected" : ""));
-      const main = D.el("div", "cp-main");
-      main.appendChild(D.el("div", "cp-title", cp.name || "(unnamed)"));
-      const project = String(cp.project || "").trim();
-      main.appendChild(D.el("div", "cp-meta", `${depthLabel(cp.depth)}${project ? ` · ${project}` : ""} · ${new Date(cp.createdAt).toLocaleString()}`));
-      main.addEventListener("click", () => { selectedCheckpointId = cp.id; render(); });
-      const pin = D.el("button", "cp-pin" + (cp.pinned ? " pinned" : ""), cp.pinned ? "📌" : "📍");
-      pin.title = D.t("checkpoints.pin");
-      pin.dataset.hintKey = "hint.cpPin";
-      pin.addEventListener("click", async () => {
-        const now = await D.getJson(CHECKPOINTS_KEY, []);
-        const target = now.find((c) => c.id === cp.id);
-        if (target) { target.pinned = !target.pinned; await D.store.set({ [CHECKPOINTS_KEY]: now }); }
-        render();
-      });
-      const del = D.el("button", "cp-delete", "✕");
-      del.title = D.t("checkpoints.delete");
-      del.dataset.hintKey = "hint.cpDelete";
-      del.addEventListener("click", async () => {
-        const now = await D.getJson(CHECKPOINTS_KEY, []);
-        await D.store.set({ [CHECKPOINTS_KEY]: now.filter((c) => c.id !== cp.id) });
-        if (selectedCheckpointId === cp.id) selectedCheckpointId = null;
-        render();
-      });
-      item.append(main, pin, D.el("span", `depth-badge ${cp.depth}`, depthLabel(cp.depth)), del);
-      list.appendChild(item);
+      const ctx = {
+        selected: cp.id === selectedCheckpointId,
+        onSelect: () => { selectedCheckpointId = cp.id; render(); },
+        onPin: async () => {
+          const now = await D.getJson(CHECKPOINTS_KEY, []);
+          const target = now.find((c) => c.id === cp.id);
+          if (target) { target.pinned = !target.pinned; await D.store.set({ [CHECKPOINTS_KEY]: now }); }
+          render();
+        },
+        onDelete: async () => {
+          const now = await D.getJson(CHECKPOINTS_KEY, []);
+          await D.store.set({ [CHECKPOINTS_KEY]: now.filter((c) => c.id !== cp.id) });
+          if (selectedCheckpointId === cp.id) selectedCheckpointId = null;
+          render();
+        },
+        onSaveNote: saveNote,
+      };
+      list.appendChild(PF().renderSlice(cp, ctx));
     }
   }
 
+  /** ✍️ Save a user note on one slice: redact first, never clobbered by 🤖 auto notes. */
+  async function saveNote(id, text) {
+    const all = await D.getJson(CHECKPOINTS_KEY, []); const target = all.find((c) => c.id === id);
+    if (!target) return;
+    const safe = TruncadorRedactor.redactString(String(text || "").trim());
+    Object.assign(target, PF().mergeNote(target, { note: safe, noteAuthor: safe ? "user" : null }));
+    await D.store.set({ [CHECKPOINTS_KEY]: all });
+    render();
+  }
+
   function checkpointFromForm(name) {
+    const typed = $("cp-note") ? $("cp-note").value.trim() : "";
+    const note = TruncadorRedactor.redactString(typed || PF().parseCheckpointNote(`${name}\n${$("cp-added").value}`));
     return TruncadorRedactor.redactDeep({
       id: `cp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name, depth: $("cp-depth").value, project: $("cp-project").value.trim(),
       added: $("cp-added").value.trim(), changed: $("cp-changed").value.trim(),
-      gotchas: $("cp-gotchas").value.trim(), pinned: false, createdAt: Date.now(),
+      gotchas: $("cp-gotchas").value.trim(), pinned: false, createdAt: Date.now(), note, noteAuthor: note ? "user" : null,
     }).value;
   }
 
   async function persist(cp) {
     const all = await D.getJson(CHECKPOINTS_KEY, []);
-    all.push(cp);
+    all.push(PF().withAutoNote(cp)); // 🤖 one-line summary unless the user wrote a note
     while (all.length > MAX_CHECKPOINTS) all.shift();
     await D.store.set({ [CHECKPOINTS_KEY]: all });
     selectedCheckpointId = cp.id;
@@ -181,7 +188,7 @@
       if (globalThis.TruncadorDeepSave) { // structured Deep Save schema (≤1,200 tokens, redacted)
         globalThis.TruncadorDeepSave.saveDeepSave({ goal: name, doneCriteria: [cp.gotchas], nextAction: cp.added }, D).catch(() => {});
       }
-      for (const id of ["cp-name", "cp-project", "cp-added", "cp-changed", "cp-gotchas"]) $(id).value = "";
+      for (const id of ["cp-name", "cp-project", "cp-added", "cp-changed", "cp-gotchas", "cp-note"]) $(id).value = "";
       D.setStatus($("checkpoint-status"), D.t("checkpoints.saved"));
       render();
     });
@@ -313,12 +320,15 @@
     reset() {
       selectedCheckpointId = null; activeProject = null;
       searchQuery = "";
+      PF().resetUi();
       const s = $("cp-search"); if (s) s.value = "";
     },
     fromForm: checkpointFromForm,
     persist,
     init(deps) {
       D = deps;
+      PF().init(D, { onSliceFilterChange: render });
+      PF().ensureChrome(); // insert cp-note input + filter strip + profile card once
       wireList(); wireSnapTab();
       wireQuickCapture(); wireBridge();
       wireLab();

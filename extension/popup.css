@@ -167,7 +167,7 @@ button.danger:hover { background: var(--danger); color: #fff; }
   list-style: none;
   margin: 8px 0;
   padding: 0;
-  max-height: 220px;
+  max-height: 240px;
   overflow-y: auto;
 }
 

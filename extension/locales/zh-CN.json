@@ -97,6 +97,8 @@
   "kill.haltedBadge": "已暂停",
   "kill.halted": "Truncador 已暂停。分块队列已中止，注入已取消。",
   "kill.aborted": "分块序列已中止。",
+  "kill.resume": "▶ 恢复",
+  "kill.resumed": "Truncador 已恢复。",
   "target.chatgpt": "ChatGPT",
   "target.claude": "Claude",
   "target.gemini": "Gemini",

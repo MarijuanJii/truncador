@@ -97,6 +97,8 @@
   "kill.haltedBadge": "HALTED",
   "kill.halted": "Truncador halted. Chunk queue aborted, injections cancelled.",
   "kill.aborted": "Chunk sequence aborted.",
+  "kill.resume": "▶ Resume",
+  "kill.resumed": "Truncador resumed.",
   "target.chatgpt": "ChatGPT",
   "target.claude": "Claude",
   "target.gemini": "Gemini",

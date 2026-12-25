@@ -7,7 +7,8 @@
  *    it works even before a content script reload.
  *  - Alt+Shift+S → inject + send a [!CHECKPOINT] prompt (same fallback).
  *  - Alt+Shift+K / 🛑 → emergency kill switch: broadcast TRUNCADOR_KILL to all
- *    tabs so content.js stops typing/click/observer loops.
+ *    tabs so content.js stops typing/click/observer loops; ▶ Resume clears the
+ *    truncador_halted flag (storage + worker state) and broadcasts truncador:resume.
  *  - 📸 Snap Tab → activeTab + scripting.executeScript extraction of the active
  *    page's title/URL/selection, redacted at the boundary before the popup sees it.
  *  - Snooze (15m | This Tab | Off) via chrome.alarms; badge suppressed while
@@ -27,6 +28,13 @@ const BADGE_THRESHOLDS = [
 const DEFAULT_BADGE = { text: "", color: "#5f6368" };
 const SNOOZE_ALARM = "truncador-snooze";
 const SNOOZE_KEY = "truncador.snooze";
+const HALTED_KEY = "truncador_halted";
+
+// Worker-side mirror of the stored halted flag (kept in sync by setHalted).
+let haltedState = false;
+chrome.storage.local.get(HALTED_KEY)
+  .then((d) => { haltedState = Boolean(d[HALTED_KEY]); })
+  .catch(() => {});
 
 /** Format an estimated token count for the badge (e.g. 42300 → "42k"). */
 function formatBadge(tokens) {
@@ -109,6 +117,22 @@ async function broadcastKill() {
   return { ok: true, sent };
 }
 
+/** Persist + mirror the halted flag; single source of truth for #kill-btn state. */
+async function setHalted(value) {
+  haltedState = Boolean(value);
+  try { await chrome.storage.local.set({ [HALTED_KEY]: haltedState }); } catch (err) {}
+  return { ok: true, halted: haltedState };
+}
+
+/** ▶ Resume: tell every tab the halt is lifted (content scripts ignore unknown types). */
+async function broadcastResume() {
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    if (tab.id == null) continue;
+    try { await chrome.tabs.sendMessage(tab.id, { type: "truncador:resume" }); } catch (err) {}
+  }
+}
+
 /** 📸 Snap Tab: extract title/URL/selection from the active tab via activeTab + scripting. */
 async function snapActiveTab() {
   try {
@@ -164,6 +188,7 @@ chrome.commands.onCommand.addListener(async (command) => {
   }
 
   if (command === "kill-switch") { // Alt+Shift+K — same broadcast as the 🛑 button
+    await setHalted(true);
     await broadcastKill();
   }
 });
@@ -194,8 +219,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
-  if (msg.type === "truncador:kill") { // 🛑 button in the popup → halt every tab
-    broadcastKill().then(sendResponse);
+  if (msg.type === "truncador:halt" || msg.type === "truncador:kill") { // 🛑 popup button → halt every tab
+    setHalted(true).then(broadcastKill).then(sendResponse);
+    return true; // async
+  }
+
+  if (msg.type === "truncador:resume") { // ▶ Resume — clear halted in storage + worker state
+    setHalted(false).then(broadcastResume).then(() => ({ ok: true, halted: false })).then(sendResponse);
     return true; // async
   }
 

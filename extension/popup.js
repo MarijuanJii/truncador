@@ -13,6 +13,7 @@
   const SETTINGS_KEY = "truncador.settings";
   const DRAFT_KEY = "truncador.draftVault";
   const LAST_GRAB_KEY = "truncador:lastGrab";
+  const HALTED_KEY = "truncador_halted";
   const MAX_CHECKPOINTS = (globalThis.TruncadorCheckpoints || {}).MAX_CHECKPOINTS || 500;
 
   const $ = (id) => document.getElementById(id);
@@ -102,13 +103,33 @@
     return true;
   }
 
-  async function killTruncador() {
+  /** Reflect truncador_halted in the HALTED badge + #kill-btn label. */
+  function applyHaltedUI(halted) {
+    document.body.classList.toggle("halted", halted);
+    const badge = $("halted-badge"); if (badge) badge.hidden = !halted;
+    const btn = $("kill-btn"); const key = halted ? "kill.resume" : "kill.compact"; if (btn) { btn.textContent = t(key); btn.dataset.i18n = key; }
+  }
+
+  /** Sync #kill-btn label + #halted-badge from stored truncador_halted on popup load. */
+  const syncHaltedUI = async () => applyHaltedUI(Boolean(await getJson(HALTED_KEY, false)));
+
+  async function haltTruncador() {
     if (chunkSignal) chunkSignal.cancel(); // abort any in-flight chunk queue
-    try { await chrome.runtime.sendMessage({ type: "truncador:kill" }); } catch (err) {} // broadcast HALTED to tabs
-    document.body.classList.add("halted");
-    const badge = $("halted-badge"); if (badge) badge.hidden = false;
+    try { await chrome.runtime.sendMessage({ type: "truncador:halt" }); } catch (err) {} // broadcast HALTED to tabs
+    await store.set({ [HALTED_KEY]: true });
+    applyHaltedUI(true);
     setStatus($("handoff-status"), t("kill.halted"));
   }
+
+  async function resumeTruncador() {
+    try { await chrome.runtime.sendMessage({ type: "truncador:resume" }); } catch (err) {} // worker clears halted state
+    await store.remove(HALTED_KEY);
+    applyHaltedUI(false);
+    setStatus($("handoff-status"), t("kill.resumed"));
+  }
+
+  // #kill-btn toggles Halt <-> Resume off the stored truncador_halted flag.
+  const killTruncador = async () => ((await getJson(HALTED_KEY, false)) ? resumeTruncador() : haltTruncador());
 
   on("kill-btn", "click", killTruncador);
   // --- Rolling checkpoints -------------------------------------------------------------
@@ -314,7 +335,7 @@
 
   // AI Override HUD: recover orphaned overrides on crash-reopen; keep baseline fresh.
   if (globalThis.TruncadorOverrideHud) {
-    globalThis.TruncadorOverrideHud.init({ store, t, settingsKey: SETTINGS_KEY, sendKill: killTruncador })
+    globalThis.TruncadorOverrideHud.init({ store, t, settingsKey: SETTINGS_KEY, sendKill: haltTruncador })
       .catch(() => {}); // HUD must never block popup boot
   }
 
@@ -323,6 +344,7 @@
   for (const fn of [loadProfile, loadSettings, loadDraft, showLastGrabHint]) fn();
   initI18n().then(() => {
     renderCheckpoints();
+    syncHaltedUI();
     if (globalThis.TruncadorHints) globalThis.TruncadorHints.init({ store, t }).catch(() => {});
   });
 })();

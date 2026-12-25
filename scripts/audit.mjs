@@ -4,7 +4,8 @@
  * Run with: node scripts/audit.mjs
  * Verifies the hard constraints for every release:
  *   1. Every source file stays within the ≤350 LOC ceiling (ARCHITECTURE.md),
- *      including the root docs README.md / ARCHITECTURE.md / RECIPES.md.
+ *      across extension/, runner/, scripts/ and tests/ — including the root
+ *      docs README.md / ARCHITECTURE.md / RECIPES.md.
  *   2. Zero dynamic HTML sinks (innerHTML / outerHTML / insertAdjacentHTML)
  *      anywhere in extension/, runner/ or scripts/ — DOM must be built with
  *      createElement + textContent.
@@ -45,12 +46,14 @@ function walk(dir, out = []) {
 }
 
 // --- 1. LOC ceiling -----------------------------------------------------------
-const sources = walk(EXT).filter((f) => /\.(js|css|html|json)$/.test(f));
+const sources = ["extension", "runner", "scripts", "tests"]
+  .flatMap((dir) => walk(join(ROOT, dir)))
+  .filter((f) => /\.(js|mjs|cjs|css|html|json)$/.test(f));
 for (const file of sources) {
   const loc = readFileSync(file, "utf8").split("\n").length;
   if (loc > LOC_CEILING) fail(`${relative(ROOT, file)} is ${loc} LOC (ceiling ${LOC_CEILING})`);
 }
-if (!failures) ok(`all ${sources.length} extension sources ≤ ${LOC_CEILING} LOC`);
+if (!failures) ok(`all ${sources.length} files in extension/, runner/, scripts/ and tests/ ≤ ${LOC_CEILING} LOC`);
 
 // Root docs share the same ceiling.
 for (const doc of ["README.md", "ARCHITECTURE.md", "RECIPES.md"]) {

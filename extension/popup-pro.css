@@ -122,3 +122,6 @@ button.chip:hover { background: rgba(249, 171, 0, 0.15); border-color: #f9ab00; 
 .override-actions button { flex: 1; font-size: 11px; padding: 4px 8px; }
 .override-actions button.kill { border-color: var(--danger); color: var(--danger); font-weight: 600; }
 .override-hud.reverted span { color: var(--ok); font-size: 11px; }
+
+/* Brand icon in the popup header (bracket-slice.svg via <img>, no inline SVG). */
+.topbar .brand-icon { vertical-align: -6px; border-radius: 6px; }

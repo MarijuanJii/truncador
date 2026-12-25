@@ -11,7 +11,7 @@
  * and records its SHA-256 in dist-releases/SHA256SUMS.txt. Zero dependencies.
  */
 
-import { cp, rm, mkdir, writeFile, readFile } from "node:fs/promises";
+import { cp, rm, mkdir, writeFile, readFile, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +64,23 @@ if (!manifest.permissions.includes("sidePanel")) {
 if (manifest.browser_specific_settings || manifest.sidebar_action) {
   console.error("build-chromium: Firefox-only keys not stripped");
   process.exit(1);
+}
+
+// 4. Icons: every path the manifest references must exist in dist-chromium/.
+const iconPaths = new Set([
+  ...Object.values(manifest.icons || {}),
+  ...Object.values(manifest.action?.default_icon || {}),
+  ...Object.values(manifest.side_panel?.default_icon || {}),
+]);
+if (!iconPaths.size) {
+  console.error("build-chromium: manifest references no icons");
+  process.exit(1);
+}
+for (const p of iconPaths) {
+  try { await stat(join(out, p)); } catch (err) {
+    console.error(`build-chromium: missing icon "${p}"`);
+    process.exit(1);
+  }
 }
 
 // Package dist-chromium/ → dist-releases/truncador-chromium-v<version>.zip

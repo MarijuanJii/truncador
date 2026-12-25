@@ -8,7 +8,7 @@
  * SHA-256 in dist-releases/SHA256SUMS.txt. Zero dependencies.
  */
 
-import { cp, rm, mkdir, writeFile, readFile, copyFile } from "node:fs/promises";
+import { cp, rm, mkdir, writeFile, readFile, copyFile, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +31,23 @@ if (!manifest.browser_specific_settings?.gecko?.id) {
 if (!manifest.sidebar_action) {
   console.error("build-firefox: manifest is missing sidebar_action");
   process.exit(1);
+}
+
+// Icons: every path the manifest references must exist in dist-firefox/.
+const iconPaths = new Set([
+  ...Object.values(manifest.icons || {}),
+  ...Object.values(manifest.action?.default_icon || {}),
+  ...Object.values(manifest.sidebar_action?.default_icon || {}),
+]);
+if (!iconPaths.size) {
+  console.error("build-firefox: manifest references no icons");
+  process.exit(1);
+}
+for (const p of iconPaths) {
+  try { await stat(join(out, p)); } catch (err) {
+    console.error(`build-firefox: missing icon "${p}"`);
+    process.exit(1);
+  }
 }
 
 // Package dist-firefox/ → dist-releases/truncador-firefox-v<version>.{zip,xpi}

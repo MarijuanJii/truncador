@@ -1,52 +1,209 @@
-# Truncador — Architecture (v0.2.0-dev)
+# Truncador — Architecture
 
-Zero-dependency vanilla JS/HTML/CSS extension. Every source file is unminified
-and ≤350 LOC. Two build targets from one shared `extension/` tree:
+**v0.2.2-dev** design reference. Every component below obeys the two hard
+constraints of this codebase: **≤350 LOC per file** (enforced by
+`scripts/audit.mjs`) and **zero runtime npm dependencies** (Node built-ins +
+browser Web APIs only). Roadmap sections are forward-looking blueprints; the
+v0.2.2-dev core is fully implemented and tested in `tests/`.
 
-- **Chromium** (`scripts/build-chromium.mjs` → `dist-chromium/`, zip in
-  `dist-releases/`): MV3 service worker, `side_panel`.
-- **Firefox** (`scripts/build-firefox.mjs` → `dist-firefox/`, `.zip` + `.xpi`):
-  MV3 event page (`background.scripts`), `sidebar_action`.
+## 1. The nine-role ecosystem
 
-## Modules
+Every AI persona in Truncador is a *role contract* — a directive bundle plus a
+verification obligation — not a separate process. Roles compose: one physical
+model can wear several hats across turns, but never within the same turn.
 
-| File | Role |
-| --- | --- |
-| `extension/protocol.js` | Wire protocol: version, configurable command prefix (`[!` default; `::`, `@trunc:` optional), canonical tags (`[!FOCUS:]`, `[!KEEP:]`, `[!GOTCHA:]`, `[!DROP:]`, `[!ROLE:]`, `[!STEP_CONFIG:]`, `[!ROADMAP]`, `[!CRITIQUE]`, `[!CHECKPOINT]`), 3-axis `STEP_CONFIG` parser with independent axis locks, dynamic backtick fence sanitizer (`wrapSafeMarkdownFence`), Prompt+Checkpoint merger. |
-| `extension/redactor.js` | Deterministic secret scrubber → `{ redactedText, redactionCount, matchedRules }`. Runs before every storage write, clipboard copy, export, and preview. |
-| `extension/i18n.js` + `locales/*.json` | `t(key, vars)` with English fallback, `applyI18n(root)` for `[data-i18n]` / `[data-i18n-title]`. UI labels localize; canonical wire tags stay English. |
-| `extension/selectors.js` | Language-agnostic input/send/stream-status selectors per AI host (`chatgpt.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`) plus generic localhost/custom fallbacks. |
-| `extension/content.js` | Native-prototype value setter + bubbling `InputEvent`/`insertText` injection, `sessionStorage` turn counter, 500 ms SPA route watcher, `MutationObserver` stream-completion detector, `beforeunload` crash-capture draft save, `Alt+Shift+C` / `Alt+Shift+S` message handlers. |
-| `extension/background.js` | Commands, badge thresholds, snooze via `chrome.alarms`, `tabs.sendMessage` with `chrome.scripting.executeScript` fallback. |
-| `extension/popup.*` | Profile, checkpoints (rolling 0/6/12/24/48 + Save Now), 1 s-debounced Prompt Draft Vault with `revision` conflict guard, Snooze (15 m / This Tab / Off), **Preview Raw Payload** drawer with redaction stats. |
+| # | Role | Contract |
+|---|---|---|
+| 1 | **Architect** | Plans, decomposes, emits `[!STEP_CONFIG]` / `[!ROADMAP]`. Never edits code directly; owns the queue order. |
+| 2 | **Workhorse** | Executes one step at a time inside its hardware budget. Reports `+ Added / ~ Changed / ! Gotchas`, never free-associates. |
+| 3 | **Distiller** | Compresses any payload to ≤180 tokens without losing decision-relevant facts. The compressor behind Compact Send. |
+| 4 | **Verifier** | Runs the step command and nothing else — no DOM, no opinions. Emits `{ code, stdout, stderr }` through an injected `exec` seam so tests stay hermetic (`runner/sentinel-gate.mjs`). |
+| 5 | **Saboteur** | Chaos tester: replays checkpoints against a `--network=none` sandbox to prove the system degrades gracefully offline. Finds the crash before users do. |
+| 6 | **Observer** | DOM + VLM inspector for UI work. Asserts visual state with `[!VISUAL_ASSERT]` instead of trusting textual claims about rendered output. |
+| 7 | **Sentinel** | The canonical referee. Summarizes PASS or a surgical FAIL receipt ≤180 tokens, redacted through TruncadorRedactor so secrets never leave the machine. Owns the 2-Turn Escalation breaker. |
+| 8 | **Meta-Observer** | Taps the model's `⟨think⟩` stream. Detectors: **FACT_PIN** (a fact got locked in that contradicts ground truth) and **THRASHING** (repeated attempts without state change). Both raise flags to the Dispatcher, not to the user mid-turn. |
+| 9 | **Scribe** | Live docs/i18n sync: keeps README/ARCHITECTURE/RECIPES and locale bundles (`en.json`, `zh-CN.json`) consistent with shipped behavior. Locale parity is audit-enforced. |
 
-## Key flows
+## 2. Dispatcher: non-preemptive ticks + weighted queue
 
-### Checkpoint capture (Alt+Shift+C)
-`background` → `tabs.sendMessage({type:"truncador:capture-checkpoint"})` to the
-active tab; if no content script is listening (pre-reload), it falls back to
-`chrome.scripting.executeScript({files:["content.js"]})` and retries. The
-content script builds a summary from the latest assistant turn, redacts it via
-`redactor.js`, and copies it in the user-gesture context.
+The Dispatcher never interrupts a running step. It advances on **ticks** —
+bounded scheduling opportunities between steps — and reorders the pending
+queue by a 4-factor weighted score:
 
-### Prompt injection (Alt+Shift+S / popup)
-Text is wrapped with `protocol.wrapSafeMarkdownFence` when it contains code,
-merged via `mergePromptCheckpoint`, then injected through the native value
-setter + `InputEvent("insertText")` so framework state stays in sync. The turn
-counter in `sessionStorage` increments on each send.
+| Factor | Meaning | Weight direction |
+|---|---|---|
+| **Unblocks** | How many pending steps this one frees (dependency fan-out). | More unblocked → higher priority. |
+| **Retry** | Consecutive-fail count for the same `stepId+diffSignature`. | One retry allowed; a second failure trips 2-Turn Escalation (`ESCALATION_REQUIRED`) and the step leaves the queue. |
+| **HardwareFit** | Estimated tokens vs. the node's budget (RTX 4070 Ti = 4,096 / Pascal 6GB = 1,800 / custom). | Steps that fit whole win over steps needing chunking. |
+| **Aging** | Time since last dispatch. | Prevents starvation of low-score steps. |
 
-### Rolling checkpoints & Draft Vault
-Popup settings persist under `truncador.settings`. Draft autosave debounces at
-1 s and carries a monotonically increasing `revision`; a save whose base
-revision is stale is rejected with a conflict notice instead of clobbering.
+Tick semantics: at each tick the Dispatcher (a) drains finished step results,
+(b) recomputes scores, (c) admits at most one new step per node, and (d)
+honors kill switches immediately — `TRUNCADOR_KILL` SIGKILLs tracked process
+groups regardless of tick phase. Non-preemption is deliberate: mid-step
+preemption is what produces half-applied diffs, which the Sentinel would then
+have to referee anyway.
 
-### Snooze
-`chrome.alarms` drives the 15-minute snooze; "This Tab" stores a per-tab flag;
-badge updates are suppressed while snoozed.
+## 3. Wire protocol (`extension/protocol.js`)
 
-## Testing & verification
+- Configurable command prefix — `[!` canonical; `::` and `@trunc:` accepted.
+- Canonical tags: bare switches (`[!ROADMAP]`) and colon forms (`[!CADENCE:]`).
+- `[!STEP_CONFIG]` parses 3 axes (context depth, output budget, tool access)
+  with **independent axis locks** — a locked axis survives every later
+  handoff untouched — and closed-enum validation of values.
+- Wire tags are ALWAYS English regardless of UI language; i18n only touches
+  human-facing labels (`data-i18n` + locale bundles).
+- Dynamic backtick fence sanitizer normalizes model output before it is stored
+  or forwarded, so nested code fences can't corrupt the checkpoint schema.
 
-- `node --check` on every `.js`/`.mjs`.
-- `node --test tests/*.test.js` — redaction stats, fence sanitizer, STEP_CONFIG
-  axis locks, Prompt+Checkpoint merge.
-- Build scripts emit `dist-releases/SHA256SUMS.txt` (deterministic SHA-256).
+## 4. Redaction tiers (`extension/redactor.js`)
+
+| Tier | Rules | Applied when |
+|---|---|---|
+| **local** (default) | API keys (`sk-`, `ghp_`, `AIza…`), `Bearer` tokens, PEM/OpenSSH/PGP blocks, `api_key=` assignments, home paths. | Every save and every export — nothing unredacted ever touches storage. |
+| **cloud** | Adds PII + network identifiers: emails, `.internal` / `.local` / `.lan` / `.corp` / `home.arpa` hosts. | Anything leaving the machine (handoff copy, runner dispatch). |
+
+The Sentinel gate reuses the same redactor on FAIL receipts (`redactString`),
+with a second hard cap after redaction because `[REDACTED]` markers lengthen
+text. Token estimates are deliberately cheap and consistent: `ceil(chars/4)`
+in the runner, `ceil(chars/3.6)` in the chunker/popup budget path.
+
+## 5. Local orchestration daemon (`runner/truncador-runner.mjs`)
+
+- HTTP + SSE server bound to **127.0.0.1 only**, default port **4815**
+  (`TRUNCADOR_PORT` overrides; tests use ephemeral port 0).
+- Auth: HMAC-SHA256 `X-Truncador-Sig` over `${ts}.${method}.${path}.${body}`
+  with `X-Truncador-Timestamp`, ≤60s replay window, `timingSafeEqual`.
+- Audit: append-only `audit.jsonl`, rotates at 5 MB → `audit.1.jsonl`, last 50
+  events kept in RAM for the HUD.
+- Concurrency: serialized FIFO mutex around Sentinel gate runs; idempotent
+  dispatch via `idempotencyKey`; 20s token-stall watchdog (AbortController);
+  detached spawn + `process.kill(-pid)` process-group cleanup on
+  `TRUNCADOR_KILL` / shutdown.
+- **Sentinel gate pipeline** (`sentinel-gate.mjs`): Verifier runs the step →
+  Sentinel emits `[PASS]` or a surgical FAIL receipt (failing lines only, ≤12
+  lines, ≤180 tokens, redacted) → Architect decides `CONTINUE`,
+  `RETRY_ALLOWED`, or `ESCALATION_REQUIRED`. The breaker key is
+  `${stepId}|${diffSignature}`: an unchanged diff failing twice halts the run.
+
+## 6. AI Override HUD (`extension/popup-override-hud.js`)
+
+A persistent **top-docked banner — never a modal** — shown when an AI handoff
+overrides saved baseline defaults (`[!STATELESS]`, `[!CONSTRAINTS]`,
+`[!AUTO_DECIDE]`, `[!STEP_CONFIG]`, `[!NEXT_TURN_CONFIG]`).
+
+- **Baseline snapshot**: captured from settings before any override applies.
+- **Locked-axis protection**: axes locked in the baseline are never overwritten
+  by an incoming handoff.
+- **Auto-revert**: on task completion or crash-reopen, saved defaults return.
+- **Orphan recovery**: state persisted under `truncador_ai_override_state` is
+  reconciled at popup init, so a crashed session can't strand the HUD.
+
+## 7. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
+
+The design goal: heterogeneous GPUs (e.g., RTX 4070 Ti + RTX 3060 + GTX 1060
+6GB on x1/x4 mining-riser lanes) join one Squad **without** pretending to be
+one big GPU.
+
+- **Port/role pinning via `CUDA_VISIBLE_DEVICES`**: each role is pinned to a
+  physical device index; the Workhorse never migrates mid-step.
+- **<10 KB JSON diffs** are the only inter-node payload. No tensor splitting
+  over PCIe — zero pipeline parallelism across riser lanes, because a 4,096-token
+  checkpoint diff is cheaper to send than a KV-cache shard.
+- Budgets stay per-role: each node keeps its own `[!CONSTRAINTS]` token ceiling
+  and chunker behavior; the Dispatcher's HardwareFit factor routes steps to
+  nodes that fit them whole.
+
+## 8. Squads & federation (v0.4.0)
+
+- **Hierarchical 4–6 node Squads**: one Architect per Squad, Workhorse/Distiller
+  roles replicated, Sentinel shared. Role promotion on failure (a Distiller can
+  be promoted to Workhorse if it has been producing clean diffs), and
+  rebalancing when nodes join or leave.
+- **Conditional `[!RACE: n=2]`**: for ambiguous steps, dispatch the same step
+  to two nodes; the Sentinel referees the pair and only the winning diff enters
+  the queue. Cost is bounded by making racing conditional, not default.
+- **`DRAINING_NODE` ⏳ Finish & Leave**: a node asked to leave completes its
+  in-flight step, then publishes a live countdown ETA while the Dispatcher
+  re-scores the queue around it. No preemption, no orphaned steps.
+
+## 9. Shadow Architect (v0.4.0–v0.5.0) — crash failover
+
+A standby node can take over an Architect session without losing context:
+
+1. **Signed invite**: the primary issues a `#shadow=` token; the standby joins
+   with it. No token, no shadow.
+2. **30s heartbeat lease**: the standby must re-sign every 30 seconds or its
+   lease expires and state is reclaimed.
+3. **Incremental encrypted delta sync**: only <10 KB JSON diffs cross the wire,
+   encrypted end-to-end; the shadow never sees raw secrets (cloud-tier
+   redaction on top).
+4. **STANDBY_ARMED auto-resume**: if the primary goes quiet past its lease,
+   the standby promotes itself and resumes from the last synced checkpoint.
+5. **PRIMARY_ONLINE_RECLAIM priority handback**: when the original Architect
+   returns, it reclaims with priority — the shadow drains like any
+   `DRAINING_NODE`.
+
+## 10. Signaling & receipts (v0.5.0)
+
+- **$0 signaling**: P2P first, Tailscale fallback, Cloudflare Worker as last
+  resort — coordination never requires paid infrastructure.
+- **2-of-2 ZK receipts**: both the sender and receiver node produce verifiable
+  receipts for every dispatched step; a Squad can prove a step ran without
+  trusting any single node's word.
+
+## 11. Security, moderation & the unified PWA (`/deck` + `/arena`)
+
+One PWA, two surfaces: **/deck** (Fleet Command Deck — operate your Squads)
+and **/arena** (per-role leaderboards and match view).
+
+### Room Policy Manifest
+
+Every room declares its rules up front: `minContextTokens` (joiners below the
+bar are auto-downgraded to spectator), `localOnly` (no cloud-tier egress from
+that room), and `auto-downgrade` behavior when a node's budget drops mid-session.
+
+### Moderation ladder
+
+- **Rookie Probation**: new members run in a read-only/limited-dispatch period.
+- **Freeze Dispatch**: an admin can freeze a room's queue instantly (incident
+  response without kicking anyone).
+- **Spectator** mode: observe without dispatch rights.
+- **Manual Kick** and configurable **Auto-Kick** (threshold-based, e.g., repeated
+  THRASHING flags from the Meta-Observer).
+- **Ed25519 + fingerprint bans**: bans are keyed to device fingerprints, not
+  just accounts — rejoining with a new account on the same hardware doesn't
+  launder the ban.
+
+### Opt-in INPUT_LEASE remote control
+
+A room host can grant temporary control of an input surface:
+
+- **PID focus lock** — the lease is bound to a process ID; focus loss ends it.
+- **Ghost cursor** — remote input renders as a distinct cursor, never impersonating
+  the local user.
+- **HUMAN_PRIORITY_PAUSE** — any local keystroke/movement instantly pauses the
+  remote lease.
+- Batched `[!REQUEST_ACCESS]` prompts + a **Grants Manager** with 7-day TTLs —
+  no permanent remote access, ever.
+
+### /arena leaderboards
+
+Per-role leaderboards (Architect / Workhorse / Distiller / Verifier / Saboteur /
+Observer) with **Apex badge caps at 250 / 500 / 2,500** wins per role, plus an
+**MVP & Clutch Save ticker** — Celebrating the step that unblocked the queue or
+caught a Saboteur crash. Sentinels are excluded from MVP scoring by design:
+the referee doesn't compete.
+
+## 12. File map (v0.2.2-dev)
+
+```
+extension/            MV3 extension (popup, protocol, redactor, chunker, HUD…)
+  icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
+runner/               truncador-runner.mjs + sentinel-gate.mjs (127.0.0.1:4815)
+scripts/              audit.mjs, build-chromium.mjs, build-firefox.mjs
+tests/                10 test files — node --test tests/
+README.md             user guide + cheat-sheet (this doc set)
+ARCHITECTURE.md       this file
+RECIPES.md            hands-on rig recipes
+```

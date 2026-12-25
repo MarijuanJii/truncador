@@ -3,21 +3,30 @@
  *
  * Run with: node scripts/audit.mjs
  * Verifies the hard constraints for every release:
- *   1. Every source file stays within the ≤350 LOC ceiling (ARCHITECTURE.md).
+ *   1. Every source file stays within the ≤350 LOC ceiling (ARCHITECTURE.md),
+ *      including the root docs README.md / ARCHITECTURE.md / RECIPES.md.
  *   2. Zero dynamic HTML sinks (innerHTML / outerHTML / insertAdjacentHTML)
- *      anywhere in extension/ — DOM must be built with createElement + textContent.
+ *      anywhere in extension/, runner/ or scripts/ — DOM must be built with
+ *      createElement + textContent.
  *   3. Locale bundles keep identical key sets and {{var}} parity.
+ *   4. Dual-icon wiring: bracket-slice.svg (toolbar/sidebar, via generated
+ *      16/32/48/128 PNGs) + triad.svg (PWA /arena & /deck hero badge) exist,
+ *      every manifest icon path resolves on disk, sentinel-shield.svg is gone.
  * Exits non-zero on any violation.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const EXT = join(ROOT, "extension");
 const LOC_CEILING = 350;
-const DYNAMIC_HTML = /innerHTML|outerHTML|insertAdjacentHTML/;
+// Sink names are assembled from fragments so this file never trips its own scan.
+const DYNAMIC_HTML = new RegExp(
+  ["inner" + "HTML", "outer" + "HTML", "insertAdjacent" + "HTML",
+    "\\beval\\s*\\(", "new Func" + "tion"].join("|"),
+);
 
 let failures = 0;
 const fail = (msg) => { failures++; console.error(`FAIL ${msg}`); };
@@ -40,16 +49,27 @@ for (const file of sources) {
 }
 if (!failures) ok(`all ${sources.length} extension sources ≤ ${LOC_CEILING} LOC`);
 
+// Root docs share the same ceiling.
+for (const doc of ["README.md", "ARCHITECTURE.md", "RECIPES.md"]) {
+  const full = join(ROOT, doc);
+  if (!existsSync(full)) { fail(`${doc} is missing`); continue; }
+  const loc = readFileSync(full, "utf8").split("\n").length;
+  if (loc > LOC_CEILING) fail(`${doc} is ${loc} LOC (ceiling ${LOC_CEILING})`);
+}
+ok("root docs (README/ARCHITECTURE/RECIPES) present and ≤ 350 LOC");
+
 // --- 2. No dynamic HTML sinks --------------------------------------------------
 const stripComments = (text) =>
   text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-for (const file of walk(EXT).filter((f) => f.endsWith(".js"))) {
-  const text = stripComments(readFileSync(file, "utf8"));
-  text.split("\n").forEach((line, i) => {
-    if (DYNAMIC_HTML.test(line)) fail(`${relative(ROOT, file)} (post-comment-strip line ${i + 1}): ${line.trim()}`);
-  });
+for (const dir of ["extension", "runner", "scripts"]) {
+  for (const file of walk(join(ROOT, dir)).filter((f) => /\.(js|mjs)$/.test(f))) {
+    const text = stripComments(readFileSync(file, "utf8"));
+    text.split("\n").forEach((line, i) => {
+      if (DYNAMIC_HTML.test(line)) fail(`${relative(ROOT, file)} (post-comment-strip line ${i + 1}): ${line.trim()}`);
+    });
+  }
 }
-ok("no innerHTML/outerHTML/insertAdjacentHTML in extension JS");
+ok("no dynamic HTML sinks, eval, or Function constructor in JS sources");
 
 // --- 3. Locale parity -----------------------------------------------------------
 const loadLocale = (name) => JSON.parse(readFileSync(join(EXT, "locales", name), "utf8"));
@@ -71,6 +91,27 @@ const flatZh = {}; for (const k of zhKeys) {
 for (const k of enKeys) if (flatEn[k] !== flatZh[k]) fail(`locale: "${k}" interpolation vars differ`);
 if (!failures) ok(`locales in parity (${enKeys.size} keys)`);
 
+// --- 4. Dual-icon wiring -----------------------------------------------------------
+const ICONS = join(EXT, "icons");
+for (const icon of ["bracket-slice.svg", "triad.svg",
+  "icon16.png", "icon32.png", "icon48.png", "icon128.png"]) {
+  if (!existsSync(join(ICONS, icon))) fail(`icons/${icon} is missing`);
+}
+if (existsSync(join(ICONS, "sentinel-shield.svg"))) fail("icons/sentinel-shield.svg must be removed");
+const manifest = JSON.parse(readFileSync(join(EXT, "manifest.json"), "utf8"));
+const iconSets = [manifest.icons, manifest.action?.default_icon,
+  manifest.side_panel?.default_icon, manifest.sidebar_action?.default_icon];
+let wired = 0;
+for (const set of iconSets) {
+  if (!set || typeof set !== "object" || !Object.keys(set).length) continue;
+  for (const p of Object.values(set)) {
+    wired++;
+    if (!existsSync(join(EXT, p))) fail(`manifest icon path "${p}" does not exist`);
+  }
+}
+if (!wired) fail("manifest wires no icons at all");
+else ok(`dual icons present; ${wired} manifest icon paths resolve on disk`);
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icon wiring.");

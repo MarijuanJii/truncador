@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Truncador — Bracket Laser-Slice">
+  <!-- Truncador master icon: "Bracket Laser-Slice [T]".
+       Bold square brackets frame a geometric T cleanly bisected by a
+       sharp 45-degree laser cut with an emerald/cyan core dot. -->
+  <defs>
+    <linearGradient id="ce" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#10B981"/>
+    </linearGradient>
+    <clipPath id="slice-top"><polygon points="0,0 128,0 0,128"/></clipPath>
+    <clipPath id="slice-bottom"><polygon points="128,0 128,128 0,128"/></clipPath>
+  </defs>
+
+  <!-- Obsidian rounded badge -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0D1117" stroke="#21262D" stroke-width="2"/>
+
+  <!-- Bold square brackets -->
+  <g fill="none" stroke="url(#ce)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M42 26H30V102H42"/>
+    <path d="M86 26H98V102H86"/>
+  </g>
+
+  <!-- T sliced into two halves, nudged apart along the cut normal -->
+  <g fill="none" stroke="url(#ce)" stroke-width="8" stroke-linecap="round">
+    <g clip-path="url(#slice-top)"><g transform="translate(-3,-3)"><path d="M46 50H82M64 50V92"/></g></g>
+    <g clip-path="url(#slice-bottom)"><g transform="translate(3,3)"><path d="M46 50H82M64 50V92"/></g></g>
+  </g>
+
+  <!-- 45-degree laser cut with emerald/cyan core dot -->
+  <g stroke-linecap="round">
+    <path d="M34 94L94 34" stroke="#22D3EE" stroke-width="10" opacity="0.3"/>
+    <path d="M34 94L94 34" stroke="#67E8F9" stroke-width="4"/>
+    <circle cx="64" cy="64" r="11" fill="#22D3EE" opacity="0.3"/>
+    <circle cx="64" cy="64" r="4.5" fill="#10B981"/>
+  </g>
+</svg>

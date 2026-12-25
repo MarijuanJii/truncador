@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createGate } from "./sentinel-gate.mjs";
 import { createSessionDeck } from "./session-deck.mjs";
+import { createShelveManager } from "./shelve-manager.mjs";
 
 export const RUNNER_VERSION = "0.2.3-dev";
 export const DEFAULT_PORT = 4815;
@@ -147,8 +148,10 @@ function readBody(req) {
 }
 
 /**
- * Create the runner. Options: { port, host, secret, auditDir, maxAuditBytes, watchdogMs }.
- * port 0 → ephemeral (tests). Returns { server, listen, shutdown, audit, gate, secret, port }.
+ * Create the runner. Options: { port, host, secret, auditDir, maxAuditBytes, watchdogMs,
+ * spawnImpl, shelveDir, execImpl } — the last three are test seams (fake spawns, temp
+ * shelve dir, fake git). port 0 → ephemeral (tests).
+ * Returns { server, listen, shutdown, audit, gate, secret, sessions, shelve, port }.
  */
 export function createRunner(opts = {}) {
   const host = opts.host || DEFAULT_HOST;
@@ -161,6 +164,7 @@ export function createRunner(opts = {}) {
   const idempotency = new Map(); // idempotencyKey → settled result (bounded)
   const sseClients = new Set();
   const sessions = createSessionDeck({ spawnImpl: opts.spawnImpl }); // v0.2.3 multi-session deck
+  const shelve = createShelveManager({ dir: opts.shelveDir, execImpl: opts.execImpl }); // Pass 2 pause & resume
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -236,6 +240,49 @@ export function createRunner(opts = {}) {
           return send(res, 400, { error: String((err && err.message) || err) });
         }
       }
+      if (req.method === "POST" && url.pathname === "/run/shelve") { // ⏸ Pause & Shelve
+        let payload = {};
+        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        try {
+          const cwd = String((payload && payload.cwd) || "").trim();
+          if (!cwd) return send(res, 400, { error: "CWD_REQUIRED" });
+          let stopped = null; // cleanly stop the active session for this cwd (or the named one)
+          const wanted = payload.sessionId ? String(payload.sessionId) : null;
+          const match = sessions.list().find((s) => (wanted ? s.sessionId === wanted : s.cwd === cwd));
+          if (match) stopped = sessions.stop(match.sessionId);
+          const rec = shelve.shelve({ runId: payload.runId, cwd, checkpoint: payload.checkpoint || null,
+            queue: Array.isArray(payload.queue) ? payload.queue : [] });
+          await audit.append({ type: "run-shelve", runId: rec.runId, cwd, stepsLeft: rec.queue.length });
+          sseBroadcast("shelve", { runId: rec.runId, cwd, stepsLeft: rec.queue.length, stopped });
+          return send(res, 200, { ok: true, runId: rec.runId, headSha: rec.headSha, stepsLeft: rec.queue.length, stopped });
+        } catch (err) {
+          return send(res, 400, { error: String((err && err.message) || err) });
+        }
+      }
+      if (req.method === "GET" && url.pathname === "/run/shelved") { // ▶ list shelved runs
+        return send(res, 200, { runs: shelve.list() });
+      }
+      if (req.method === "POST" && url.pathname === "/run/resume") { // ▶ Resume Shelved Run
+        let payload = {};
+        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        try {
+          const rec = shelve.load(payload.runId);
+          if (payload.cwd && String(payload.cwd).trim() !== rec.cwd) return send(res, 409, { error: "CWD_MISMATCH" });
+          const actual = shelve.head(rec.cwd); // HEAD moved since shelving → refuse to resume blind
+          if (actual && rec.headSha && actual !== rec.headSha) {
+            return send(res, 409, { error: "GIT_HEAD_MISMATCH", expected: rec.headSha, actual });
+          }
+          const session = sessions.launch({ cwd: rec.cwd }); // relaunch OpenCode in the pinned cwd
+          shelve.remove(rec.runId);
+          await audit.append({ type: "run-resume", runId: rec.runId, cwd: rec.cwd, sessionId: session.sessionId });
+          sseBroadcast("resume", { runId: rec.runId, cwd: rec.cwd, nextStep: rec.queue[0] || null });
+          return send(res, 200, { ok: true, runId: rec.runId, cwd: rec.cwd, nextStep: rec.queue[0] || null,
+            checkpoint: rec.checkpoint, session });
+        } catch (err) {
+          const msg = String((err && err.message) || err);
+          return send(res, msg.startsWith("no shelved run") ? 404 : 400, { error: msg });
+        }
+      }
       if (req.method === "POST" && url.pathname === "/kill") { // TRUNCADOR_KILL
         const killed = killAllTracked();
         await audit.append({ type: "TRUNCADOR_KILL", killed });
@@ -249,7 +296,7 @@ export function createRunner(opts = {}) {
   });
 
   return {
-    server, secret, audit, gate, sessions,
+    server, secret, audit, gate, sessions, shelve,
     get port() { const a = server.address(); return a && typeof a === "object" ? a.port : port; },
     listen() { return new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, () => resolve(server)); }); },
     async shutdown() {

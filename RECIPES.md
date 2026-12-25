@@ -1,7 +1,7 @@
 # Truncador — Recipes
 
 Hands-on setups from a solo desk to a friend-group compute squad. Recipes 1
-and the build/test workflow are **live v0.2.3-dev**; Recipes 2–4 mix live
+and the build/test workflow are **live v0.2.3-dev**; Recipes 2–5 mix live
 pieces with clearly-marked roadmap blueprints (v0.3.0 → v0.5.0, see
 [ARCHITECTURE.md](ARCHITECTURE.md)).
 
@@ -248,3 +248,57 @@ Even friends need guardrails: Room Policy Manifest (`minContextTokens`,
 one laptop that keeps corrupting diffs, and opt-in INPUT_LEASE if you ever let
 someone drive your keyboard remotely (PID focus lock, ghost cursor,
 HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder: ARCHITECTURE.md §14.
+
+---
+
+## Recipe 5 — AI Game Dev + Local Audio/SFX Worker & Co-op `$5` Server
+
+**Blueprint v0.3.0 (game-dev lane).** Ship a small co-op game with the Squad:
+code stays modular, every asset passes a deterministic gate, and the only
+rented hardware is a $5/mo VPS hosting authoritative matches.
+
+### Modular entity scripts (≤350 LOC each)
+
+Game logic lives one file per entity/system — `player.gd`, `enemy_spawner.gd`,
+`net_sync.gd` — each under the repo-wide 350 LOC ceiling, so the Cartographer
+(`node scripts/map-repo.mjs`) never flags a monolith and every Saboteur replay
+stays cheap. Godot `.gd` files are scanned like everything else.
+
+### Observer frame QA + Saboteur fuzzing
+
+- **Observer** (`[!VISUAL_ASSERT]`): after each accepted step it grabs frames
+  and asserts invariants — player on ground, no wall clipping, HUD drawn, no
+  black frames. A failed assertion is a ≤180-token redacted receipt, same as
+  any other QA step.
+- **Saboteur** replays input/physics chaos in a `--network=none` sandbox: key
+  spam during load, 10× dt spikes, packet-loss injection into the netcode sim.
+  Offline degradation must be *proven*, not assumed (Recipe 3's loop).
+
+### Audio/Asset Worker + deterministic Sentinel gate
+
+A dedicated Audio/Asset Worker node renders SFX and bakes assets; the Sentinel
+gate rejects non-deterministic output before it enters the repo. Checks are
+pure math — no model calls, byte-stable inputs:
+
+- RMS within −24…−6 dBFS per clip class (SFX hotter than ambience).
+- LUFS-I within ±1 LU of the genre target; true-peak ≤ −1 dBTP.
+- Duration inside spec ±5%; `.wav`/`.ogg` container + codec verified.
+
+A re-render that shifts RMS by 0.1 dB fails the gate — meaning the *generator*
+is non-deterministic. Fix the seed, not the asset.
+
+### VRAM Yield time-slicing on 12 GB
+
+One RTX 4070 Ti runs Workhorse *and* the game: before the game window launches,
+Truncador Deep Saves, unloads the model (VRAM Yield), and reloads after —
+`yieldOnApps` covers the engine binary so synthetic input and capture suspend
+while it's focused. Time-slice; never co-reside.
+
+### Co-op server: $5/mo VPS or ephemeral per match
+
+The only rented piece is a lightweight **deterministic** authoritative server
+(tick-locked, seed-verified state) on a $5/mo droplet-class VPS. Friends join
+over Tailscale or a direct port; the server never holds secrets — Blind Receipt
+semantics apply to every pooled node. For match-based play, spawn it
+ephemerally and tear it down when the last player leaves (`idleShutdownMinutes`
+style): bills per hour, not per month.

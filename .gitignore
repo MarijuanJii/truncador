@@ -9,6 +9,9 @@ dist-firefox/
 dist-releases/*.zip
 dist-releases/*.xpi
 
+# Shelved run records (Pause & Shelve)
+shelved-runs/
+
 # Editor / OS noise
 *.swp
 .DS_Store

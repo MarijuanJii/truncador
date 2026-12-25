@@ -16,7 +16,7 @@ const TAIL_BYTES = 4096; // retained stdout/stderr tail per session (debug aid)
 /**
  * Create a session deck. Options: { spawnImpl, bin } — `spawnImpl` is injected
  * by tests so no real `opencode` binary is required. Returns
- * { launch, command, list, shutdown }.
+ * { launch, command, stop, list, shutdown }.
  */
 export function createSessionDeck(opts = {}) {
   const spawnImpl = opts.spawnImpl || nodeSpawn;
@@ -61,6 +61,19 @@ export function createSessionDeck(opts = {}) {
     return { ok: true, sessionId: id, cmd: c };
   }
 
+  /** Cleanly stop one session: SIGTERM its process group, then drop it from the deck. */
+  function stop(sessionId) {
+    const id = String(sessionId == null ? "" : sessionId).trim();
+    const entry = sessions.get(id);
+    if (!entry) throw new Error(`unknown session: ${id}`);
+    try {
+      if (entry.pid) process.kill(-entry.pid, "SIGTERM"); // detached spawn ⇒ group kill
+      else if (entry.proc && entry.proc.kill) entry.proc.kill("SIGTERM");
+    } catch (err) { /* already gone */ }
+    sessions.delete(id);
+    return { ok: true, sessionId: id, stopped: true };
+  }
+
   /** Snapshot of live sessions (id, pid, cwd, start time). */
   function list() {
     return [...sessions.values()].map((s) => ({
@@ -82,5 +95,5 @@ export function createSessionDeck(opts = {}) {
     return killed;
   }
 
-  return { launch, command, list, shutdown };
+  return { launch, command, stop, list, shutdown };
 }

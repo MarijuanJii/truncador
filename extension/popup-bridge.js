@@ -103,6 +103,42 @@
     } catch (err) { fail(err); }
   }
 
+  /** ⏸ Shelve Run: persist cwd + git HEAD SHA + Deep Save checkpoint + queue; runner stops the session. */
+  async function shelveRun(cwdValue) {
+    try {
+      const cwd = String(cwdValue == null ? state.cwd : cwdValue).trim();
+      if (!cwd) return setStatus(t("autoai.shelveNoCwd"), true);
+      await saveAutoAi({ cwd });
+      const ds = globalThis.TruncadorDeepSave;
+      const latest = ds && ds.latestDeepSave ? await ds.latestDeepSave({ store: env.store }) : null;
+      const rec = await client().call("POST", "/run/shelve", {
+        runId: `run-${Date.now()}`, cwd, sessionId: state.sessionId,
+        checkpoint: latest || null, queue: Array.isArray(state.queue) ? state.queue : [],
+      });
+      if (rec.error) throw new Error(rec.error);
+      await saveAutoAi({ sessionId: null }); // the runner cleanly stopped the session for us
+      setStatus(t("autoai.shelved", { id: rec.runId, steps: rec.stepsLeft }), false);
+    } catch (err) { fail(err); }
+  }
+
+  /** ▶ Resume Shelved: newest shelved run → restore its Deep Save, relaunch at the exact next step. */
+  async function resumeShelved() {
+    try {
+      const list = await client().call("GET", "/run/shelved", null);
+      const runs = Array.isArray(list.runs) ? list.runs : [];
+      if (!runs.length) return setStatus(t("autoai.noShelved"), true);
+      const rec = await client().call("POST", "/run/resume", { runId: runs[0].runId });
+      if (rec.error === "GIT_HEAD_MISMATCH") {
+        return setStatus(t("autoai.headMismatch", { expected: rec.expected, actual: rec.actual }), true);
+      }
+      if (rec.error) throw new Error(rec.error);
+      const ds = globalThis.TruncadorDeepSave;
+      if (rec.checkpoint && ds && ds.saveDeepSave) await ds.saveDeepSave(rec.checkpoint, { store: env.store });
+      await saveAutoAi({ cwd: rec.cwd, sessionId: rec.session ? rec.session.sessionId : null });
+      setStatus(t("autoai.resumed", { id: rec.runId, step: rec.nextStep || "—" }), false);
+    } catch (err) { fail(err); }
+  }
+
   /** Card UI — built twice (Simple view + Pro → Bridge); shared state, per-view refs. */
   function buildCard() {
     const title = btn("", "autoai-toggle", "hint.autoaiToggle", () => toggleAutoAi());
@@ -113,13 +149,16 @@
     const launch = btn(t("autoai.launch"), "primary", "hint.autoaiLaunch", () => launchSession(cwd.value));
     const bar = el("div", "row autoai-slash");
     for (const cmd of SLASH_CMDS) bar.appendChild(btn(cmd, "", CMD_HINT[cmd], () => sendSlash(cmd)));
+    const life = el("div", "row autoai-life");
+    life.append(btn(t("autoai.shelve"), "", "hint.autoaiShelve", () => shelveRun(cwd.value)),
+      btn(t("autoai.resume"), "", "hint.autoaiResume", () => resumeShelved()));
     const url = input("text", "autoai-url", "autoai.urlPlaceholder", "hint.autoaiUrl",
       () => saveAutoAi({ url: url.value.trim() || DEFAULT_URL }));
     const secret = input("password", "autoai-secret", "autoai.secretPlaceholder", "hint.autoaiSecret",
       () => saveAutoAi({ secret: secret.value.trim() }));
     const status = el("span", "status autoai-status"); status.setAttribute("role", "status");
     const root = el("div", "autoai-card");
-    root.append(head, el("label", "", t("autoai.cwd")), cwd, launch, bar, url, secret, status);
+    root.append(head, el("label", "", t("autoai.cwd")), cwd, launch, bar, life, url, secret, status);
     return { root, refs: { title, pill, cwd, url, secret, status } };
   }
 
@@ -170,7 +209,7 @@
     pollHealth(); if (views.length) setInterval(pollHealth, HEALTH_EVERY_MS);
   }
 
-  const api = { SETTINGS_KEY, DEFAULT_URL, SLASH_CMDS, boot, armAutoAi, disarmAutoAi };
+  const api = { SETTINGS_KEY, DEFAULT_URL, SLASH_CMDS, boot, armAutoAi, disarmAutoAi, shelveRun, resumeShelved };
   globalThis.TruncadorBridge = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 

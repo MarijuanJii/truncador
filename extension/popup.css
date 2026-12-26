@@ -26,25 +26,24 @@ html.panel-view, html.panel-view body { width: 100%; max-width: 460px; min-width
   border-bottom: 1px solid var(--border);
 }
 
-.topbar h1 {
-  margin: 0;
-  font-size: 17px;
-  letter-spacing: 0.3px;
-}
+.topbar h1 { margin: 0; font-size: 17px; letter-spacing: 0.3px; }
 
-.version {
-  font-size: 11px;
-  color: var(--muted);
-  font-weight: normal;
-}
+.version { font-size: 11px; color: var(--muted); font-weight: normal; }
 
-.version-badge {
-  padding: 1px 6px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  color: var(--accent);
-  font-size: 10px;
-  letter-spacing: 0.3px;
+.version-badge { padding: 1px 6px; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); font-size: 10px; letter-spacing: 0.3px; }
+
+/* Dedicated full-width kill/halted row (v0.3.1-dev Pass 3): its own flex line
+ * directly beneath the 💡 hints + ⚪ model pills, so 🛑 Kill + HALTED never
+ * crowd the title row and always fit inside the locked 400px popup width. */
+.topbar-kill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
 }
 
 .tagline {

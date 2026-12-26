@@ -20,6 +20,10 @@
  *   8. popup-bridge.js START_CMD is "cd ~/truncador && npm run runner".
  *   9. foot.* key parity + every data-i18n key in popup.html resolves in all
  *      ten locale bundles.
+ * Covers v0.3.1-dev Pass 3:
+ *  10. Dedicated full-width .topbar-kill-row under the hints/model pills holds
+ *      #kill-btn + #halted-badge, styled with flex-basis:100% / flex-wrap:wrap
+ *      so both fit inside the locked 400px popup width in every locale.
  */
 
 "use strict";
@@ -264,5 +268,49 @@ test("every data-i18n key in popup.html resolves non-empty in all ten bundles", 
       assert.equal(typeof bundle[k], "string", `${l}.${k} missing`);
       assert.ok(bundle[k].trim().length > 0, `${l}.${k} is empty`);
     }
+  }
+});
+
+// --- 10. v0.3.1-dev Pass 3: full-width topbar kill/halted row ---------------------------------------
+
+test("popup.html moves #kill-btn + #halted-badge into a dedicated .topbar-kill-row", () => {
+  const html = readFileSync(join(ROOT, "extension/popup.html"), "utf8");
+  const header = html.slice(html.indexOf('class="topbar"'), html.indexOf("</header>"));
+  assert.ok(header.length > 0, "popup.html has no top bar header");
+
+  // The row exists and holds both the kill button and the blinking HALTED pill.
+  const rowStart = header.indexOf('<div class="topbar-kill-row">');
+  assert.ok(rowStart >= 0, "missing .topbar-kill-row div in the top bar");
+  const row = header.slice(rowStart, header.indexOf("</div>", rowStart));
+  assert.match(row, /id="kill-btn"/);
+  assert.match(row, /id="halted-badge"/);
+
+  // It sits directly beneath the .topbar-row carrying the hints + model pills.
+  const pillRow = header.indexOf('<div class="topbar-row">');
+  assert.ok(pillRow >= 0 && pillRow < rowStart, "kill row must follow the hints/model pills row");
+  const pillRowBlock = header.slice(pillRow, rowStart);
+  assert.match(pillRowBlock, /id="hints-pill"/);
+  assert.match(pillRowBlock, /id="model-pill"/);
+
+  // The kill button no longer crowds .topbar-actions (version · hints · model).
+  const actions = header.slice(header.indexOf('<div class="topbar-actions">'), rowStart);
+  assert.doesNotMatch(actions, /id="kill-btn"/, "kill-btn must be out of .topbar-actions");
+});
+
+test("popup.css gives .topbar-kill-row a wrapping full-width flex layout", () => {
+  const css = readFileSync(join(ROOT, "extension/popup.css"), "utf8");
+  const start = css.indexOf(".topbar-kill-row {");
+  assert.ok(start >= 0, "popup.css has no .topbar-kill-row rule");
+  const rule = css.slice(start, css.indexOf("}", start));
+  for (const decl of [
+    /display:\s*flex/,
+    /align-items:\s*center/,
+    /gap:\s*8px/,
+    /flex-wrap:\s*wrap/,
+    /flex-basis:\s*100%/,
+    /width:\s*100%/,
+    /box-sizing:\s*border-box/,
+  ]) {
+    assert.match(rule, decl, `.topbar-kill-row missing ${decl}`);
   }
 });

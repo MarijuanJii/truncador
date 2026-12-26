@@ -6,7 +6,7 @@
 
 # Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-**v0.3.1-dev** — local-first context compression, secret redaction, and QA
+**v0.3.1** — local-first context compression, secret redaction, and QA
 gating for long AI coding sessions — now with a multi-node cluster registry,
 🔒 Locked / 🔄 Dynamic role routing, and a rootless `--network=none` Saboteur
 sandbox. Zero runtime npm dependencies: Node built-ins in the runner, browser
@@ -226,7 +226,7 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
   🔄 Dynamic role routing and the popup Node Cluster panel; rootless
   `--network=none` Saboteur sandbox; Observer visual probe; `doctor.mjs` +
   `bump-version.mjs`.
-- **v0.3.1-dev** *(current)* — Popup attribution footer (author + open-source
+- **v0.3.1** *(current)* — Popup attribution footer (author + open-source
   links), Alt+Shift+K halt/resume toggle fallback in the content script and
   popup, and a fixed ▶ Start Runner clipboard command
   (`cd ~/truncador && npm run runner`). Next: mismatched multi-GPU rigs —

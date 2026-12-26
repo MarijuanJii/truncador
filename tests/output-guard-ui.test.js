@@ -20,7 +20,7 @@
  *   8. popup-bridge.js START_CMD is "cd ~/truncador && npm run runner".
  *   9. foot.* key parity + every data-i18n key in popup.html resolves in all
  *      ten locale bundles.
- * Covers v0.3.1-dev Pass 3 + Pass 4:
+ * Covers v0.3.1 Pass 3 + Pass 4:
  *  10. Dedicated full-width .topbar-kill-row under the title/hints row holds
  *      #kill-btn + #halted-badge + #model-pill, styled with flex-basis:100% /
  *      flex-wrap:wrap / max-width:100% so all three fit inside the locked 400px
@@ -272,7 +272,7 @@ test("every data-i18n key in popup.html resolves non-empty in all ten bundles", 
   }
 });
 
-// --- 10. v0.3.1-dev Pass 4: kill row carries kill + halted + model pills ----------------------------
+// --- 10. v0.3.1 Pass 4: kill row carries kill + halted + model pills ----------------------------
 
 test("popup.html moves #kill-btn + #halted-badge + #model-pill into a dedicated .topbar-kill-row", () => {
   const html = readFileSync(join(ROOT, "extension/popup.html"), "utf8");

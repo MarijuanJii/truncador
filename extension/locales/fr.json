@@ -371,5 +371,7 @@
   "hint.nodesRefresh": "Sonder à nouveau tous les nœuds maintenant et actualiser les badges d'état.",
   "hint.nodesToggle": "Basculer ce nœud entre 🔒 Verrouillé (seuls ses rôles épinglés s'exécutent ici) et 🔄 Dynamique (tout rôle peut s'exécuter ici).",
   "hint.nodesHealth": "🟢 En ligne : le runner a atteint le /health de ce nœud dans la fenêtre de sonde. 🔴 Hors ligne : il ne l'a pas atteint.",
-  "hint.nodesSandbox": "Podman ou Docker détecté — Saboteur s'exécute isolé avec --network=none."
+  "hint.nodesSandbox": "Podman ou Docker détecté — Saboteur s'exécute isolé avec --network=none.",
+  "foot.builtBy": "Créé par",
+  "foot.openSource": "Open Source"
 }

@@ -371,5 +371,7 @@
   "hint.nodesRefresh": "Re-probe every node now and refresh the health badges.",
   "hint.nodesToggle": "Switch this node between 🔒 Locked (only its pinned roles run here) and 🔄 Dynamic (any role may run here).",
   "hint.nodesHealth": "🟢 Online: the runner reached this node's /health inside the probe window. 🔴 Offline: it did not.",
-  "hint.nodesSandbox": "Podman or Docker detected — Saboteur runs isolated with --network=none."
+  "hint.nodesSandbox": "Podman or Docker detected — Saboteur runs isolated with --network=none.",
+  "foot.builtBy": "Built by",
+  "foot.openSource": "Open Source"
 }

@@ -94,6 +94,16 @@
     document.body.appendChild(b);
   }
 
+  // --- Alt+Shift+K emergency toggle (fallback when the command shortcut is unbound) ------
+
+  document.addEventListener("keydown", (e) => {
+    if (!e.altKey || !e.shiftKey || e.code !== "KeyK") return;
+    e.preventDefault();
+    try {
+      chrome.runtime.sendMessage({ type: halted ? "truncador:resume" : "truncador:halt" });
+    } catch (err) { /* extension context may be gone after reload */ }
+  }, true);
+
   // --- SPA route watcher (500ms location.pathname poll) --------------------------
 
   let lastPath = location.pathname;
@@ -184,6 +194,14 @@
       halted = true; // stop typing/click/observer loops until page reload
       try { observer.disconnect(); } catch (err) {}
       showHaltedBadge();
+      sendResponse({ ok: true });
+      return false;
+    }
+
+    if (msg.type === "truncador:resume") { // ▶ Resume broadcast — lift this tab's halt again
+      halted = false;
+      const badge = document.getElementById("truncador-halted");
+      if (badge) badge.remove();
       sendResponse({ ok: true });
       return false;
     }

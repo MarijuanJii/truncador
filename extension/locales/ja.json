@@ -371,5 +371,7 @@
   "hint.nodesRefresh": "すべてのノードを今すぐ再プローブし、ヘルスバッジを更新します。",
   "hint.nodesToggle": "このノードを 🔒 ロック済み（固定されたロールのみがここで実行）と 🔄 ダイナミック（どのロールでもここで実行可能）の間で切り替えます。",
   "hint.nodesHealth": "🟢 オンライン: Runner がプローブウィンドウ内にこのノードの /health に到達しました。🔴 オフライン: 到達しませんでした。",
-  "hint.nodesSandbox": "Podman または Docker を検出 — Saboteur は --network=none で隔離実行されます。"
+  "hint.nodesSandbox": "Podman または Docker を検出 — Saboteur は --network=none で隔離実行されます。",
+  "foot.builtBy": "作成者",
+  "foot.openSource": "オープンソース"
 }

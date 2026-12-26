@@ -12,6 +12,14 @@
  *   4. popup.html ships zero hardcoded English placeholders: every element
  *      with a placeholder= attribute also carries data-i18n-placeholder.
  *   5. All ten locale bundles define the new placeholder keys, non-empty.
+ * Covers v0.3.1 Pass 2:
+ *   6. Attribution footer in popup.html — author + repo links with
+ *      target="_blank" rel="noopener noreferrer" and foot.* i18n keys.
+ *   7. Alt+Shift+K keydown toggle wiring in content.js (halt/resume message)
+ *      and popup.js (killTruncador toggle), plus the truncador:resume handler.
+ *   8. popup-bridge.js START_CMD is "cd ~/truncador && npm run runner".
+ *   9. foot.* key parity + every data-i18n key in popup.html resolves in all
+ *      ten locale bundles.
  */
 
 "use strict";
@@ -174,6 +182,85 @@ test("all ten bundles define every new placeholder key with a non-empty value", 
   for (const l of LANGS) {
     const bundle = JSON.parse(readFileSync(join(ROOT, `extension/locales/${l}.json`), "utf8"));
     for (const k of NEW_KEYS) {
+      assert.equal(typeof bundle[k], "string", `${l}.${k} missing`);
+      assert.ok(bundle[k].trim().length > 0, `${l}.${k} is empty`);
+    }
+  }
+});
+
+// --- 6. v0.3.1 Pass 2: attribution footer -------------------------------------------------------------
+
+const FOOT_KEYS = ["foot.builtBy", "foot.openSource"];
+
+test("popup.html footer carries the attribution block with safe external links", () => {
+  const html = readFileSync(join(ROOT, "extension/popup.html"), "utf8");
+  const foot = /<footer class="foot">[\s\S]*?<\/footer>/.exec(html);
+  assert.ok(foot, "missing footer.foot");
+  const attrib = /<div class="attrib">[\s\S]*?<\/div>/.exec(foot[0]);
+  assert.ok(attrib, "missing .attrib block inside footer.foot");
+  assert.match(attrib[0], /data-i18n="foot\.builtBy"/);
+  assert.match(attrib[0], /data-i18n="foot\.openSource"/);
+  const links = attrib[0].match(/<a\b[^>]*>/g) || [];
+  assert.equal(links.length, 2, `expected exactly two attribution links, found ${links.length}`);
+  for (const tag of links) {
+    assert.match(tag, /target="_blank"/, `link missing target: ${tag}`);
+    assert.match(tag, /rel="noopener noreferrer"/, `link missing rel: ${tag}`);
+  }
+  assert.ok(links.some((t) => t.includes('href="https://github.com/MarijuanJii"')), "author link missing");
+  assert.ok(links.some((t) => t.includes("https://github.com/MarijuanJii/truncador")), "repo link missing");
+});
+
+// --- 7. Alt+Shift+K halt/resume toggle ------------------------------------------------------------------
+
+test("content.js toggles halt/resume on Alt+Shift+K and honors truncador:resume", () => {
+  const src = readFileSync(join(ROOT, "extension/content.js"), "utf8");
+  assert.match(src, /addEventListener\("keydown"/, "no keydown listener in content.js");
+  assert.match(src, /e\.altKey[\s\S]{0,120}e\.shiftKey[\s\S]{0,120}KeyK/);
+  assert.match(src, /halted \? "truncador:resume" : "truncador:halt"/, "toggle message missing");
+  const idx = src.indexOf('msg.type === "truncador:resume"');
+  assert.ok(idx >= 0, "content.js does not handle truncador:resume");
+  const block = src.slice(idx, idx + 300);
+  assert.match(block, /halted = false/, "resume handler must clear the halted flag");
+  assert.match(block, /badge\.remove\(\)/, "resume handler must drop the HALTED badge");
+});
+
+test("popup.js routes Alt+Shift+K through the killTruncador toggle", () => {
+  const src = readFileSync(join(ROOT, "extension/popup.js"), "utf8");
+  assert.match(src, /e\.altKey && e\.shiftKey && e\.code === "KeyK"/);
+  assert.match(src, /keydown[\s\S]{0,200}killTruncador\(\)/);
+});
+
+// --- 8. Start Runner clipboard command --------------------------------------------------------------------
+
+test("popup-bridge.js copies the npm runner start command", () => {
+  const src = readFileSync(join(ROOT, "extension/popup-bridge.js"), "utf8");
+  assert.match(src, /const START_CMD = "cd ~\/truncador && npm run runner"/);
+  assert.doesNotMatch(src, /"node runner\/truncador-runner\.mjs"/, "old direct-node command still present");
+});
+
+// --- 9. foot.* parity + full data-i18n resolution across ten locales ---------------------------------------
+
+test("all ten bundles define foot.builtBy and foot.openSource with non-empty values", () => {
+  const en = JSON.parse(readFileSync(join(ROOT, "extension/locales/en.json"), "utf8"));
+  for (const l of LANGS) {
+    const bundle = JSON.parse(readFileSync(join(ROOT, `extension/locales/${l}.json`), "utf8"));
+    for (const k of FOOT_KEYS) {
+      assert.equal(typeof bundle[k], "string", `${l}.${k} missing`);
+      assert.ok(bundle[k].trim().length > 0, `${l}.${k} is empty`);
+    }
+  }
+  // English must match the hardcoded fallback text shipped in popup.html.
+  assert.equal(en["foot.builtBy"], "Built by");
+  assert.equal(en["foot.openSource"], "Open Source");
+});
+
+test("every data-i18n key in popup.html resolves non-empty in all ten bundles", () => {
+  const html = readFileSync(join(ROOT, "extension/popup.html"), "utf8");
+  const keys = [...new Set([...html.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]))];
+  assert.ok(keys.length >= 100, `expected the full i18n key set, found ${keys.length}`);
+  for (const l of LANGS) {
+    const bundle = JSON.parse(readFileSync(join(ROOT, `extension/locales/${l}.json`), "utf8"));
+    for (const k of keys) {
       assert.equal(typeof bundle[k], "string", `${l}.${k} missing`);
       assert.ok(bundle[k].trim().length > 0, `${l}.${k} is empty`);
     }

@@ -371,5 +371,7 @@
   "hint.nodesRefresh": "Vuelve a sondear todos los nodos ahora y actualiza las insignias de estado.",
   "hint.nodesToggle": "Alterna este nodo entre 🔒 Bloqueado (solo sus roles fijos se ejecutan aquí) y 🔄 Dinámico (cualquier rol puede ejecutarse aquí).",
   "hint.nodesHealth": "🟢 En línea: el runner alcanzó el /health de este nodo dentro de la ventana de sondeo. 🔴 Sin conexión: no lo alcanzó.",
-  "hint.nodesSandbox": "Podman o Docker detectado: Saboteur se ejecuta aislado con --network=none."
+  "hint.nodesSandbox": "Podman o Docker detectado: Saboteur se ejecuta aislado con --network=none.",
+  "foot.builtBy": "Creado por",
+  "foot.openSource": "Código abierto"
 }

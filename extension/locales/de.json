@@ -371,5 +371,7 @@
   "hint.nodesRefresh": "Alle Nodes jetzt neu prüfen und die Status-Badges aktualisieren.",
   "hint.nodesToggle": "Diesen Node zwischen 🔒 Gesperrt (nur seine festen Rollen laufen hier) und 🔄 Dynamisch (jede Rolle kann hier laufen) umschalten.",
   "hint.nodesHealth": "🟢 Online: Der Runner hat den /health dieses Nodes im Prüfzeitraum erreicht. 🔴 Offline: nicht erreicht.",
-  "hint.nodesSandbox": "Podman oder Docker erkannt — Saboteur läuft isoliert mit --network=none."
+  "hint.nodesSandbox": "Podman oder Docker erkannt — Saboteur läuft isoliert mit --network=none.",
+  "foot.builtBy": "Erstellt von",
+  "foot.openSource": "Open Source"
 }

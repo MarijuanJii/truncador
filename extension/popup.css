@@ -220,6 +220,10 @@ button.danger:hover { background: var(--danger); color: #fff; }
   border-top: 1px solid var(--border);
 }
 
+.attrib { display:flex; gap:6px; align-items:center; justify-content:center; padding-top:6px; font-size:10px; color:var(--muted); }
+.attrib a { color:var(--accent); text-decoration:none; }
+.attrib a:hover { color:var(--accent-hover); text-decoration:underline; }
+
 .visually-hidden {
   position: absolute;
   width: 1px; height: 1px;

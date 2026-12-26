@@ -128,10 +128,10 @@
     setStatus($("handoff-status"), t("kill.resumed"));
   }
 
-  // #kill-btn toggles Halt <-> Resume off the stored truncador_halted flag.
+  // #kill-btn and Alt+Shift+K both toggle Halt <-> Resume off the stored truncador_halted flag.
   const killTruncador = async () => ((await getJson(HALTED_KEY, false)) ? resumeTruncador() : haltTruncador());
-
   on("kill-btn", "click", killTruncador);
+  document.addEventListener("keydown", (e) => { if (e.altKey && e.shiftKey && e.code === "KeyK") killTruncador(); });
   // --- Rolling checkpoints -------------------------------------------------------------
 
   async function loadSettings() {

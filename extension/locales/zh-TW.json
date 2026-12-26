@@ -371,5 +371,7 @@
   "hint.nodesRefresh": "立即重新偵測所有節點並更新健康徽章。",
   "hint.nodesToggle": "在此節點的 🔒 鎖定（僅其固定角色在此執行）與 🔄 動態（任何角色都可在此執行）之間切換。",
   "hint.nodesHealth": "🟢 線上：Runner 在偵測視窗內存取了該節點的 /health。🔴 離線：未能存取。",
-  "hint.nodesSandbox": "偵測到 Podman 或 Docker——Saboteur 以 --network=none 隔離執行。"
+  "hint.nodesSandbox": "偵測到 Podman 或 Docker——Saboteur 以 --network=none 隔離執行。",
+  "foot.builtBy": "構建者",
+  "foot.openSource": "開源專案"
 }

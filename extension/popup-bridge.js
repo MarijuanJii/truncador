@@ -14,7 +14,7 @@
   const DEFAULTS = { enabled: false, cwd: "", sessionId: null, preAutoDeepSnapshot: null, url: DEFAULT_URL, secret: "" };
   const HEALTH_EVERY_MS = 5000;
   const MODEL_KEY = "truncador_model"; // health.model mirror — the copilot model pill reads this
-  const START_CMD = "node runner/truncador-runner.mjs"; // ▶ Start Runner fallback copy target
+  const START_CMD = "cd ~/truncador && npm run runner"; // ▶ Start Runner fallback copy target
 
   let env = null, i18n = null, state = null; // injected store; own i18n instance; settings.autoAi mirror per DEFAULTS
   let lastModel = ""; const views = []; // /health model echo (storage write on change); mounted cards: Simple + Pro Bridge

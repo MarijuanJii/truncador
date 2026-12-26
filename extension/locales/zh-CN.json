@@ -371,5 +371,7 @@
   "hint.nodesRefresh": "立即重新探测所有节点并刷新健康徽章。",
   "hint.nodesToggle": "在 🔒 锁定（仅其固定角色在此运行）与 🔄 动态（任何角色都可在此运行）之间切换此节点。",
   "hint.nodesHealth": "🟢 在线：Runner 在探测窗口内访问了该节点的 /health。🔴 离线：未能访问。",
-  "hint.nodesSandbox": "检测到 Podman 或 Docker——Saboteur 以 --network=none 隔离运行。"
+  "hint.nodesSandbox": "检测到 Podman 或 Docker——Saboteur 以 --network=none 隔离运行。",
+  "foot.builtBy": "构建者",
+  "foot.openSource": "开源项目"
 }

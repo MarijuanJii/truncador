@@ -6,7 +6,7 @@
 
 # Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-**v0.3.0-dev** — local-first context compression, secret redaction, and QA
+**v0.3.1-dev** — local-first context compression, secret redaction, and QA
 gating for long AI coding sessions — now with a multi-node cluster registry,
 🔒 Locked / 🔄 Dynamic role routing, and a rootless `--network=none` Saboteur
 sandbox. Zero runtime npm dependencies: Node built-ins in the runner, browser
@@ -222,11 +222,16 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 - **v0.2.3-dev** — Away Mode: cwd-locked stdin adapters, Auto-KV Reset,
   Diff-Hash Loop Breaker, Atomic WIP Commits, ⏸ Pause & Shelve → ▶ Resume,
   VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook approvals.
-- **v0.3.0-dev** *(current)* — Multi-node cluster registry with 🔒 Locked /
+- **v0.3.0-dev** — Multi-node cluster registry with 🔒 Locked /
   🔄 Dynamic role routing and the popup Node Cluster panel; rootless
   `--network=none` Saboteur sandbox; Observer visual probe; `doctor.mjs` +
-  `bump-version.mjs`. Next: mismatched multi-GPU rigs — port/role pinning via
-  `CUDA_VISIBLE_DEVICES`, <10 KB JSON diffs, zero PCIe tensor splitting.
+  `bump-version.mjs`.
+- **v0.3.1-dev** *(current)* — Popup attribution footer (author + open-source
+  links), Alt+Shift+K halt/resume toggle fallback in the content script and
+  popup, and a fixed ▶ Start Runner clipboard command
+  (`cd ~/truncador && npm run runner`). Next: mismatched multi-GPU rigs —
+  port/role pinning via `CUDA_VISIBLE_DEVICES`, <10 KB JSON diffs, zero PCIe
+  tensor splitting.
 - **v0.4.0** — Squads: hierarchical 4–6 node federation, role
   promotion/rebalancing, conditional `[!RACE: n=2]`, `DRAINING_NODE` ⏸
   Finish & Leave with live countdown ETA.

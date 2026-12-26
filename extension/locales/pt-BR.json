@@ -371,5 +371,7 @@
   "hint.nodesRefresh": "Sondar todos os nós agora e atualizar os selos de status.",
   "hint.nodesToggle": "Alternar este nó entre 🔒 Bloqueado (apenas suas funções fixas rodam aqui) e 🔄 Dinâmico (qualquer função pode rodar aqui).",
   "hint.nodesHealth": "🟢 Online: o runner alcançou o /health deste nó dentro da janela de sondagem. 🔴 Offline: não alcançou.",
-  "hint.nodesSandbox": "Podman ou Docker detectado — o Saboteur roda isolado com --network=none."
+  "hint.nodesSandbox": "Podman ou Docker detectado — o Saboteur roda isolado com --network=none.",
+  "foot.builtBy": "Criado por",
+  "foot.openSource": "Código aberto"
 }

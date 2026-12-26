@@ -14,6 +14,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 body {
   width: 380px;
   margin: 0;
@@ -40,6 +42,15 @@ body {
   font-weight: normal;
 }
 
+.version-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+
 .tagline {
   margin: 2px 0 0;
   font-size: 11px;
@@ -51,7 +62,7 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
-.tab {
+.pro-tabs .pro-tab {
   flex: 1;
   padding: 8px 4px;
   background: none;
@@ -62,7 +73,7 @@ body {
   cursor: pointer;
 }
 
-.tab.active {
+.pro-tabs .pro-tab.active {
   color: var(--text);
   border-bottom-color: var(--accent);
 }
@@ -156,7 +167,7 @@ button.danger:hover { background: var(--danger); color: #fff; }
   list-style: none;
   margin: 8px 0;
   padding: 0;
-  max-height: 220px;
+  max-height: 240px;
   overflow-y: auto;
 }
 
@@ -219,3 +230,119 @@ button.danger:hover { background: var(--danger); color: #fff; }
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* --- Preview Raw Payload drawer --------------------------------------------- */
+
+.preview-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  z-index: 10;
+}
+
+.preview-overlay[hidden] { display: none; }
+
+.preview-drawer {
+  width: 100%;
+  max-width: 380px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--bg);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.preview-head h2 { margin: 0; }
+
+.preview-payload {
+  flex: 1;
+  min-height: 180px;
+  max-height: 45vh;
+  overflow: auto;
+  margin: 6px 0;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+
+#preview-stats { margin: 0; }
+
+/* --- v0.2.1-dev: Simple/Pro mode switch, badge note, Pro drawer -------------- */
+
+.badge-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 14px 0;
+  padding: 6px 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.badge-note[hidden] { display: none; }
+.badge-note span { flex: 1; }
+
+.mode-switch {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px 0;
+}
+
+.mode-btn {
+  flex: 1;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mode-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.dock-btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* Simple mode hides Pro-only chrome; Pro mode hides the simple view. */
+body.mode-simple .pro-only { display: none !important; }
+body.mode-pro #simple-view { display: none !important; }
+
+#pro-drawer { border-top: 1px solid var(--border); }
+
+.pro-panel { display: none; }
+.pro-panel.active { display: block; }
+
+.axis-row { margin-top: 0; }
+.axis-row select { flex: 1; }
+
+.lock-row {
+  margin-top: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--panel);
+}
+
+.lock-row input { margin-top: 0; }

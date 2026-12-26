@@ -9,6 +9,13 @@ dist-firefox/
 dist-releases/*.zip
 dist-releases/*.xpi
 
+# Shelved run records (Pause & Shelve)
+shelved-runs/
+
+# Runner runtime data (audit.jsonl written by the daemon at boot)
+runner/audit/
+
 # Editor / OS noise
 *.swp
 .DS_Store
+dist-releases/

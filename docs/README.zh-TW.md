@@ -1,0 +1,158 @@
+> 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
+
+<p align="center">
+  <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
+</p>
+
+# Truncador — 自主 AI 工作流編排器與上下文壓縮器
+
+**v0.2.3-dev** —— 為長時間 AI 程式開發會話打造的本端優先上下文壓縮、金鑰去識別化與 QA 閘道。執行期零 npm 相依：runner 只用 Node 內建模組，擴充功能只用瀏覽器 Web API，別無其他。
+
+Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新的專案狀態壓縮成去識別化的檢查點，在 **Cloud Architect**（規劃工作的 AI）與 **Local Workhorse**（執行工作的模型）之間產出一鍵交接，並且讓每個 QA 步驟都通過本地 Sentinel 裁判閘道——任何失敗憑證都不准再燒掉一個回合。
+
+所有資料只留在 `chrome.storage.local` 與 `127.0.0.1` 上。沒有伺服器、沒有遙測、沒有相依套件——連建置時也沒有。
+
+## 為什麼多數 AI 工具在 8GB–16GB 消費級 GPU 上踢到鐵板
+
+你不需要雲端帳單，也不需要 24GB 顯卡就能跑認真的 AI 工作流。這套組合是**電競筆電 + 一塊積灰的備用 GPU（GTX 1060 6GB）**再加上**免費雲端 Architect 等級**——而 Truncador 正是讓這種混搭動起來的關鍵：嚴格匿名化把金鑰留在家裡，去識別化檢查點延續上下文視窗，本地 Sentinel 裁判約束小模型不偷懶。備用 GPU 跑 Workhorse；免費雲端等級跑 Architect；其餘一切永不離開 `127.0.0.1`。
+
+## 六角色自主堆疊
+
+六份角色契約構成運轉核心——*角色契約*是指令包加上驗證義務，不是獨立程序。同一個實體模型可以在不同回合裡身兼多職；Sentinel 永遠不兼任（它是程式碼，不是提示詞）。各顯存等級的模型搭配請見：[RECIPES.md](../RECIPES.md)。
+
+| # | 角色 | 任務 | 最低配備 | 建議配備 |
+|---|---|---|---|---|
+| 1 | **Architect** | 總監／規劃者——拆解工作、掌控佇列順序 | 本機 `12GB` `Qwen4-35B-A3B` + SearXNG 或免費雲端聊天 | 雲端前沿 `Gemini 2.5 Pro` / `Claude` / `GPT-5`，或 `70B–235B+` 開放權重模型 |
+| 2 | **Scout** | 程式碼庫地圖與 AST/記錄之眼——在任何人動手前先把地形摸清 | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B`（`≤1,800` tok） | `8GB–12GB` `Qwen2.5-Coder-7B` 或 `Qwen4-35B-A3B`（`≤4,096` tok） |
+| 3 | **Workhorse** | 程式碼執行者——在自己的預算內一次只走一步 | `8GB–12GB` `Qwen2.5-Coder-7B/14B` | `12GB+` `Qwen4-35B-A3B` `UD-Q4_K_XL`（`≤4,096` tok） |
+| 4 | **Verifier** | Diff 與雙軸 `Severity × Intent` 安全審查員 | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B`（`≤1,800` tok） | `12GB+` `Qwen4-35B-A3B`，或 2-of-2 法定多數 |
+| 5 | **Observer** | 瀏覽器 DOM 巡查與 `📸 Snap Tab` 視覺之眼 | `0` VRAM——`content.js` 啟發式計量器 | `content.js` + 本機 `1.5B–3B` 分類器 / `Qwen-VL` |
+| 6 | **Sentinel** | 決定性閘道與權威 `ISO-8601` 時鐘 | `0` VRAM、`0` LLM token——純 Node.js/擴充功能程式碼 | 相同——決定性就是它的強項 |
+
+每個 session 都以 **3 步起飛前就緒握手**開場：Scout 自動偵測專案/執行環境 → 自動比對的 `truncador.qa.json` 驅動程式（Extension / Web / Desktop / CLI）→ 一鍵授權卡片，🛑 Kill Switch（`Alt+Shift+K`）已上膛。完整規格見：[ARCHITECTURE.md](../ARCHITECTURE.md) §2。
+
+### 六角色互動圖
+
+```
+  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
+   (plan)                    (code eyes)               (executes)         (two-axis QA)
+     ▲                                                                             │
+     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
+     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
+                                   deterministic gate · X/X DAG barrier
+                                        ▲                ▲
+                     Observer (eyes)    │                │    hands
+        content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
+                                        │                │  reload / click / type drivers
+                                        └──── UI steps from Workhorse ────────────┘
+             Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```
+
+### 手 + 眼：自動 UI 自我測試
+
+**Observer** 是眼睛（`content.js` DOM 地圖 + `📸 Snap Tab` 視覺擷取——最低零 VRAM）；**truncador-runner** 是手（可插拔的 reload/click/type 驅動程式）。它們讓 Architect 和 Workhorse 完全不用人工介入就能驗證 UI 建置：
+
+1. **自我測試迴圈** —— Workhorse 修補一個面板；Observer 在修改前後巡查 DOM，runner 同時重載頁面、點擊走完流程、擷取主控台錯誤。Sentinel 比對兩份 DOM 地圖 + 快照；雙軸都乾淨 → PASS，佇列自動往前推進。
+2. **Soft-Skip Gate** —— 某次重構彈出一個擋住測試選擇器的意外模態框：這是*無法預期的* UI 測試框架錯誤，不是產品缺陷。該步驟標記為 SKIPPED（不燒回合、不上報升級），並加入最終的 `[!TEST_WALKTHROUGH]` 清單，供人工走查時查閱。
+
+## 四個核心動作（Simple 模式）
+
+Simple 模式只有一個畫面：**Target AI**、**Checkpoint Depth**、**Project Scratchpad** 與交接按鈕。真正重要的四個工作流住在 Pro 模式的另一個分頁，但永遠離 Simple 只差一次點擊：
+
+| 動作 | 位置 | 作用 |
+|---|---|---|
+| **Auto-Configure** | Pro → Presets → Hardware Auto-Configure | 選擇 GPU 預算（RTX 4070 Ti = 4,096 tok / Pascal 6GB = 1,800 tok / Custom），寫入 `[!CONSTRAINTS]`，並為切塊器上膛。`[!AUTO_DECIDE]` 則讓 AI 自己決定切分方式。 |
+| **Compact Send** | Pro → Checkpoints | 複製一份 ≤180 token 的去識別化檢查點——視窗快滿時的外科手術式交接。 |
+| **Deep Save** | Pro → Checkpoints | 完整的結構化 Deep Save 格式（≤1,200 token，已去識別化）：改動的檔案、最後一道指令、未提交的 diff、測試狀態、下一步。 |
+| **Chunk & Send** | Pro → Bridge / chunker | 把超預算的負載切成帶標籤的 `[CHUNK i/N]` 片段——`manual`（逐步發送）或 `auto`（依序發送，附延遲 + kill-switch 取消鉤子）。 |
+
+## v0.2.3-dev 快速參考
+
+### 線路指令（一律英文，任何介面語言）
+
+| 指令 | 用途 |
+|---|---|
+| `[!STEP_CONFIG]` | 三軸步驟設定：上下文深度、輸出預算、工具存取——附獨立軸鎖定與封閉列舉驗證。 |
+| `[!CRITIQUE: stance=...]` | 共同設計審查員：Supportive Hardening / Balanced Critic / Devil's Advocate，掛在每次交接上。 |
+| `[!ROADMAP]` | Roadmap Architect 提示詞——要求 AI 向前擴展，不只修補。 |
+| `[!CADENCE:]` | 工作風格卡（≤90 token）：節奏、回合長度、回報頻率。 |
+| `[!STATELESS]` | 強制從零重讀；不依賴記憶中的檔案內容。 |
+| `[!CONSTRAINTS]` | 硬邊界：token 預算、硬體上限、禁止動作——外加每次交接都帶 `style=extract_not_golf`（乾淨的縱向程式碼；不准高爾夫式單行）。 |
+| `[!AUTO_DECIDE]` | 把切分決定交給 AI（搭配 `⚡ Pick Recommended` 標籤）。 |
+| `[!THINKING]` | 推理力度旋鈕：`off / low / med / high / auto`。封閉列舉——未知的等級一律拒絕，絕不猜測。 |
+| `[!CHECKPOINT]` | 在串流中標記一個可恢復的狀態邊界。 |
+
+指令首碼可設定：正規為 `[!`，同時接受 `::` 與 `@trunc:`。
+
+### 分層去識別化（`redactor.js`）
+
+- **local** 等級（預設）：OpenAI/GitHub/Google 金鑰、`Bearer` token、PEM 區塊、`api_key=` 賦值、家目錄路徑——在儲存或匯出前遮罩。
+- **cloud** 等級：為一切離開本機的資料加上 PII 與網路識別碼（電子郵件、`.internal` / `.lan` / `.corp` 主機名）。
+
+### 硬體預設
+
+| 預設 | 預算 | 適用情境 |
+|---|---|---|
+| RTX 4070 Ti | 4,096 token | 本機 12GB workhorse + 雲端前沿 architect。 |
+| Pascal 6GB | 1,800 token | 較舊的 GPU；強制積極壓縮。 |
+| Custom… | 256+（步進 256） | 任何配備；直接餵給切塊器。 |
+
+### Session 工具
+
+- **📸 Snap Tab** —— 一步把目前分頁擷取成檢查點草稿。
+- **Project Pills** —— 依專案界定檢查點範圍，支援排序（Newest / Project A-Z / Pinned）；最多 500 個檢查點，全部去識別化。
+- **🛑 Kill Switch**（`Alt+Shift+K`）—— 停止自動切塊投遞，並翻轉 runner 的 `TRUNCADOR_KILL`（對每個被追蹤的程序群組發 SIGKILL）。
+- **🤖 Auto-AI Orchestrator** —— 彈出式橋接開關：快照你最近的 Deep Save，在 runner 上啟動 cwd 鎖定的 session，用斜線指令（`/new`、`/compact`、`/undo`、`/status`）驅動它，並在你停止或按下 **Revert & Stop Now** 時核對前後狀態。
+- **Top Docked AI Override HUD** —— 當 AI 交接覆寫已儲存的基線預設值時顯示常駐橫幅（永不使用模態框）。快照你的基線、保護被鎖定的軸不被覆寫、在完成或當機重開時自動回復，並在下次啟動時還原殘留的孤兒覆寫狀態。
+
+### 本端編排常駐程式
+
+`runner/truncador-runner.mjs` **只綁定 127.0.0.1**（連接埠 4815）：
+
+- HMAC-SHA256 `X-Truncador-Sig`，簽章對象為 `${ts}.${method}.${path}.${body}`，重播視窗 ≤60s，使用 `timingSafeEqual` 比較。
+- 僅附加的 `audit.jsonl`（5 MB 輪替；最近 50 筆事件常駐記憶體）。
+- 序列化 FIFO 互斥鎖、經 `idempotencyKey` 冪等分派、20s token 停滯看門狗、kill/shutdown 時清理程序群組。
+- **Sentinel gate**（`sentinel-gate.mjs`）：每個 QA 步驟走 Verifier → Sentinel → Architect。失敗產出 ≤180 token 的外科手術式 FAIL 憑證，經 TruncadorRedactor 去識別化。同一 `stepId+diffSignature` 連續失敗兩次即觸發 **2-Turn Escalation**：執行以 `ESCALATION_REQUIRED` 停止，而不是燒掉第三個回合。
+
+## 速度與嚴謹——轉出你的旋鈕
+
+| 旋鈕 | 嚴謹（預設） | 快速原型 |
+|---|---|---|
+| 檔案上限 | 每檔 ≤350 LOC，由 `scripts/audit.mjs` 強制 | 為衝刺在本機放寬上限；合併前重新稽核 |
+| QA 路徑 | 每一步都過 Sentinel gate：慢一些，但憑證乾淨、升級自動化 | `[!THINKING: off]` + 最後手動跑一次 `node --test tests/` |
+| 交接 | Compact Send ≤180 tok、Deep Save 格式、雙等級去識別化 | 原始負載預覽，貼上就走 |
+
+經驗法則：**只要一個 session 橫跨兩個上下文視窗，嚴謹就開始回本。**低於這條線就快速出貨；越過它就讓 Sentinel gate 和檢查點紀律替你記憶。
+
+## 驗證與載入（複製貼上）
+
+```sh
+# Tests + audit + both builds (from repo root)
+node --test tests/
+node scripts/audit.mjs
+node scripts/build-chromium.mjs   # → dist-chromium/ + dist-releases/*.zip + SHA256SUMS.txt
+node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
+
+# Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
+node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
+
+# Load unpacked
+#   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
+#   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
+```
+
+## 擴展藍圖（v0.2.3-dev → v0.5.0）
+
+- **v0.2.3-dev** —— Away Mode：cwd 鎖定的 stdin 介面卡、Auto-KV Reset、Diff-Hash Loop Breaker、原子 WIP 提交、⏸ Pause & Shelve → ▶ Resume、VRAM Yield + Anti-Cheat Safe-Mode、msmtp/webhook 核准。
+- **v0.3.0** —— 異質多 GPU 配備：透過 `CUDA_VISIBLE_DEVICES` 做連接埠/角色綁定、<10 KB JSON diff、零 PCIe 張量切分。
+- **v0.4.0** —— Squads：4–6 節點階層式聯邦、角色晉升/再平衡、條件式 `[!RACE: n=2]`、`DRAINING_NODE` ⏸ Finish & Leave 附即時倒數 ETA。
+- **v0.5.0** —— Shadow Architect 故障轉移（簽章 `#shadow=` 邀請、30s 心跳租約、加密增量同步、STANDBY_ARMED 自動恢復）、$0 P2P 訊號傳遞、2-of-2 ZK 憑證。統一 PWA `/deck` + `/arena`，附房間原則、審核與分角色排行榜。
+
+完整設計：[ARCHITECTURE.md](../ARCHITECTURE.md) · 實戰搭建：
+[RECIPES.md](../RECIPES.md)
+
+## 約束（不可妥協）
+
+- 每個檔案 ≤350 LOC——由 `node scripts/audit.mjs` 強制，包括這些文件。乾淨的縱向排版；不准高爾夫式單行。
+- JS 原始碼中零動態 HTML 注入點（`innerHTML` / `outerHTML` / `insertAdjacentHTML` / `eval` / `new Function`）。DOM 一律用 `createElement` + `textContent` 建立。
+- 執行期零 npm 相依——擴充功能與 runner 皆然。

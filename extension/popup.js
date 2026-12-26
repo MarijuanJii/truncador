@@ -1,9 +1,8 @@
 /**
  * Truncador — popup logic (popup.js)
- *
- * Zero dependencies. All DOM updates use createElement/textContent —
- * never innerHTML on untrusted strings. Everything persists in
- * chrome.storage.local and is secret-redacted before saving or export.
+ * Zero dependencies. DOM updates use createElement/textContent only, never
+ * innerHTML on untrusted strings. Data persists in chrome.storage.local and is
+ * secret-redacted before saving/exporting. Wire tags stay English; UI labels go through i18n.t().
  */
 
 "use strict";
@@ -11,423 +10,341 @@
 (() => {
   const PROFILE_KEY = "truncador.profile";
   const CHECKPOINTS_KEY = "truncador.checkpoints";
+  const SETTINGS_KEY = "truncador.settings";
+  const DRAFT_KEY = "truncador.draftVault";
   const LAST_GRAB_KEY = "truncador:lastGrab";
-  const MAX_CHECKPOINTS = 500;
-  const BACKUP_VERSION = 1;
+  const HALTED_KEY = "truncador_halted";
+  const MAX_CHECKPOINTS = (globalThis.TruncadorCheckpoints || {}).MAX_CHECKPOINTS || 500;
 
   const $ = (id) => document.getElementById(id);
+  const on = (id, evt, fn) => $(id).addEventListener(evt, fn);
+  const store = chrome.storage.local;
+  let i18n = { t: (k, v) => k }; // replaced after locale load
+  const t = (key, vars) => i18n.t(key, vars);
 
-  // --- Tiny helpers -----------------------------------------------------------
-
-  function el(tag, className, text) {
+  const el = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text != null) node.textContent = text;
     return node;
-  }
+  };
 
   function setStatus(node, message, isError) {
     node.textContent = message || "";
     node.classList.toggle("error", Boolean(isError));
-    if (message) {
-      clearTimeout(node._timer);
-      node._timer = setTimeout(() => {
-        node.textContent = "";
-      }, 4000);
-    }
+    clearTimeout(node._timer);
+    if (message) node._timer = setTimeout(() => { node.textContent = ""; }, 4000);
   }
 
   async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (err) {
-      // Fallback for restricted contexts.
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      let ok = false;
-      try {
-        ok = document.execCommand("copy");
-      } catch (e) {
-        ok = false;
-      }
-      ta.remove();
-      return ok;
-    }
+    try { await navigator.clipboard.writeText(text); return true; } catch (err) {}
+    const ta = el("textarea"); // execCommand fallback for blocked clipboard
+    ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    try { return document.execCommand("copy"); } catch (e) { return false; } finally { ta.remove(); }
   }
 
-  // --- Storage ------------------------------------------------------------------
-
-  async function getProfile() {
-    const data = await chrome.storage.local.get(PROFILE_KEY);
-    return data[PROFILE_KEY] || null;
-  }
-
-  async function getCheckpoints() {
-    const data = await chrome.storage.local.get(CHECKPOINTS_KEY);
-    return Array.isArray(data[CHECKPOINTS_KEY]) ? data[CHECKPOINTS_KEY] : [];
-  }
-
-  // --- Tabs ---------------------------------------------------------------------
-
-  document.querySelectorAll(".tab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-        b.setAttribute("aria-selected", b === btn ? "true" : "false");
-      });
-      document.querySelectorAll(".panel").forEach((p) => {
-        p.classList.toggle("active", p.id === `tab-${btn.dataset.tab}`);
-      });
-    });
-  });
-
-  // --- Profile ------------------------------------------------------------------
+  const getJson = async (key, fb) => { const d = await store.get(key); return d[key] !== undefined ? d[key] : fb; };
+  const renderCheckpoints = () => { if (globalThis.TruncadorCheckpoints) TruncadorCheckpoints.render(); };
+  const reloadAll = async () => { await Promise.all([loadProfile(), loadSettings(), loadDraft()]); renderCheckpoints(); };
+  // --- Profile --------------------------------------------------------------------
 
   const PROFILE_FIELDS = [
-    ["profile-os", "os"],
-    ["profile-shell", "shell"],
-    ["profile-hardware", "hardware"],
-    ["profile-aistack", "aiStack"],
-    ["profile-rules", "securityRules"],
+    ["profile-os", "os"], ["profile-shell", "shell"], ["profile-hardware", "hardware"],
+    ["profile-aistack", "aiStack"], ["profile-rules", "securityRules"],
   ];
 
   async function loadProfile() {
-    const profile = await getProfile();
+    const profile = await getJson(PROFILE_KEY, null);
     if (!profile) return;
-    for (const [id, key] of PROFILE_FIELDS) {
-      $(id).value = profile[key] || "";
-    }
+    for (const [id, key] of PROFILE_FIELDS) $(id).value = profile[key] || "";
     $("profile-architect-mode").checked = Boolean(profile.architectMode);
   }
 
-  $("save-profile").addEventListener("click", async () => {
-    const profile = {
-      os: $("profile-os").value.trim(),
-      shell: $("profile-shell").value.trim(),
-      hardware: $("profile-hardware").value.trim(),
-      aiStack: $("profile-aistack").value.trim(),
-      securityRules: $("profile-rules").value.trim(),
-      architectMode: $("profile-architect-mode").checked,
-      updatedAt: Date.now(),
-    };
-    // Redact secrets before saving.
-    const safe = TruncadorRedactor.redactDeep(profile);
-    await chrome.storage.local.set({ [PROFILE_KEY]: safe });
-    setStatus($("profile-status"), "Profile saved (secrets redacted).");
+  on("save-profile", "click", async () => {
+    const values = Object.fromEntries(PROFILE_FIELDS.map(([id, key]) => [key, $(id).value.trim()]));
+    const profile = TruncadorRedactor.redactDeep({
+      ...values, architectMode: $("profile-architect-mode").checked, updatedAt: Date.now(),
+    }).value;
+    await store.set({ [PROFILE_KEY]: profile });
+    setStatus($("profile-status"), t("profile.saved"));
+  });
+  // --- Checkpoints -------------------------------------------------------------------
+  // List rendering, Deep Save, Compact Send, project pills, sort and 📸 Snap Tab
+  // live in popup-checkpoints.js (wired through TruncadorPopupPro.init). Only the
+  // payload-side helper stays here.
+
+  const depthLabel = (d) => (d === "deep" ? "Deep" : d === "compact" ? "Compact" : "Standard");
+
+  // --- Chunked send + emergency kill switch ----------------------------------------------
+
+  let chunkSignal = null;
+
+  /** Resolve the active hardware token budget from settings.directives.hardware. */
+  function hwBudget(hw) {
+    if (!hw || !hw.preset || hw.preset === "off") return null;
+    if (hw.preset === "custom") return Number.isFinite(hw.customTokens) && hw.customTokens > 0 ? { maxTokens: hw.customTokens } : null;
+    const table = (globalThis.TruncadorPopupPro && TruncadorPopupPro.HW_PRESETS) || {};
+    return table[hw.preset] || null;
+  }
+
+  /** Split + auto-sequence an over-budget payload into the active tab. True when chunked. */
+  async function sendChunked(text) {
+    const s = await getJson(SETTINGS_KEY, {});
+    const budget = hwBudget((s.directives || {}).hardware);
+    if (!budget || !globalThis.TruncadorChunker || TruncadorChunker.fitsBudget(text, budget.maxTokens)) return false;
+    chunkSignal = TruncadorChunker.createCancelSignal();
+    const { chunks } = TruncadorChunker.split(text, budget.maxTokens, "auto");
+    const res = await TruncadorChunker.runAutoSequence(chunks, async (chunk) => {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      await chrome.tabs.sendMessage(tab.id, { type: "truncador:insert-prompt", text: chunk.text, wrapFence: false, send: false });
+    }, { signal: chunkSignal });
+    setStatus($("handoff-status"), res.cancelled ? t("kill.aborted") : t("checkpoints.chunked", { count: chunks.length }));
+    return true;
+  }
+
+  /** Reflect truncador_halted in the HALTED badge + #kill-btn label. */
+  function applyHaltedUI(halted) {
+    document.body.classList.toggle("halted", halted);
+    const badge = $("halted-badge"); if (badge) badge.hidden = !halted;
+    const btn = $("kill-btn"); const key = halted ? "kill.resume" : "kill.compact"; if (btn) { btn.textContent = t(key); btn.dataset.i18n = key; }
+  }
+
+  /** Sync #kill-btn label + #halted-badge from stored truncador_halted on popup load. */
+  const syncHaltedUI = async () => applyHaltedUI(Boolean(await getJson(HALTED_KEY, false)));
+
+  async function haltTruncador() {
+    if (chunkSignal) chunkSignal.cancel(); // abort any in-flight chunk queue
+    try { await chrome.runtime.sendMessage({ type: "truncador:halt" }); } catch (err) {} // broadcast HALTED to tabs
+    await store.set({ [HALTED_KEY]: true });
+    applyHaltedUI(true);
+    setStatus($("handoff-status"), t("kill.halted"));
+  }
+
+  async function resumeTruncador() {
+    try { await chrome.runtime.sendMessage({ type: "truncador:resume" }); } catch (err) {} // worker clears halted state
+    await store.remove(HALTED_KEY);
+    applyHaltedUI(false);
+    setStatus($("handoff-status"), t("kill.resumed"));
+  }
+
+  // #kill-btn toggles Halt <-> Resume off the stored truncador_halted flag.
+  const killTruncador = async () => ((await getJson(HALTED_KEY, false)) ? resumeTruncador() : haltTruncador());
+
+  on("kill-btn", "click", killTruncador);
+  // --- Rolling checkpoints -------------------------------------------------------------
+
+  async function loadSettings() {
+    const s = await getJson(SETTINGS_KEY, {});
+    $("rolling-turns").value = String(s.rollingTurns || 0);
+    $("stateless").checked = Boolean((s.directives || {}).stateless);
+  }
+
+  on("stateless", "change", async () => {
+    const s = await getJson(SETTINGS_KEY, {});
+    const d = s.directives || {};
+    d.stateless = $("stateless").checked;
+    s.directives = d;
+    await store.set({ [SETTINGS_KEY]: s });
+    if (globalThis.TruncadorOverrideHud) globalThis.TruncadorOverrideHud.onSettingsSaved(s);
   });
 
-  // --- Checkpoints ---------------------------------------------------------------
+  on("rolling-turns", "change", async () => {
+    const s = await getJson(SETTINGS_KEY, {});
+    s.rollingTurns = parseInt($("rolling-turns").value, 10) || 0;
+    await store.set({ [SETTINGS_KEY]: s });
+    if (globalThis.TruncadorOverrideHud) globalThis.TruncadorOverrideHud.onSettingsSaved(s);
+  });
 
-  let selectedCheckpointId = null;
-  let searchQuery = "";
-
-  function depthLabel(depth) {
-    return depth === "deep" ? "Deep" : depth === "compact" ? "Compact" : "Standard";
-  }
-
-  function formatDate(ts) {
-    try {
-      return new Date(ts).toLocaleString();
-    } catch (err) {
-      return "";
-    }
-  }
-
-  function renderCheckpoints() {
-    const list = $("checkpoint-list");
-    list.textContent = ""; // safe clear, no innerHTML
-
-    getCheckpoints().then((all) => {
-      const q = searchQuery.toLowerCase();
-      const filtered = q
-        ? all.filter((cp) =>
-            [cp.name, cp.added, cp.changed, cp.gotchas]
-              .join("\n")
-              .toLowerCase()
-              .includes(q),
-          )
-        : all;
-
-      $("cp-count").textContent = `(${filtered.length}/${all.length}, max ${MAX_CHECKPOINTS})`;
-
-      if (filtered.length === 0) {
-        list.appendChild(el("li", "empty-note", q ? "No checkpoints match the filter." : "No checkpoints yet — save your first one above."));
-        return;
-      }
-
-      // Newest first.
-      const sorted = [...filtered].sort((a, b) => b.createdAt - a.createdAt);
-      for (const cp of sorted) {
-        const item = el("li", "checkpoint-item" + (cp.id === selectedCheckpointId ? " selected" : ""));
-
-        const main = el("div", "cp-main");
-        main.appendChild(el("div", "cp-title", cp.name || "(unnamed)"));
-        main.appendChild(
-          el("div", "cp-meta", `${depthLabel(cp.depth)} · ${formatDate(cp.createdAt)}`),
-        );
-        main.addEventListener("click", () => {
-          selectedCheckpointId = cp.id;
-          renderCheckpoints();
-        });
-
-        const badge = el("span", `depth-badge ${cp.depth}`, depthLabel(cp.depth));
-        const del = el("button", "cp-delete", "✕");
-        del.title = "Delete checkpoint";
-        del.addEventListener("click", async () => {
-          const all = await getCheckpoints();
-          await chrome.storage.local.set({
-            [CHECKPOINTS_KEY]: all.filter((c) => c.id !== cp.id),
-          });
-          if (selectedCheckpointId === cp.id) selectedCheckpointId = null;
-          renderCheckpoints();
-        });
-
-        item.appendChild(main);
-        item.appendChild(badge);
-        item.appendChild(del);
-        list.appendChild(item);
-      }
-    });
-  }
-
-  $("cp-search").addEventListener("input", (e) => {
-    searchQuery = e.target.value.trim();
+  on("rolling-save-now", "click", async () => {
+    const cp = TruncadorCheckpoints.fromForm(`Rolling @ ${new Date().toLocaleTimeString()}`);
+    const draftText = $("draft-vault").value.trim();
+    if (draftText) cp.added = draftText.slice(0, 2000);
+    await TruncadorCheckpoints.persist(cp);
+    setStatus($("checkpoint-status"), t("rolling.savedNow"));
     renderCheckpoints();
   });
+  // --- Prompt Draft Vault (1s debounce + revision conflict guard) --------------------------
 
-  $("save-checkpoint").addEventListener("click", async () => {
-    const name = $("cp-name").value.trim();
-    if (!name) {
-      setStatus($("checkpoint-status"), "Give the checkpoint a name first.", true);
-      return;
-    }
+  let draftBaseRev = 0, draftTimer = null;
+  const updateDraftRevLabel = () => { $("draft-revision").textContent = `rev ${draftBaseRev}`; };
 
-    // Redact free-text fields before saving.
-    const cp = TruncadorRedactor.redactDeep({
-      id: `cp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      name,
-      depth: $("cp-depth").value,
-      added: $("cp-added").value.trim(),
-      changed: $("cp-changed").value.trim(),
-      gotchas: $("cp-gotchas").value.trim(),
-      createdAt: Date.now(),
-    });
+  async function loadDraft() {
+    const v = await getJson(DRAFT_KEY, { text: "", revision: 0 });
+    $("draft-vault").value = v.text || "";
+    draftBaseRev = v.revision || 0;
+    updateDraftRevLabel();
+  }
 
-    const all = await getCheckpoints();
-    all.push(cp);
-    // Enforce the 500-checkpoint cap, dropping the oldest.
-    while (all.length > MAX_CHECKPOINTS) all.shift();
+  async function saveDraft() {
+    const r = TruncadorRedactor.redact($("draft-vault").value);
+    const stored = await getJson(DRAFT_KEY, { revision: 0 });
+    if ((stored.revision || 0) !== draftBaseRev) { setStatus($("draft-status"), t("draft.conflict", { stored: stored.revision || 0 }), true); return; }
+    draftBaseRev = (stored.revision || 0) + 1;
+    await store.set({ [DRAFT_KEY]: { text: r.redactedText, revision: draftBaseRev, savedAt: Date.now() } });
+    updateDraftRevLabel();
+    setStatus($("draft-status"), t("draft.saved", { revision: draftBaseRev }));
+  }
 
-    await chrome.storage.local.set({ [CHECKPOINTS_KEY]: all });
-    selectedCheckpointId = cp.id;
+  on("draft-vault", "input", () => { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 1000); });
 
-    $("cp-name").value = "";
-    $("cp-added").value = "";
-    $("cp-changed").value = "";
-    $("cp-gotchas").value = "";
-    setStatus($("checkpoint-status"), "Checkpoint saved (secrets redacted).");
-    renderCheckpoints();
+  on("copy-draft", "click", async () => {
+    const r = TruncadorRedactor.redact($("draft-vault").value);
+    const ok = await copyText(r.redactedText);
+    setStatus($("draft-status"), ok ? t("draft.copied") : t("checkpoints.clipboardBlocked"), !ok);
   });
-
-  // --- Handoff generation ---------------------------------------------------------
-
-  const ARCHITECT_RULES = [
-    "3-Strike Escalation: after 3 failed attempts at the same fix, STOP patching. Re-read the exact error and the surrounding code, identify the root cause, and only then try again.",
-    "git diff-first: before proposing or applying any change, run `git diff` to inspect the current uncommitted state. Never assume file contents from memory.",
-  ];
+  // --- Handoff payload building -------------------------------------------------------------
 
   function buildGlobalSection(profile) {
+    if (!profile) return "## Global Profile\n(no profile saved)";
     const lines = ["## Global Profile"];
-    if (!profile) {
-      lines.push("(no profile saved — fill in the Profile tab)");
-      return lines.join("\n");
+    for (const [key, label] of [["os", "OS"], ["shell", "Shell"], ["hardware", "Hardware"], ["aiStack", "AI stack"]]) {
+      if (profile[key]) lines.push(`- ${label}: ${profile[key]}`);
     }
-    if (profile.os) lines.push(`- OS: ${profile.os}`);
-    if (profile.shell) lines.push(`- Shell: ${profile.shell}`);
-    if (profile.hardware) lines.push(`- Hardware: ${profile.hardware}`);
-    if (profile.aiStack) lines.push(`- AI stack: ${profile.aiStack}`);
     if (profile.securityRules) {
       lines.push("- Permanent security rules:");
-      for (const rule of profile.securityRules.split("\n")) {
-        const trimmed = rule.trim();
-        if (trimmed) lines.push(`  - ${trimmed}`);
-      }
+      for (const rule of profile.securityRules.split("\n")) if (rule.trim()) lines.push(`  - ${rule.trim()}`);
     }
-    return lines.join("\n");
-  }
-
-  function buildArchitectSection(profile) {
-    if (!profile || !profile.architectMode) return null;
-    const lines = ["## Architect Mode Rules"];
-    for (const rule of ARCHITECT_RULES) lines.push(`- ${rule}`);
     return lines.join("\n");
   }
 
   function buildCapturePrompt(cp) {
-    if (!cp) return null;
-    const depth = cp.depth || "standard";
-    const lines = [`## Checkpoint: ${cp.name} (${depthLabel(depth)})`];
-
-    // Diff-only delta — always included.
-    if (cp.added) {
-      lines.push("", "+ Added:");
-      for (const l of cp.added.split("\n")) if (l.trim()) lines.push(`  + ${l.trim()}`);
+    if (!cp) return "## Checkpoint\n(no checkpoint saved yet)";
+    const lines = [`## Checkpoint: ${cp.name} (${depthLabel(cp.depth || "standard")})`];
+    for (const [field, mark] of [["added", "+"], ["changed", "~"], ["gotchas", "!"]]) {
+      if (!cp[field]) continue;
+      lines.push("", `${mark} ${field[0].toUpperCase() + field.slice(1)}:`);
+      for (const l of cp[field].split("\n")) if (l.trim()) lines.push(`  ${mark} ${l.trim()}`);
     }
-    if (cp.changed) {
-      lines.push("", "~ Changed:");
-      for (const l of cp.changed.split("\n")) if (l.trim()) lines.push(`  ~ ${l.trim()}`);
-    }
-    if (cp.gotchas) {
-      lines.push("", "! Gotchas:");
-      for (const l of cp.gotchas.split("\n")) if (l.trim()) lines.push(`  ! ${l.trim()}`);
-    }
-
-    // Deep checkpoints add the full context gap checklist.
-    if (depth === "deep") {
-      lines.push(
-        "",
-        "Context Gap Checklist (answer before continuing):",
-        "  [ ] Which files are currently open/dirty? (`git status`)",
-        "  [ ] What was the last command run and its result?",
-        "  [ ] Are there uncommitted changes that matter? (`git diff`)",
-        "  [ ] What tests exist for the touched code, and do they pass?",
-        "  [ ] Any environment/tooling assumptions (versions, paths, services)?",
-        "  [ ] What is the immediate next step from this checkpoint?",
-      );
-    }
-
-    // Compact checkpoints get a one-line reminder instead of the checklist.
-    if (depth === "compact") {
-      lines.push("", "(Compact depth — run `git diff` and re-read failing output before acting.)");
-    }
-
     return lines.join("\n");
   }
 
-  async function buildFullHandoff() {
-    const profile = await getProfile();
-    const checkpoints = await getCheckpoints();
-    let cp = checkpoints.find((c) => c.id === selectedCheckpointId);
-    if (!cp) {
-      // Fall back to the newest checkpoint.
-      cp = [...checkpoints].sort((a, b) => b.createdAt - a.createdAt)[0];
-    }
-
-    const sections = [buildGlobalSection(profile)];
-    const architect = buildArchitectSection(profile);
-    if (architect) sections.push(architect);
-    const capture = buildCapturePrompt(cp);
-    if (capture) sections.push(capture);
-    else sections.push("## Checkpoint\n(no checkpoint saved yet — add one above)");
-
-    // Final safety pass: redact anything that slipped through.
-    return TruncadorRedactor.redact(sections.join("\n\n"));
+  /** Directive lines from saved settings: STATELESS / STEP_CONFIG / CRITIQUE / ROADMAP / CADENCE / CONSTRAINTS / AUTO_DECIDE. */
+  function buildDirectiveSection(settings) {
+    const P = globalThis.TruncadorProtocol;
+    if (!P) return "";
+    const d = (settings && settings.directives) || {};
+    const lines = [];
+    if (d.stateless) lines.push(P.formatStateless(d.statelessNote || ""));
+    const v = P.validateStepAxes(d.stepConfig);
+    if (v.valid && Object.keys(v.axes).length) lines.push(P.formatStepConfig(v.axes));
+    if (d.critique) { try { lines.push(P.formatCritique(d.critique)); } catch (err) {} }
+    if (d.roadmap) lines.push(P.tagFor("ROADMAP"));
+    const cad = d.cadence;
+    if (cad && cad.enabled && cad.card) lines.push(P.formatCadence(cad.card));
+    const hw = hwBudget(d.hardware);
+    if (hw) lines.push(P.formatConstraints({ maxTokens: hw.maxTokens, maxFileLoc: 350 }));
+    if (d.autoDecide) lines.push(P.formatAutoDecide());
+    return lines.join("\n\n");
   }
 
-  $("copy-handoff").addEventListener("click", async () => {
-    const text = await buildFullHandoff();
-    const ok = await copyText(text);
-    setStatus(
-      $("handoff-status"),
-      ok ? "Full handoff copied to clipboard." : "Clipboard blocked — grant clipboard permission.",
-      !ok,
-    );
+  /** Build the exact payload + redaction stats for preview/copy/inject. */
+  async function buildPayload() {
+    const profile = await getJson(PROFILE_KEY, null);
+    const settings = await getJson(SETTINGS_KEY, {});
+    const d = (settings && settings.directives) || {};
+    const cp = globalThis.TruncadorCheckpoints ? await TruncadorCheckpoints.getSelected() : null;
+    const sections = [buildGlobalSection(profile)];
+    if (profile && profile.architectMode) sections.push("## Architect Mode Rules\n- 3-Strike Escalation: after 3 failed attempts, re-read the error and root cause.\n- git diff-first: inspect uncommitted state before proposing changes.");
+    const draft = $("draft-vault").value.trim();
+    if (draft) sections.push(`## Prompt Draft\n${draft}`);
+    const directives = buildDirectiveSection(settings);
+    if (directives) sections.push(directives);
+    if (!d.stateless) sections.push(buildCapturePrompt(cp)); // [!STATELESS] suppresses prior checkpoint history
+    const text = sections.join("\n\n");
+    return TruncadorRedactor.redact(globalThis.TruncadorProtocol ? TruncadorProtocol.mergePromptCheckpoint(text, "") : text);
+  }
+
+  const handoffStatus = (ok) => setStatus($("handoff-status"), ok ? t("checkpoints.handoffCopied") : t("checkpoints.clipboardBlocked"), !ok);
+
+  on("copy-handoff", "click", async () => {
+    const p = await buildPayload();
+    if (await sendChunked(p.redactedText)) return; // over hardware budget → auto-sequenced chunk sends
+    handoffStatus(await copyText(p.redactedText));
   });
+  // --- Backup ----------------------------------------------------------------------------------------
 
-  // --- Backup ---------------------------------------------------------------------
-
-  $("export-backup").addEventListener("click", async () => {
-    const data = await chrome.storage.local.get(null);
+  on("export-backup", "click", async () => {
+    const data = await store.get(null);
     const backup = TruncadorRedactor.redactDeep({
-      app: "truncador",
-      version: BACKUP_VERSION,
-      exportedAt: new Date().toISOString(),
-      data,
-    });
+      app: "truncador", version: "0.3.0", exportedAt: new Date().toISOString(), data,
+    }).value;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = el("a");
-    a.href = url;
-    a.download = "truncador-backup.json";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    setStatus($("backup-status"), "Backup exported (secrets redacted).");
+    const a = Object.assign(el("a"), { href: url, download: "truncador-backup.json" });
+    document.body.appendChild(a); a.click();
+    a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setStatus($("backup-status"), t("backup.exported"));
   });
 
-  $("import-backup").addEventListener("click", () => $("import-file").click());
+  on("import-backup", "click", () => $("import-file").click());
 
-  $("import-file").addEventListener("change", async (e) => {
+  on("import-file", "change", async (e) => {
     const file = e.target.files && e.target.files[0];
-    e.target.value = ""; // allow re-importing the same file
+    e.target.value = "";
     if (!file) return;
-
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      if (!parsed || parsed.app !== "truncador" || !parsed.data || typeof parsed.data !== "object") {
-        throw new Error("not a Truncador backup file");
-      }
-
-      // Merge only known Truncador keys, redacting on the way in.
-      const incoming = {};
-      for (const key of [PROFILE_KEY, CHECKPOINTS_KEY]) {
-        if (parsed.data[key] !== undefined) incoming[key] = parsed.data[key];
-      }
-      const safe = TruncadorRedactor.redactDeep(incoming);
-
-      // Enforce the checkpoint cap on import.
-      if (Array.isArray(safe[CHECKPOINTS_KEY])) {
-        safe[CHECKPOINTS_KEY] = safe[CHECKPOINTS_KEY].slice(-MAX_CHECKPOINTS);
-      }
-
-      await chrome.storage.local.set(safe);
-      await loadProfile();
-      renderCheckpoints();
-      setStatus($("backup-status"), "Backup imported.");
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || parsed.app !== "truncador" || !parsed.data) throw new Error("not a Truncador backup");
+      const keys = [PROFILE_KEY, CHECKPOINTS_KEY, SETTINGS_KEY, DRAFT_KEY];
+      const incoming = Object.fromEntries(keys.filter((k) => parsed.data[k] !== undefined).map((k) => [k, parsed.data[k]]));
+      const safe = TruncadorRedactor.redactDeep(incoming).value;
+      if (Array.isArray(safe[CHECKPOINTS_KEY])) safe[CHECKPOINTS_KEY] = safe[CHECKPOINTS_KEY].slice(-MAX_CHECKPOINTS);
+      await store.set(safe);
+      await reloadAll();
+      setStatus($("backup-status"), t("backup.imported"));
     } catch (err) {
-      setStatus($("backup-status"), `Import failed: ${err.message}`, true);
+      setStatus($("backup-status"), t("backup.failed", { error: err.message }), true);
     }
   });
 
-  $("wipe-all").addEventListener("click", async () => {
-    if (!window.confirm("Delete ALL Truncador local data (profile + checkpoints)?")) return;
-    await chrome.storage.local.remove([PROFILE_KEY, CHECKPOINTS_KEY, LAST_GRAB_KEY]);
-    selectedCheckpointId = null;
-    await loadProfile();
-    renderCheckpoints();
-    setStatus($("backup-status"), "All local data wiped.");
+  on("wipe-all", "click", async () => {
+    if (!window.confirm(t("backup.confirmWipe"))) return;
+    await store.remove([PROFILE_KEY, CHECKPOINTS_KEY, SETTINGS_KEY, DRAFT_KEY, LAST_GRAB_KEY]);
+    if (globalThis.TruncadorCheckpoints) TruncadorCheckpoints.reset();
+    await reloadAll();
+    setStatus($("backup-status"), t("backup.wiped"));
   });
-
-  // --- Last-grab hint (from Alt+Shift+C fallback) ----------------------------------
+  // --- Last-grab hint (Alt+Shift+C fallback) -------------------------------------------------------------
 
   async function showLastGrabHint() {
-    const data = await chrome.storage.local.get(LAST_GRAB_KEY);
-    const grab = data[LAST_GRAB_KEY];
+    const grab = await getJson(LAST_GRAB_KEY, null);
     const hint = $("last-grab-hint");
     hint.textContent = "";
     if (!grab || !grab.text) return;
+    const btn = el("button", "", "Copy last grabbed checkpoint");
+    btn.style.cssText = "padding:2px 8px;font-size:11px";
+    btn.dataset.hintKey = "hint.copyLastGrab";
+    btn.addEventListener("click", async () => { hint.textContent = (await copyText(grab.text)) ? "Copied." : t("checkpoints.clipboardBlocked"); });
+    hint.append(document.createTextNode(`Alt+Shift+C fallback ready (${grab.text.length} chars). `), btn);
+  }
+  // --- Init ---------------------------------------------------------------------------------------------
 
-    const link = el("button", "", "Copy last grabbed code block");
-    link.style.padding = "2px 8px";
-    link.style.fontSize = "11px";
-    link.addEventListener("click", async () => {
-      const ok = await copyText(grab.text);
-      hint.textContent = ok ? "Copied." : "Clipboard blocked.";
-    });
-    hint.appendChild(document.createTextNode(`Alt+Shift+C fallback ready (${grab.text.length} chars). `));
-    hint.appendChild(link);
+  async function initI18n() {
+    try { i18n = await TruncadorI18n.init(); } catch (err) { i18n = TruncadorI18n.createI18n({}, {}, "en"); }
+    i18n.applyI18n(document);
+    $("reply-lang").textContent = t("footer.replyIn", { lang: i18n.lang });
   }
 
-  // --- Init -------------------------------------------------------------------------
+  // Hand UI-extension hooks to popup-pro.js (Simple/Pro modes, drawer, presets).
+  if (globalThis.TruncadorPopupPro) {
+    globalThis.TruncadorPopupPro.init({
+      $, on, el, t, setStatus, copyText, getJson, store, buildPayload, handoffStatus, SETTINGS_KEY,
+    });
+  }
 
-  loadProfile();
-  renderCheckpoints();
-  showLastGrabHint();
+  // AI Override HUD: recover orphaned overrides on crash-reopen; keep baseline fresh.
+  if (globalThis.TruncadorOverrideHud) {
+    globalThis.TruncadorOverrideHud.init({ store, t, settingsKey: SETTINGS_KEY, sendKill: haltTruncador })
+      .catch(() => {}); // HUD must never block popup boot
+  }
+
+  // Kick off all independent initializers (each handles its own errors).
+  // Checkpoints render only after i18n resolves so localized labels never flash raw keys.
+  for (const fn of [loadProfile, loadSettings, loadDraft, showLastGrabHint]) fn();
+  initI18n().then(() => {
+    renderCheckpoints();
+    syncHaltedUI();
+    if (globalThis.TruncadorHints) globalThis.TruncadorHints.init({ store, t }).catch(() => {});
+  });
 })();

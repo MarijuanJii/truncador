@@ -1,0 +1,16 @@
+{
+  "name": "truncador",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Local-first AI context compression: browser extension + zero-dependency local runner with multi-node capability registry and one-click stack doctor.",
+  "scripts": {
+    "test": "node --test tests/",
+    "audit": "node scripts/audit.mjs",
+    "bump": "node scripts/bump-version.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "runner": "node runner/truncador-runner.mjs",
+    "build:chromium": "node scripts/build-chromium.mjs",
+    "build:firefox": "node scripts/build-firefox.mjs"
+  },
+  "license": "UNLICENSED"
+}

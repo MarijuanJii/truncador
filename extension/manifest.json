@@ -1,48 +1,85 @@
 {
   "manifest_version": 3,
   "name": "Truncador",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Local-first AI context compression: rolling project checkpoints, secret redaction, and Cloud Architect + Local Workhorse handoffs.",
-  "permissions": ["storage", "clipboardWrite", "activeTab"],
+  "permissions": ["activeTab", "storage", "alarms", "scripting", "clipboardWrite"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
+    "https://chat.deepseek.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
   "browser_specific_settings": {
     "gecko": {
       "id": "truncador@local-first.dev",
       "strict_min_version": "115.0"
     }
   },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "sidebar_action": {
     "default_title": "Truncador",
     "default_panel": "popup.html",
-    "default_icon": {}
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "background": {
-    "scripts": ["redactor.js", "background.js"]
+    "scripts": ["redactor.js", "protocol.js", "i18n.js", "selectors.js", "background.js"]
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://chat.deepseek.com/*"
+      ],
+      "js": ["redactor.js", "protocol.js", "selectors.js", "content.js"],
       "run_at": "document_idle"
     }
   ],
   "commands": {
     "open-popup": {
-      "suggested_key": {
-        "default": "Alt+T",
-        "mac": "Alt+T"
-      },
+      "suggested_key": { "default": "Alt+T", "mac": "Alt+T" },
       "description": "Open Truncador popup / sidebar"
     },
-    "grab-last-code-block": {
-      "suggested_key": {
-        "default": "Alt+Shift+C",
-        "mac": "Alt+Shift+C"
-      },
-      "description": "Copy the last code block from the active tab"
+    "capture-checkpoint": {
+      "suggested_key": { "default": "Alt+Shift+C", "mac": "Alt+Shift+C" },
+      "description": "Capture the latest checkpoint/summary from the active chat tab"
+    },
+    "send-checkpoint": {
+      "suggested_key": { "default": "Alt+Shift+S", "mac": "Alt+Shift+S" },
+      "description": "Inject and send a [!CHECKPOINT] prompt in the active chat tab"
+    },
+    "kill-switch": {
+      "suggested_key": { "default": "Alt+Shift+K", "mac": "Alt+Shift+K" },
+      "description": "Emergency kill switch: halt chunk queues, cancel injections, clear buffers"
     }
   },
   "action": {
     "default_title": "Truncador",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   }
 }

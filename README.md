@@ -1,102 +1,248 @@
-# Truncador
+<p align="center">
+  <img src="extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
+</p>
 
-**v0.1.0** — local-first AI context compression as a zero-dependency MV3 browser extension.
+> 🌐 **English** · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Português (Brasil)](docs/README.pt-BR.md)
 
-Truncador helps you survive long AI coding sessions: it compresses rolling
-project state into checkpoints, redacts secrets before anything is saved or
-exported, and produces one-click handoffs between a **Cloud Architect** (the
-AI planning your work) and a **Local Workhorse** (the agent/model executing it).
+# Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-Everything stays in `chrome.storage.local`. No servers, no telemetry, no
-dependencies — not even at build time.
+**v0.3.0-dev** — local-first context compression, secret redaction, and QA
+gating for long AI coding sessions — now with a multi-node cluster registry,
+🔒 Locked / 🔄 Dynamic role routing, and a rootless `--network=none` Saboteur
+sandbox. Zero runtime npm dependencies: Node built-ins in the runner, browser
+Web APIs in the extension, nothing else.
 
-## Features
+Truncador survives the death of context windows. It compresses rolling project
+state into redacted checkpoints, produces one-click handoffs between a **Cloud
+Architect** (the AI planning your work) and a **Local Workhorse** (the model
+executing it), and gates every QA step through a local Sentinel referee before
+any failure receipt is allowed to burn another turn.
 
-### Global Profile & Coding / Architect Mode
-- Save your OS, shell, hardware, AI stack, and permanent security rules once;
-  they are prepended to every handoff.
-- Toggle **Coding / Architect Mode** to append two hard rules to full handoffs:
-  - **3-Strike Escalation** — after 3 failed attempts at the same fix, stop
-    patching, re-read the error and surrounding code, find the root cause.
-  - **`git diff`-first** — always inspect uncommitted state before proposing
-    changes; never trust memory of file contents.
+Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no
+telemetry, no dependencies — not even at build time.
 
-### Per-Project Checkpoints (Compact / Standard / Deep)
-- Up to **500** checkpoints stored locally.
-- Each checkpoint captures a **Diff-Only Delta**:
-  `+ Added`, `~ Changed`, `! Gotchas`.
-- **Deep** checkpoints generate a **Context Gap Checklist** (dirty files, last
-  command, uncommitted diff, test status, environment assumptions, next step).
-- One click copies the combined **Global + Architect + Checkpoint** handoff.
+## Why Most AI Tools Fail on 8GB–16GB Consumer GPUs
 
-### Secret Auto-Redaction (`redactor.js`)
-Masks, with `[REDACTED]`, before saving or exporting:
-- OpenAI-style keys (`sk-`, `sk-proj-`)
-- GitHub tokens (`ghp_`, `github_pat_`)
-- Google API keys (`AIza…`)
-- `Bearer` tokens (scheme preserved)
-- `PRIVATE KEY` blocks (PEM/OpenSSH/PGP)
-- Generic `api_key = "…"` style assignments
+You do not need a cloud bill or a 24GB card to run a serious AI workflow. This
+rig is a **gaming laptop + a dusty spare GPU (a GTX 1060 6GB)** plus a **free
+cloud Architect tier** — and Truncador is what makes that mix work: strict
+anonymization keeps secrets home, redacted checkpoints keep context windows
+alive, and the local Sentinel referee keeps small models honest. The spare GPU
+runs the Workhorse; the free cloud tier runs the Architect; everything else
+never leaves `127.0.0.1`.
 
-### Passive Context Badge & Workhorse Grabber
-- `content.js` passively estimates the visible conversation length on known AI
-  chat hosts (~every 15s, ~4 chars/token heuristic) and reports it to the
-  background worker.
-- The toolbar badge is color-coded at **12k** (yellow) → **35k** (orange) →
-  **65k+** (red); green below 12k.
-- `Alt+Shift+C` copies the last `<pre><code>` block from the active tab
-  (redacted first, copied via the content script).
-- `Alt+T` opens the popup / sidebar.
+## The 6-Role Autonomous Stack
 
-### Search & JSON Backup
-- Filter saved checkpoints by name or delta text.
-- Export/import `truncador-backup.json`; exports are redacted automatically and
-  imports only merge known Truncador keys (re-redacted on the way in).
+Six role contracts form the operational core — a *role contract* is a directive
+bundle plus a verification obligation, not a separate process. One physical
+model can wear several hats across turns; the Sentinel never wears one (it is
+code, not a prompt). Model pairings per VRAM class: [RECIPES.md](RECIPES.md).
 
-## Layout
+| # | Role | Job | Minimum rig | Recommended |
+|---|---|---|---|---|
+| 1 | **Architect** | Director / Planner — decomposes work, owns queue order | Local `12GB` `Qwen4-35B-A3B` + SearXNG or free cloud chat | Cloud frontier `Gemini 2.5 Pro` / `Claude` / `GPT-5`, or `70B–235B+` open-weight |
+| 2 | **Scout** | Repo mapper & AST/log eyes — maps terrain before anyone edits | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B` (`≤1,800` tok) | `8GB–12GB` `Qwen2.5-Coder-7B` or `Qwen4-35B-A3B` (`≤4,096` tok) |
+| 3 | **Workhorse** | Code executor — one step at a time inside its budget | `8GB–12GB` `Qwen2.5-Coder-7B/14B` | `12GB+` `Qwen4-35B-A3B` `UD-Q4_K_XL` (`≤4,096` tok) |
+| 4 | **Verifier** | Diff & two-axis `Severity × Intent` security critic | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B` (`≤1,800` tok) | `12GB+` `Qwen4-35B-A3B`, or 2-of-2 quorum |
+| 5 | **Observer** | Browser DOM scrubbing & `📸 Snap Tab` visual eyes | `0` VRAM — `content.js` heuristic meter | `content.js` + local `1.5B–3B` classifier / `Qwen-VL` |
+| 6 | **Sentinel** | Deterministic gate & authoritative `ISO-8601` clock | `0` VRAM, `0` LLM tokens — pure Node.js/extension code | Same — determinism is the feature |
+
+Every session opens with the **3-step pre-flight readiness handshake**: Scout
+project/runtime auto-probe → auto-configured `truncador.qa.json` driver match
+(Extension / Web / Desktop / CLI) → one-click scoped consent card with the
+🛑 Kill Switch (`Alt+Shift+K`) armed. Full spec: [ARCHITECTURE.md](ARCHITECTURE.md) §2.
+
+### 6-Role Interaction Map
 
 ```
-extension/            shared MV3 source (Firefox-flavored manifest)
-  manifest.json       v0.1.0, permissions: storage, clipboardWrite, activeTab
-  redactor.js         secret masking module (shared by popup + worker)
-  background.js       commands, badge, code-block grabber
-  content.js          passive context estimator + clipboard helper
-  popup.html/css/js   profile, checkpoints, backup UI
-scripts/
-  build-firefox.mjs   extension/ → dist-firefox/ (manifest unchanged)
-  build-chromium.mjs  extension/ → dist-chromium/ (service_worker, side_panel)
+  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
+   (plan)                    (code eyes)               (executes)         (two-axis QA)
+     ▲                                                                             │
+     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
+     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
+                                   deterministic gate · X/X DAG barrier
+                                        ▲                ▲
+                     Observer (eyes)    │                │    hands
+        content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
+                                        │                │  reload / click / type drivers
+                                        └──── UI steps from Workhorse ────────────┘
+             Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
 ```
 
-## Build & Load
+### Hands + Eyes: automatic UI self-testing
+
+The **Observer** is the eyes (`content.js` DOM map + `📸 Snap Tab` visual
+capture — zero VRAM at minimum); **truncador-runner** is the hands (pluggable
+reload/click/type drivers). Together they let Architect and Workhorse verify UI
+builds with no human in the loop:
+
+1. **Self-test loop** — Workhorse patches a panel; Observer scrubs the DOM
+   before/after while the runner reloads, clicks through the flow, and captures
+   console errors. Sentinel diffs the two DOM maps + snapshots; both axes clean
+   → PASS, queue advances automatically.
+2. **Soft-Skip Gate** — a refactor pops an unexpected modal that blocks the
+   harness selector: an *unforeseen* UI harness error, not a product failure.
+   The step is marked SKIPPED (no turn burned, no escalation) and appended to a
+   final `[!TEST_WALKTHROUGH]` checklist for human eyes at walkthrough time.
+
+## The four core actions (Simple mode)
+
+Simple mode is one screen: **Target AI**, **Checkpoint Depth**, **Project
+Scratchpad**, and the handoff buttons. The four workflows that matter live
+one tab away in Pro mode but are always one click from Simple:
+
+| Action | Where it lives | What it does |
+|---|---|---|
+| **Auto-Configure** | Pro → Presets → Hardware Auto-Configure | Picks a GPU budget (RTX 4070 Ti = 4,096 tok / Pascal 6GB = 1,800 tok / Custom), writes `[!CONSTRAINTS]`, and arms the chunker budget. `[!AUTO_DECIDE]` lets the AI choose the split instead. |
+| **Compact Send** | Pro → Checkpoints | Copies a ≤180-token redacted checkpoint — the surgical handoff when the window is nearly full. |
+| **Deep Save** | Pro → Checkpoints | Full structured Deep Save schema (≤1,200 tokens, redacted): dirty files, last command, uncommitted diff, test status, next step. |
+| **Chunk & Send** | Pro → Bridge / chunker | Splits over-budget payloads into labeled `[CHUNK i/N]` pieces — `manual` (step through) or `auto` (sequenced sends with delay + kill-switch cancel hook). |
+
+## Cheat-sheet
+
+### Wire directives (always English, any UI language)
+
+| Directive | Purpose |
+|---|---|
+| `[!STEP_CONFIG]` | 3-axis step config: context depth, output budget, tool access — with independent axis locks and closed-enum validation. |
+| `[!CRITIQUE: stance=...]` | Co-Design Critic: Supportive Hardening / Balanced Critic / Devil's Advocate attached to every handoff. |
+| `[!ROADMAP]` | Roadmap Architect prompt — asks the AI to extend, not just fix. |
+| `[!CADENCE:]` | Working Style Card (≤90 tokens): pacing, turn length, check-in rhythm. |
+| `[!STATELESS]` | Forces a from-scratch re-read; no reliance on remembered file contents. |
+| `[!CONSTRAINTS]` | Hard bounds: token budget, hardware ceiling, forbidden actions — plus `style=extract_not_golf` on every handoff (clean vertical code; no golfed one-liners). |
+| `[!AUTO_DECIDE]` | Delegates the split decision to the AI (with `⚡ Pick Recommended` chip). |
+| `[!THINKING]` | Reasoning-effort dial: `off / low / med / high / auto`. Closed enum — unknown levels are rejected, never guessed. |
+| `[!CHECKPOINT]` | Marks a resumable state boundary in the stream. |
+
+Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
+
+### Tiered redaction (`redactor.js`)
+
+- **local** tier (default): OpenAI/GitHub/Google keys, `Bearer` tokens, PEM
+  blocks, `api_key=` assignments, home paths — masked before save or export.
+- **cloud** tier: adds PII and network identifiers (emails, `.internal` /
+  `.lan` / `.corp` hosts) for anything that leaves the machine.
+
+### Hardware presets
+
+| Preset | Budget | Use case |
+|---|---|---|
+| RTX 4070 Ti | 4,096 tokens | Local 12GB workhorse + frontier cloud architect. |
+| Pascal 6GB | 1,800 tokens | Older GPU; forces aggressive compaction. |
+| Custom… | 256+ (step 256) | Any rig; feeds the chunker directly. |
+
+### Session tools
+
+- **📸 Snap Tab** — captures the active tab into a checkpoint draft in one step.
+- **Project Pills** — per-project checkpoint scoping with sort (Newest /
+  Project A-Z / Pinned); up to 500 checkpoints, all redacted.
+- **🛑 Kill Switch** (`Alt+Shift+K`) — halts auto-chunk delivery and flips the
+  runner's `TRUNCADOR_KILL` (SIGKILL to every tracked process group).
+- **🤖 Auto-AI Orchestrator** — popup bridge toggle that snapshots your latest
+  Deep Save, launches a cwd-pinned session on the runner, drives it with slash
+  commands (`/new`, `/compact`, `/undo`, `/status`), and reconciles pre/post
+  state when you stop or hit **Revert & Stop Now**.
+- **Top Docked AI Override HUD** — persistent banner (never a modal) when an
+  AI handoff overrides saved baseline defaults. Snapshots your baseline,
+  protects locked axes from being overwritten, auto-reverts on completion or
+  crash-reopen, and recovers orphaned override state on next launch.
+
+### Local orchestration daemon
+
+`runner/truncador-runner.mjs` binds **127.0.0.1 only** (port 4815):
+
+- HMAC-SHA256 `X-Truncador-Sig` over `${ts}.${method}.${path}.${body}` with a
+  ≤60s replay window and `timingSafeEqual` comparison.
+- Append-only `audit.jsonl` (rotates at 5 MB; last 50 events in RAM).
+- Serialized FIFO mutex, idempotent dispatch via `idempotencyKey`, 20s
+  token-stall watchdog, process-group cleanup on kill/shutdown.
+- **Sentinel gate** (`sentinel-gate.mjs`): Verifier → Sentinel → Architect per
+  QA step. Failures produce a surgical FAIL receipt ≤180 tokens, redacted
+  through TruncadorRedactor. The same `stepId+diffSignature` failing twice
+  consecutively trips **2-Turn Escalation**: the run halts with
+  `ESCALATION_REQUIRED` instead of burning a third turn.
+
+### Node cluster (v0.3.0-dev)
+
+`runner/node-registry.mjs` turns one rig into a fleet view: peers come from
+`TRUNCADOR_NODES` (JSON array or comma-separated URLs) or
+`~/.config/truncador/nodes.json`, and every node is probed over the wire
+(`GET /health` + llama-server `/props` → GPU model, VRAM MiB, idle/total slots).
+
+- **`GET /nodes` / `POST /nodes`** (register · heartbeat · remove) on the
+  runner, HMAC-signed like every other endpoint; changes broadcast over SSE
+  (`event: nodes`).
+- **🔒 Locked vs 🔄 Dynamic role routing**: `selectNodeForRole()` is
+  deterministic — locked specialists win over dynamic fallbacks, ties break on
+  more idle slots then id. One click in the popup's **Node Cluster** panel
+  (`extension/popup-nodes.js`, Pro → Bridge) flips a node between the two modes.
+- **Saboteur sandbox** (`runner/sandbox-runner.mjs`): bounded test batches run
+  in a throwaway rootless Podman container (Docker fallback) — read-only repo
+  mount, tmpfs scratch, `--network=none --memory=512m --cpus=1`, ≤30s cap. No
+  runtime → `sandbox_unavailable`; never an unsandboxed host fallback.
+- **Observer visual probe** (`runner/observer-probe.mjs`): a screenshot
+  (≤4 MB) becomes a ≤180-token `{pass, summary, issues[]}` verdict routed to
+  whichever node advertises the `observer` role.
+- **`node scripts/doctor.mjs`** — one-click ✅/⚠️/❌ stack check (runner,
+  llama-server slot headroom, GPU, sandbox readiness, provider timeouts) in
+  ~1.5s; **`npm run bump -- <semver>`** moves all five versioned files in
+  lockstep and the audit re-checks the same lockstep every release.
+
+## Speed vs. Rigor — pick your dial
+
+| Dial | Rigorous (default) | Fast prototyping |
+|---|---|---|
+| File ceiling | ≤350 LOC per file, enforced by `scripts/audit.mjs` | Relax the ceiling locally for a spike; re-audit before merge |
+| QA path | Sentinel gate on every step: slower, but receipts stay clean and escalation is automatic | `[!THINKING: off]` + manual `node --test tests/` once at the end |
+| Handoffs | Compact Send ≤180 tok, Deep Save schema, redaction both tiers | Raw payload preview, paste and go |
+
+The rule of thumb: **rigor pays for itself the moment a session spans two
+context windows.** Under that bar, ship fast; over it, let the Sentinel gate
+and checkpoint discipline do the remembering.
+
+## Verify & load (copy-paste)
 
 ```sh
-node scripts/build-firefox.mjs    # → dist-firefox/
-node scripts/build-chromium.mjs   # → dist-chromium/
+# Tests + audit + both builds (from repo root)
+node --test tests/
+node scripts/audit.mjs
+node scripts/build-chromium.mjs   # → dist-chromium/ + dist-releases/*.zip + SHA256SUMS.txt
+node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
+
+# Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
+node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
+
+# Load unpacked
+#   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
+#   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-- **Firefox:** `about:debugging` → *This Firefox* → *Load Temporary Add-on…* →
-  pick `dist-firefox/manifest.json`.
-- **Chromium:** `chrome://extensions` → Developer mode → *Load unpacked* →
-  pick `dist-chromium/`.
+## Scaling vision (v0.3.0-dev → v0.5.0)
 
-The Chromium build converts the manifest automatically:
-`background.scripts` → `background.service_worker`, `sidebar_action` →
-`side_panel`, adds the `sidePanel` permission, and strips Firefox-only keys.
+- **v0.2.3-dev** — Away Mode: cwd-locked stdin adapters, Auto-KV Reset,
+  Diff-Hash Loop Breaker, Atomic WIP Commits, ⏸ Pause & Shelve → ▶ Resume,
+  VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook approvals.
+- **v0.3.0-dev** *(current)* — Multi-node cluster registry with 🔒 Locked /
+  🔄 Dynamic role routing and the popup Node Cluster panel; rootless
+  `--network=none` Saboteur sandbox; Observer visual probe; `doctor.mjs` +
+  `bump-version.mjs`. Next: mismatched multi-GPU rigs — port/role pinning via
+  `CUDA_VISIBLE_DEVICES`, <10 KB JSON diffs, zero PCIe tensor splitting.
+- **v0.4.0** — Squads: hierarchical 4–6 node federation, role
+  promotion/rebalancing, conditional `[!RACE: n=2]`, `DRAINING_NODE` ⏸
+  Finish & Leave with live countdown ETA.
+- **v0.5.0** — Shadow Architect failover (signed `#shadow=` invites, 30s
+  heartbeat leases, encrypted delta sync, STANDBY_ARMED auto-resume), $0 P2P
+  signaling, and 2-of-2 ZK receipts. Unified PWA `/deck` + `/arena` with room
+  policies, moderation, and per-role leaderboards.
 
-## Keyboard shortcuts
+Full design: [ARCHITECTURE.md](ARCHITECTURE.md) · Hands-on setups:
+[RECIPES.md](RECIPES.md)
 
-| Shortcut       | Action                                      |
-| -------------- | ------------------------------------------- |
-| `Alt+T`        | Open Truncador popup / sidebar              |
-| `Alt+Shift+C`  | Copy last code block from the active tab    |
+## Constraints (non-negotiable)
 
-## Security notes
-
-- No `innerHTML` is ever used on untrusted strings; the UI builds DOM nodes via
-  `createElement`/`textContent`.
-- Redaction runs before every save, handoff copy, and backup export.
-- The extension requests only `storage`, `clipboardWrite`, and `activeTab`.
-
-## License
-
-MIT
+- Every file ≤350 LOC — enforced by `node scripts/audit.mjs`, including these
+  docs. Clean vertical formatting; no golfed one-liners.
+- Zero dynamic HTML sinks (`innerHTML` / `outerHTML` / `insertAdjacentHTML` /
+  `eval` / `new Function`) anywhere in JS sources. DOM is built with
+  `createElement` + `textContent`.
+- Zero runtime npm dependencies, extension and runner alike.

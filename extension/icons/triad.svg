@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Truncador — Node Triad T">
+  <!-- Truncador master icon: "Node Triad T".
+       Workhorse (top-left) and Verifier (top-right) feed the Apex Architect (bottom),
+       wired as a geometric T inside a subtle containment frame. -->
+  <defs>
+    <linearGradient id="ce" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Obsidian rounded badge -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0D1117" stroke="#21262D" stroke-width="2"/>
+
+  <!-- Subtle containment frame -->
+  <rect x="18" y="18" width="92" height="92" rx="18" fill="none" stroke="url(#ce)" stroke-width="3" opacity="0.3"/>
+
+  <!-- T wiring: soft glow pass under a crisp bold pass -->
+  <g fill="none" stroke="url(#ce)" stroke-linecap="round">
+    <path d="M38 44H90M64 44V88" stroke-width="14" opacity="0.22"/>
+    <path d="M38 44H90M64 44V88" stroke-width="8"/>
+  </g>
+
+  <!-- Circuit nodes: halo + core (Workhorse, Verifier, Apex Architect) -->
+  <g fill="url(#ce)">
+    <circle cx="38" cy="44" r="15" opacity="0.25"/>
+    <circle cx="90" cy="44" r="15" opacity="0.25"/>
+    <circle cx="64" cy="88" r="15" opacity="0.25"/>
+    <circle cx="38" cy="44" r="9"/>
+    <circle cx="90" cy="44" r="9"/>
+    <circle cx="64" cy="88" r="9"/>
+  </g>
+</svg>

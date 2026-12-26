@@ -1,0 +1,158 @@
+> 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
+
+<p align="center">
+  <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
+</p>
+
+# Truncador — 자율 AI 워크플로 오케스트레이터 & 컨텍스트 압축기
+
+**v0.2.3-dev** — 긴 AI 코딩 세션을 위한 로컬 우선 컨텍스트 압축, 시크릿 마스킹, QA 게이팅. 런타임 npm 의존성 0: 러너에는 Node 내장 모듈, 확장에는 브라우저 Web API만 사용합니다.
+
+Truncador는 컨텍스트 창의 죽음을 살아남습니다. 진행 중인 프로젝트 상태를 마스킹된 체크포인트로 압축하고, **Cloud Architect**(작업을 계획하는 AI)와 **Local Workhorse**(그것을 실행하는 모델) 사이의 원클릭 핸드오프를 만들며, 실패 영수증이 또 한 턴을 태우기 전에 모든 QA 단계를 로컬 Sentinel 심판에게 통과시킵니다.
+
+모든 것은 `chrome.storage.local`와 `127.0.0.1`에 남습니다. 서버 없음, 텔레메트리 없음, 의존성 없음 — 빌드 시점에도 없습니다.
+
+## 왜 대부분의 AI 도구는 8GB–16GB 소비자 GPU에서 실패하는가
+
+진지한 AI 워크플로를 돌리는 데 클라우드 청구서나 24GB 카드가 필요하지 않습니다. 이 조합은 **게이밍 노트북 + 먼지 쌓인 여분 GPU(GTX 1060 6GB)** 에 **무료 클라우드 Architect 티어**를 더한 것 — 그리고 이 조합을 작동시키는 것이 Truncador입니다: 엄격한 익명화가 시크릿을 집 안에 두고, 마스킹된 체크포인트가 컨텍스트 창의 생명을 연장하며, 로컬 Sentinel 심판이 작은 모델들을 정직하게 만듭니다. 여분 GPU가 Workhorse를 돌리고 무료 클라우드 티어가 Architect를 돌립니다; 나머지는 절대 `127.0.0.1`을 벗어나지 않습니다.
+
+## 6역할 자율 스택
+
+6개의 역할 계약이 운영 핵심을 이룹니다 — *역할 계약*은 별도의 프로세스가 아니라 디렉티브 묶음과 검증 의무입니다. 하나의 물리 모델이 턴에 걸쳐 여러 모자를 쓸 수 있습니다; Sentinel은 쓰지 않습니다(그것은 코지, 프롬프트가 아닙니다). VRAM 등급별 모델 조합: [RECIPES.md](../RECIPES.md).
+
+| # | 역할 | 임무 | 최소 사양 | 권장 |
+|---|---|---|---|---|
+| 1 | **Architect** | 디렉터/플래너 — 작업을 분해하고 큐 순서를 관리 | 로컬 `12GB` `Qwen4-35B-A3B` + SearXNG 또는 무료 클라우드 채팅 | 클라우드 최전선 `Gemini 2.5 Pro` / `Claude` / `GPT-5`, 또는 오픈웨이트 `70B–235B+` |
+| 2 | **Scout** | 리포지토리 매퍼 & AST/로그 눈 — 누가 편집하기 전에 지형을 파악 | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B`(`≤1,800` 토큰) | `8GB–12GB` `Qwen2.5-Coder-7B` 또는 `Qwen4-35B-A3B`(`≤4,096` 토큰) |
+| 3 | **Workhorse** | 코드 실행자 — 예산 안에서 한 번에 한 단계씩 | `8GB–12GB` `Qwen2.5-Coder-7B/14B` | `12GB+` `Qwen4-35B-A3B` `UD-Q4_K_XL`(`≤4,096` 토큰) |
+| 4 | **Verifier** | Diff & 2축 `Severity × Intent` 보안 비평가 | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B`(`≤1,800` 토큰) | `12GB+` `Qwen4-35B-A3B`, 또는 2-of-2 쿼럼 |
+| 5 | **Observer** | 브라우저 DOM 스크럽 & `📸 Snap Tab` 시각 눈 | VRAM `0` — `content.js` 휴리스틱 미터 | `content.js` + 로컬 `1.5B–3B` 분류기 / `Qwen-VL` |
+| 6 | **Sentinel** | 결정론적 게이트 & 권위 있는 `ISO-8601` 시계 | VRAM `0`, LLM 토큰 `0` — 순수 Node.js/확장 코드 | 동일 — 결정론 자체가 기능 |
+
+모든 세션은 **3단계 사전 준비 핸드셰이크**로 시작합니다: Scout의 프로젝트/런타임 자동 프로브 → 자동 구성된 `truncador.qa.json` 드라이버 일치(Extension / Web / Desktop / CLI) → 🛑 킬 스위치(`Alt+Shift+K`)가 무장된 범위 지정 원클릭 동의 카드. 전체 사양: [ARCHITECTURE.md](../ARCHITECTURE.md) §2.
+
+### 6역할 상호작용 맵
+
+```
+  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
+   (plan)                    (code eyes)               (executes)         (two-axis QA)
+     ▲                                                                             │
+     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
+     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
+                                   deterministic gate · X/X DAG barrier
+                                         ▲                ▲
+                      Observer (eyes)    │                │    hands
+         content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
+                                         │                │  reload / click / type drivers
+                                         └──── UI steps from Workhorse ────────────┘
+              Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```
+
+### 손 + 눈: 자동 UI 자체 테스트
+
+**Observer**는 눈입니다(`content.js` DOM 맵 + `📸 Snap Tab` 시각 캡처 — 최소 구성에서 VRAM 0); **truncador-runner**는 손입니다(플러gable reload/click/type 드라이버). 이 둘은 Architect와 Workhorse가 사람 없이도 UI 빌드를 검증하게 해줍니다:
+
+1. **자체 테스트 루프** — Workhorse가 패널을 패치; Observer가 전/후 DOM을 스크럽하는 동안 러너가 리로드하고, 플로우를 클릭으로 따라가고, 콘솔 오류를 캡처합니다. Sentinel이 두 DOM 맵 + 스냅샷을 diff; 두 축 모두 깨끗 → PASS, 큐가 자동으로 진행됩니다.
+2. **Soft-Skip 게이트** — 리팩터링이 하네스 셀렉터를 막는 예상치 못한 모달을 띄운 경우: 제품 실패가 아니라 *예상치 못한* UI 하네스 오류입니다. 해당 단계는 SKIPPED로 표시됩니다(턴을 태우지 않고, 에스컬레이션도 없음) và 최종 `[!TEST_WALKTHROUGH]` 체크리스트에 추가되어 워크스루 때 사람이 확인합니다.
+
+## 4가지 핵심 액션(Simple 모드)
+
+Simple 모드는 하나의 화면입니다: **Target AI**, **Checkpoint Depth**, **Project Scratchpad**, 그리고 핸드오프 버튼들. 중요한 4가지 워크플로는 Pro 모드의 다른 탭에 있지만 항상 Simple에서 한 클릭 거리입니다:
+
+| 액션 | 위치 | 기능 |
+|---|---|---|
+| **Auto-Configure** | Pro → Presets → Hardware Auto-Configure | GPU 예산 선택(RTX 4070 Ti = 4,096 토큰 / Pascal 6GB = 1,800 토큰 / Custom), `[!CONSTRAINTS]` 작성, 청커 예산 무장. `[!AUTO_DECIDE]`는 분할을 AI가 고르게 합니다. |
+| **Compact Send** | Pro → Checkpoints | ≤180토큰 마스킹 체크포인트 복사 — 창이 거의 가득 찼을 때의 정밀 핸드오프. |
+| **Deep Save** | Pro → Checkpoints | 완전한 구조화 Deep Save 스키마(≤1,200 토큰, 마스킹됨): 변경된 파일, 마지막 명령, 미커밋 diff, 테스트 상태, 다음 단계. |
+| **Chunk & Send** | Pro → Bridge / chunker | 예산 초과 페이로드를 라벨 붙은 `[CHUNK i/N]` 조각으로 분할 — `manual`(한 단계씩) 또는 `auto`(지연 + 킬 스위치 취소 훅이 있는 순차 전송). |
+
+## v0.2.3-dev 치트시트
+
+### 와이어 디렉티브(항상 영어, UI는 모든 언어 가능)
+
+| 디렉티브 | 목적 |
+|---|---|
+| `[!STEP_CONFIG]` | 3축 단계 설정: 컨텍스트 깊이, 출력 예산, 도구 접근 — 독립 축 잠금과 닫힌 열거 검증 포함. |
+| `[!CRITIQUE: stance=...]` | 공동 설계 비평가: Supportive Hardening / Balanced Critic / Devil's Advocate를 모든 핸드오프에 첨부. |
+| `[!ROADMAP]` | Roadmap Architect 프롬프트 — AI가 수정만 하지 말고 확장하도록 요청합니다. |
+| `[!CADENCE:]` | 작업 스타일 카드(≤90 토큰): 페이스, 턴 길이, 체크인 리듬. |
+| `[!STATELESS]` | 처음부터 다시 읽기를 강제; 기억된 파일 내용에 의존하지 않음. |
+| `[!CONSTRAINTS]` | 엄격한 한계: 토큰 예산, 하드웨어 상한, 금지된 액션 — 모든 핸드오프에 `style=extract_not_golf` 추가(깔끔한 세로 코드; 골프식 한 줄 금지). |
+| `[!AUTO_DECIDE]` | 분할 결정을 AI에 위임(`⚡ Pick Recommended` 칩 포함). |
+| `[!THINKING]` | 추론 강도 다이얼: `off / low / med / high / auto`. 닫힌 열거 — 알 수 없는 수준은 거부되며 절대 추측하지 않습니다. |
+| `[!CHECKPOINT]` | 스트림에서 재개 가능한 상태 경계를 표시합니다. |
+
+명령 접두사는 설정 가능합니다: 정규식은 `[!`, `::`와 `@trunc:`도 허용됩니다.
+
+### 계층별 마스킹(`redactor.js`)
+
+- **local** 티어(기본값): OpenAI/GitHub/Google 키, `Bearer` 토큰, PEM 블록, `api_key=` 대입, 홈 경로 — 저장 또는 내보내기 전에 마스킹됩니다.
+- **cloud** 티어: 기계를 벗어나는 모든 것에 PII와 네트워크 식별자(이메일, `.internal` / `.lan` / `.corp` 호스트)를 추가합니다.
+
+### 하드웨어 프리셋
+
+| 프리셋 | 예산 | 사용 사례 |
+|---|---|---|
+| RTX 4070 Ti | 4,096 토큰 | 로컬 12GB 워크호스 + 최전선 클라우드 아키텍트. |
+| Pascal 6GB | 1,800 토큰 | 구형 GPU; 공격적인 압축을 강제합니다. |
+| Custom… | 256+(증분 256) | 모든 사양; 청커에 직접 공급. |
+
+### 세션 도구
+
+- **📸 Snap Tab** — 활성 탭을 한 단계로 체크포인트 초안에 캡처합니다.
+- **Project Pills** — 프로젝트별 체크포인트 범위 지정 및 정렬(Newest / Project A-Z / Pinned); 최대 500개 체크포인트, 모두 마스킹됨.
+- **🛑 킬 스위치**(`Alt+Shift+K`) — 자동 청크 전달을 멈추고 러너의 `TRUNCADOR_KILL`을 뒤집습니다(추적 중인 모든 프로세스 그룹에 SIGKILL).
+- **🤖 Auto-AI Orchestrator** — 팝업 브리지 토글. 최신 Deep Save를 스냅샷하고, cwd 고정 세션을 러너에서 시작해, 슬래시 명령(`/new`, `/compact`, `/undo`, `/status`)으로 구동하며, 정지하거나 **Revert & Stop Now**를 누를 때 전/후 상태를 맞춤합니다.
+- **Top Docked AI Override HUD** — AI 핸드오프가 저장된 기본값을 덮어쓸 때 표시되는 지속 배너(모달이 아님). 기준선을 스냅샷하고, 잠긴 축의 덮어쓰기를 막고, 완료 시 또는 크래시 후 재오픈 시 자동 복원하며, 다음 시작 시에 고아 상태의 재정의 상태를 복구합니다.
+
+### 로컬 오케스트레이션 데몬
+
+`runner/truncador-runner.mjs`는 **127.0.0.1에만** 바인딩합니다(포트 4815):
+
+- `${ts}.${method}.${path}.${body}`에 대한 HMAC-SHA256 `X-Truncador-Sig`. ≤60초 리플레이 창과 `timingSafeEqual` 비교 포함.
+- Append-only `audit.jsonl`(5 MB에서 로테이션; 최근 50개 이벤트는 RAM에).
+- 직렬화된 FIFO 뮤텍스, `idempotencyKey`를 통한 멱등 디스패치, 20초 토큰 정체 워치독, kill/shutdown 시 프로세스 그룹 정리.
+- **Sentinel 게이트**(`sentinel-gate.mjs`): 모든 QA 단계에서 Verifier → Sentinel → Architect. 실패는 ≤180토큰의 정밀한 FAIL 영수증을 만들며 TruncadorRedactor로 마스킹됩니다. 같은 `stepId+diffSignature`가 두 번 연속 실패하면 **2-Turn Escalation**이 발동: 실행은 세 번째 턴을 태우는 대신 `ESCALATION_REQUIRED`로 멈춥니다.
+
+## 속도 vs. 엄격함 — 다이얼을 고르세요
+
+| 다이얼 | 엄격함(기본값) | 빠른 프로토타이핑 |
+|---|---|---|
+| 파일 상한 | 파일당 ≤350 LOC, `scripts/audit.mjs`가 강제 | 스파이크를 위해 로컬에서 상한 완화; 병합 전 재감사 |
+| QA 경로 | 모든 단계에 Sentinel 게이트: 느리지만 영수증이 깨끗하고 에스컬레이션은 자동 | `[!THINKING: off]` + 마지막에 한 번 수동 `node --test tests/` |
+| 핸드오프 | Compact Send ≤180 토큰, Deep Save 스키마, 양쪽 티어 마스킹 | 원시 페이로드 미리보기, 붙여넣고 진행 |
+
+경험 법칙: **엄격함은 세션이 두 개의 컨텍스트 창에 걸치는 순간 값을 합니다.** 그 기준 아래에서는 빠르게 출시하세요; 넘어서면 Sentinel 게이트와 체크포인트 규율에게 기억하게 하세요.
+
+## 검증 및 로드(복사-붙여넣기)
+
+```sh
+# Tests + audit + both builds (from repo root)
+node --test tests/
+node scripts/audit.mjs
+node scripts/build-chromium.mjs   # → dist-chromium/ + dist-releases/*.zip + SHA256SUMS.txt
+node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
+
+# Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
+node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
+
+# Load unpacked
+#   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
+#   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
+```
+
+## 스케일링 비전(v0.2.3-dev → v0.5.0)
+
+- **v0.2.3-dev** — Away Mode: cwd 고정 stdin 어댑터, Auto-KV Reset, Diff-Hash Loop Breaker, 원자적 WIP 커밋, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook 승인.
+- **v0.3.0** — 이기종 multi-GPU 사양: `CUDA_VISIBLE_DEVICES`를 통한 포트/역할 고정, <10 KB JSON diff, PCIe 텐서 분할 0.
+- **v0.4.0** — 스쿼드: 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave.
+- **v0.5.0** — Shadow Architect 페일오버(서명된 `#shadow=` 초대, 30초 하트비트 리스, 암호화 델타 동기화, STANDBY_ARMED 자동 재개), $0 P2P 시그널링, 2-of-2 ZK 영수증. 룸 정책, 중재, 역할별 리더보드가 있는 통합 PWA `/deck` + `/arena`.
+
+전체 설계: [ARCHITECTURE.md](../ARCHITECTURE.md) · 실습 설정:
+[RECIPES.md](../RECIPES.md)
+
+## 제약(협상 불가)
+
+- 모든 파일 ≤350 LOC — 이 문서들을 포함해 `node scripts/audit.mjs`가 강제합니다. 깔끔한 세로 형식; 골프식 한 줄 금지.
+- JS 소스 어디에도 동적 HTML 싱크(`innerHTML` / `outerHTML` / `insertAdjacentHTML` / `eval` / `new Function`) 0. DOM은 `createElement` + `textContent`로 생성됩니다.
+- 런타임 npm 의존성 0 — 확장과 러너 모두 같습니다.

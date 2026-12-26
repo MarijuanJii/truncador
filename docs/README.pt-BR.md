@@ -1,0 +1,158 @@
+> 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
+
+<p align="center">
+  <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
+</p>
+
+# Truncador — Orquestrador de workflow IA autônomo & compressor de contexto
+
+**v0.2.3-dev** — compressão de contexto local-first, redação de segredos e gating de QA para longas sessões de codificação com IA. Zero dependências npm em runtime: built-ins do Node no runner, Web APIs do navegador na extensão, nada mais.
+
+O Truncador sobrevive à morte das janelas de contexto. Ele comprime o estado rolante do projeto em checkpoints redigidos, produz handoffs de um clique entre um **Cloud Architect** (a IA que planeja seu trabalho) e um **Local Workhorse** (o modelo que o executa), e passa cada etapa de QA por um árbitro Sentinel local antes que qualquer recibo de falha possa queimar mais um turno.
+
+Tudo permanece em `chrome.storage.local` e em `127.0.0.1`. Sem servidores, sem telemetria, sem dependências — nem na compilação.
+
+## Por que a maioria das ferramentas IA falha em GPUs de consumo de 8GB–16GB
+
+Você não precisa de uma conta de nuvem nem de uma placa de 24GB para um workflow IA sério. Este setup é um **laptop gamer + uma GPU reserva empoeirada (uma GTX 1060 6GB)** mais um **tier gratuito de Cloud Architect** — e o Truncador é o que faz essa mistura funcionar: anonimização estrita mantém os segredos em casa, checkpoints redigidos mantêm as janelas de contexto vivas, e o árbitro Sentinel local mantém os modelos pequenos honestos. A GPU reserva roda o Workhorse; o tier gratuito da nuvem roda o Architect; tudo o mais nunca sai de `127.0.0.1`.
+
+## A stack autônoma de 6 papéis
+
+Seis contratos de papel formam o núcleo operacional — um *contrato de papel* é um pacote de diretivas mais uma obrigação de verificação, não um processo separado. Um modelo físico pode usar vários chapéus ao longo dos turnos; o Sentinel nunca (é código, não prompt). Pares de modelos por classe de VRAM: [RECIPES.md](../RECIPES.md).
+
+| # | Papel | Trabalho | Setup mínimo | Recomendado |
+|---|---|---|---|---|
+| 1 | **Architect** | Diretor / Planejador — decompõe o trabalho, possui a ordem da fila | Local `12GB` `Qwen4-35B-A3B` + SearXNG ou chat gratuito na nuvem | Frontier de nuvem `Gemini 2.5 Pro` / `Claude` / `GPT-5`, ou open-weight `70B–235B+` |
+| 2 | **Scout** | Mapeador de repo & olhos de AST/logs — mapeia o terreno antes de qualquer edição | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B` (`≤1,800` tok) | `8GB–12GB` `Qwen2.5-Coder-7B` ou `Qwen4-35B-A3B` (`≤4,096` tok) |
+| 3 | **Workhorse** | Executor de código — uma etapa por vez dentro do seu orçamento | `8GB–12GB` `Qwen2.5-Coder-7B/14B` | `12GB+` `Qwen4-35B-A3B` `UD-Q4_K_XL` (`≤4,096` tok) |
+| 4 | **Verifier** | Crítico de diff e segurança em dois eixos `Severity × Intent` | `6GB` `Qwen2.5-Coder-3B` / `Qwen3-4B` (`≤1,800` tok) | `12GB+` `Qwen4-35B-A3B`, ou quórum 2-of-2 |
+| 5 | **Observer** | Limpeza de DOM do navegador & olhos visuais `📸 Snap Tab` | `0` VRAM — medidor heurístico no `content.js` | `content.js` + classificador local `1.5B–3B` / `Qwen-VL` |
+| 6 | **Sentinel** | Gate determinístico & relógio autoritário `ISO-8601` | `0` VRAM, `0` tokens de LLM — código puro Node.js/extensão | Mesma coisa — o determinismo é o recurso |
+
+Toda sessão abre com o **handshake de prontidão pré-voo em 3 etapas**: auto-sonda de projeto/runtime pelo Scout → correspondência do driver configurado automaticamente no `truncador.qa.json` (Extension / Web / Desktop / CLI) → cartão de consentimento escopado de um clique com o 🛑 Kill Switch (`Alt+Shift+K`) armado. Especificação completa: [ARCHITECTURE.md](../ARCHITECTURE.md) §2.
+
+### Mapa de interação dos 6 papéis
+
+```
+  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
+   (plan)                    (code eyes)               (executes)         (two-axis QA)
+     ▲                                                                             │
+     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
+     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
+                                   deterministic gate · X/X DAG barrier
+                                        ▲                ▲
+                     Observer (eyes)    │                │    hands
+        content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
+                                        │                │  reload / click / type drivers
+                                        └──── UI steps from Workhorse ────────────┘
+             Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```
+
+### Mãos + olhos: auto-teste de UI automático
+
+O **Observer** são os olhos (mapa DOM no `content.js` + captura visual `📸 Snap Tab` — zero VRAM no mínimo); o **truncador-runner** são as mãos (drivers plugáveis de reload/click/type). Juntos, eles permitem que Architect e Workhorse verifiquem builds de UI sem ninguém no loop:
+
+1. **Loop de auto-teste** — o Workhorse corrige um painel; o Observer limpa o DOM antes/depois enquanto o runner recarrega, percorre o fluxo com cliques e captura erros do console. O Sentinel compara os dois mapas DOM + snapshots; ambos os eixos limpos → PASS, a fila avança automaticamente.
+2. **Soft-Skip Gate** — um refactoring abre um modal inesperado que bloqueia o seletor do harness: um erro *imprevisto* de harness de UI, não uma falha do produto. A etapa é marcada como SKIPPED (nenhum turno queimado, sem escalada) e adicionada a um checklist final `[!TEST_WALKTHROUGH]` para olhos humanos na hora do walkthrough.
+
+## As quatro ações principais (Simple mode)
+
+O Simple mode é uma tela: **Target AI**, **Checkpoint Depth**, **Project Scratchpad** e os botões de handoff. Os quatro workflows que importam moram a uma aba de distância no Pro mode, mas estão sempre a um clique do Simple:
+
+| Ação | Onde mora | O que faz |
+|---|---|---|
+| **Auto-Configure** | Pro → Presets → Hardware Auto-Configure | Escolhe um orçamento de GPU (RTX 4070 Ti = 4,096 tok / Pascal 6GB = 1,800 tok / Custom), escreve `[!CONSTRAINTS]` e arma o orçamento do chunker. `[!AUTO_DECIDE]` deixa a IA escolher a divisão em vez disso. |
+| **Compact Send** | Pro → Checkpoints | Copia um checkpoint redigido ≤180 tokens — o handoff cirúrgico quando a janela está quase cheia. |
+| **Deep Save** | Pro → Checkpoints | Esquema Deep Save estruturado completo (≤1,200 tokens, redigido): arquivos alterados, último comando, diff não commitado, status dos testes, próxima etapa. |
+| **Chunk & Send** | Pro → Bridge / chunker | Divide payloads acima do orçamento em pedaços `[CHUNK i/N]` rotulados — `manual` (etapa por etapa) ou `auto` (envios sequenciados com atraso + hook de cancelamento do kill-switch). |
+
+## Cheat-sheet v0.2.3-dev
+
+### Diretivas de fio (sempre em inglês, qualquer idioma de UI)
+
+| Diretiva | Propósito |
+|---|---|
+| `[!STEP_CONFIG]` | Configuração de etapa em 3 eixos: profundidade de contexto, orçamento de saída, acesso a ferramentas — com travas de eixo independentes e validação por enumeração fechada. |
+| `[!CRITIQUE: stance=...]` | Crítico co-design: Supportive Hardening / Balanced Critic / Devil's Advocate anexado a todo handoff. |
+| `[!ROADMAP]` | Prompt do Roadmap Architect — pede à IA para estender, não apenas corrigir. |
+| `[!CADENCE:]` | Cartão de estilo de trabalho (≤90 tokens): ritmo, tamanho dos turnos, cadência dos check-ins. |
+| `[!STATELESS]` | Força uma releitura do zero; sem dependência de conteúdos de arquivos memorizados. |
+| `[!CONSTRAINTS]` | Limites duros: orçamento de tokens, teto de hardware, ações proibidas — mais `style=extract_not_golf` em todo handoff (código vertical limpo; sem one-liners golfados). |
+| `[!AUTO_DECIDE]` | Delega a decisão de divisão à IA (com o chip `⚡ Pick Recommended`). |
+| `[!THINKING]` | Seletor de esforço de raciocínio: `off / low / med / high / auto`. Enumeração fechada — níveis desconhecidos são rejeitados, nunca adivinhados. |
+| `[!CHECKPOINT]` | Marca uma fronteira de estado retomável no stream. |
+
+O prefixo de comando é configurável: `[!` canônico, `::` e `@trunc:` aceitos.
+
+### Redação em níveis (`redactor.js`)
+
+- Nível **local** (padrão): chaves OpenAI/GitHub/Google, tokens `Bearer`, blocos PEM, atribuições `api_key=`, caminhos home — mascarados antes de salvar ou exportar.
+- Nível **cloud**: adiciona PII e identificadores de rede (emails, hosts `.internal` / `.lan` / `.corp`) para tudo que sai da máquina.
+
+### Presets de hardware
+
+| Preset | Orçamento | Caso de uso |
+|---|---|---|
+| RTX 4070 Ti | 4,096 tokens | Workhorse local de 12GB + architect frontier na nuvem. |
+| Pascal 6GB | 1,800 tokens | GPU mais antiga; força compactação agressiva. |
+| Custom… | 256+ (passo 256) | Qualquer setup; alimenta o chunker diretamente. |
+
+### Ferramentas de sessão
+
+- **📸 Snap Tab** — captura a aba ativa em um único passo como rascunho de checkpoint.
+- **Project Pills** — escopo de checkpoints por projeto com ordenação (Newest / Project A-Z / Pinned); até 500 checkpoints, todos redigidos.
+- **🛑 Kill Switch** (`Alt+Shift+K`) — interrompe a entrega automática de chunks e alterna o `TRUNCADOR_KILL` do runner (SIGKILL para todo grupo de processos rastreado).
+- **🤖 Auto-AI Orchestrator** — toggle de ponte no popup que faz snapshot do seu último Deep Save, inicia uma sessão presa ao cwd no runner, a dirige com comandos slash (`/new`, `/compact`, `/undo`, `/status`) e reconcilia o estado antes/depois quando você para ou aperta **Revert & Stop Now**.
+- **Top Docked AI Override HUD** — banner persistente (nunca um modal) quando um handoff de IA sobrescreve os padrões salvos. Faz snapshot da sua baseline, protege eixos travados de serem sobrescritos, reverte automaticamente na conclusão ou reabertura após crash, e recupera estado de override órfão no próximo lançamento.
+
+### Daemon local de orquestração
+
+`runner/truncador-runner.mjs` vincula **somente a 127.0.0.1** (porta 4815):
+
+- HMAC-SHA256 `X-Truncador-Sig` sobre `${ts}.${method}.${path}.${body}` com janela de replay ≤60s e comparação `timingSafeEqual`.
+- `audit.jsonl` append-only (rotaciona em 5 MB; últimos 50 eventos na RAM).
+- Mutex FIFO serializado, dispatch idempotente via `idempotencyKey`, watchdog de travamento de tokens de 20s, limpeza de grupos de processos em kill/shutdown.
+- **Sentinel gate** (`sentinel-gate.mjs`): Verifier → Sentinel → Architect por etapa de QA. Falhas produzem um recibo FAIL cirúrgico ≤180 tokens, redigido via TruncadorRedactor. O mesmo `stepId+diffSignature` falhando duas vezes seguidas dispara a **Escalada de 2 Turnos**: a execução para com `ESCALATION_REQUIRED` em vez de queimar um terceiro turno.
+
+## Velocidade vs. rigor — escolha seu seletor
+
+| Seletor | Rigoroso (padrão) | Prototipagem rápida |
+|---|---|---|
+| Teto de arquivo | ≤350 LOC por arquivo, aplicado por `scripts/audit.mjs` | Relaxe o teto localmente para um spike; re-audite antes do merge |
+| Caminho de QA | Sentinel gate em cada etapa: mais lento, mas os recibos ficam limpos e a escalada é automática | `[!THINKING: off]` + `node --test tests/` manual uma vez no final |
+| Handoffs | Compact Send ≤180 tok, esquema Deep Save, redação nos dois níveis | Preview do payload bruto, cole e vá |
+
+A regra de bolso: **o rigor se paga no momento em que uma sessão se estende por duas janelas de contexto.** Abaixo dessa barra, entregue rápido; acima dela, deixe o Sentinel gate e a disciplina de checkpoints fazerem a lembrança.
+
+## Verificar & carregar (copiar-colar)
+
+```sh
+# Tests + audit + both builds (from repo root)
+node --test tests/
+node scripts/audit.mjs
+node scripts/build-chromium.mjs   # → dist-chromium/ + dist-releases/*.zip + SHA256SUMS.txt
+node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
+
+# Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
+node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
+
+# Load unpacked
+#   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
+#   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
+```
+
+## Visão de escala (v0.2.3-dev → v0.5.0)
+
+- **v0.2.3-dev** — Away Mode: adaptadores stdin presos ao cwd, Auto-KV Reset, Diff-Hash Loop Breaker, commits WIP atômicos, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, aprovações msmtp/webhook.
+- **v0.3.0** — Setups multi-GPU heterogêneos: fixação de porta/papel via `CUDA_VISIBLE_DEVICES`, diffs JSON <10 KB, zero divisão de tensores por PCIe.
+- **v0.4.0** — Squads: federação hierárquica de 4–6 nós, promoção/rebalanceamento de papéis, `[!RACE: n=2]` condicional, `DRAINING_NODE` ⏸ Finish & Leave com ETA de contagem regressiva ao vivo.
+- **v0.5.0** — Failover Shadow Architect (convites `#shadow=` assinados, leases de heartbeat de 30s, sync delta criptografada, retomada automática STANDBY_ARMED), signaling P2P $0 e recibos ZK 2-of-2. PWA unificada `/deck` + `/arena` com políticas de sala, moderação e leaderboards por papel.
+
+Design completo: [ARCHITECTURE.md](../ARCHITECTURE.md) · Setups práticos:
+[RECIPES.md](../RECIPES.md)
+
+## Restrições (inegociáveis)
+
+- Todo arquivo ≤350 LOC — aplicado por `node scripts/audit.mjs`, incluindo esta doc. Formatação vertical limpa; sem one-liners golfados.
+- Zero sinks de HTML dinâmico (`innerHTML` / `outerHTML` / `insertAdjacentHTML` / `eval` / `new Function`) em qualquer fonte JS. O DOM é construído com `createElement` + `textContent`.
+- Zero dependências npm em runtime, tanto na extensão quanto no runner.

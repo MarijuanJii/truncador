@@ -1,0 +1,346 @@
+# Truncador — Recipes
+
+Hands-on setups from a solo desk to a friend-group compute squad. Recipes 1–2
+and the build/test workflow are **live v0.3.0-dev** (node cluster, role
+routing, sandbox included); Recipes 3–5 mix live pieces with clearly-marked
+roadmap blueprints (v0.4.0 → v0.5.0, see [ARCHITECTURE.md](ARCHITECTURE.md)).
+
+---
+
+## Hardware → model pairings (copy-paste)
+
+Three proven VRAM classes mapped to stack roles. Every server binds
+`127.0.0.1`; the Sentinel gate caps prompts at each role's preset budget.
+
+| VRAM | Rig | Stack role(s) | Model | Budget |
+|---|---|---|---|---|
+| 6 GB | Pascal GTX 1060 | Verifier / Scout | `Qwen2.5-Coder-3B` or `Qwen3-4B` (Q4) | ≤1,800 tok preset |
+| 12 GB | RTX 4070 Ti / RTX 3060 | Workhorse | `Qwen2.5-Coder-7B/14B`; rec `Qwen4-35B-A3B` `UD-Q4_K_XL` | ≤4,096 tok preset |
+| 24 GB | 2× RTX 3060 | Local Architect + parallel Workhorses | `Qwen4-35B-A3B` `UD-Q4_K_XL` split across both cards; Workhorses `Qwen2.5-Coder-14B` ×2 | 8,192 ctx / ≤4,096 tok |
+
+```sh
+# --- 6 GB Pascal GTX 1060 → Verifier / Scout ----------------------------
+llama-server -m Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf \
+  -c 2048 --host 127.0.0.1 --port 4811   # gate caps prompts at 1,800 tok
+
+# --- 12 GB RTX 4070 Ti / 3060 → Workhorse --------------------------------
+llama-server -m Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf \
+  -c 4096 --host 127.0.0.1 --port 4812
+# Rec upgrade: Qwen4-35B-A3B UD-Q4_K_XL (~21 GB) — MoE with 3B active params,
+# so offload experts to RAM (--n-cpu-moe) and decode stays fast on 12 GB.
+
+# --- 24 GB 2× RTX 3060 → Local Architect + parallel Workhorses ----------
+# Mode A — Local Architect: Qwen4-35B-A3B UD-Q4_K_XL layer-split across cards
+llama-server -m Qwen4-35B-A3B-UD-Q4_K_XL.gguf \
+  --tensor-split 1,1 -c 8192 --host 127.0.0.1 --port 4820
+# Mode B — parallel Workhorses: one Qwen2.5-Coder-14B per card (~9 GB each),
+# serving split queues or conditional [!RACE: n=2] dispatch:
+CUDA_VISIBLE_DEVICES=0 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --port 4821
+CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --port 4822
+# Swap A↔B with ⏸ Pause & Shelve + VRAM Yield (v0.2.3-dev): checkpoint, unload,
+# reload — or keep Mode A here and run Mode B on a second rig.
+```
+
+### Host / Sidecar tiers & thermal failover (v0.3.0 Pass 4)
+
+Three scaling tiers, one fleet view — 👑 **Host** is the machine running the
+runner (127.0.0.1:4815); 🛰️ **Sidecars** are peer boxes on your LAN/Tailscale
+mesh that register over a Schnorr/Fiat-Shamir ZK handshake (RFC 3526 Grp 14:
+`POST /nodes/zk-challenge` → sign → `POST /nodes/zk-verify` → 5-min token).
+
+| Tier | Rig | What runs there |
+|---|---|---|
+| 👑 Host | This dev machine | Runner daemon + llama-server (Architect / Workhorse) |
+| 🛰️ Sidecar | One second GPU box | `TRUNCADOR_NODES` peer; Verifier / Scout roles |
+| 🛰️ Fleet | 2+ sidecars | `selectNodeForRole()` fans out; single-slot boxes stay sequential |
+
+- **Thermal watchdog**: any node reporting `gpuTempC` above 82 °C is routed
+  around automatically (`fallbackReason: "thermal_throttle"`); doctor and the
+  popup flag hot nodes with ⚠️ instead of cooking them.
+
+---
+
+## Recipe 1 — Solo: RTX 4070 Ti 12GB + Frontier Cloud Architect
+
+**Live today (v0.3.0-dev).** The reference setup: a local Workhorse on an
+RTX 4070 Ti, a frontier cloud model as Architect, Truncador gluing them.
+
+### Hardware & roles
+
+| Role | Model | Where | Budget |
+|---|---|---|---|
+| Architect | Frontier cloud (planning) | Cloud | n/a — plans only |
+| Workhorse | Local 12GB model | RTX 4070 Ti | 4,096 tokens preset |
+
+### Exact test & build workflow
+
+```sh
+# 1. Clone and verify the repo is green before touching anything
+cd truncador
+node --test tests/          # 19 test files: redactor+tiers, protocol v0.2.1/v0.2.2,
+                            # fence-sanitizer, dock, chunker, checkpoints, hints, i18n,
+                            # override-hud, runner, bridge-session, node-registry-doctor,
+                            # sandbox-observer-bump, popup-nodes, cartographer-shelve, …
+node scripts/audit.mjs      # LOC ceiling, no dynamic HTML sinks, locale parity, icon wiring
+
+# 2. Build both browser targets
+node scripts/build-chromium.mjs   # → dist-chromium/ + dist-releases/truncador-*.zip + SHA256SUMS.txt
+node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
+
+# 3. Start the local daemon (keep TRUNCADOR_SECRET on this machine only)
+node runner/truncador-runner.mjs
+# → listening on http://127.0.0.1:4815, prints TRUNCADOR_SECRET=...
+
+# 4. Load unpacked
+#    Brave/Chrome: brave://extensions → Developer mode → Load unpacked → dist-chromium/
+#    Firefox:      about:debugging#/runtime/this-firefox → Load Temporary Add-on → dist-firefox/manifest.json
+```
+
+### Session loop
+
+1. Open the popup (`Alt+T`). Pro → Presets → **Hardware Auto-Configure** →
+   `RTX 4070 Ti — 4,096 tokens`. This writes `[!CONSTRAINTS]` and arms the
+   chunker budget.
+2. Paste the cloud Architect's plan into the Workhorse tab. If it exceeds
+   4,096 tokens, **Chunk & Send** splits it into `[CHUNK i/N]` (auto mode with
+   1.5s delay; 🛑 or `Alt+Shift+K` cancels mid-stream).
+3. Every QA step goes through the Sentinel gate on the runner: PASS is silent,
+   FAIL yields a ≤180-token redacted receipt. Two consecutive failures on the
+   same `stepId+diffSignature` → `ESCALATION_REQUIRED`: stop patching, re-read
+   the error (the 3-Strike rule from your Global Profile).
+4. Before closing the session: **Deep Save** (≤1,200-token structured schema)
+   or **Compact Send** (≤180 tokens) if the window is nearly full. Next day,
+   paste the handoff into a fresh context — `[!STATELESS]` makes the model
+   re-read instead of trusting memory.
+5. If an AI handoff tries to override your saved defaults, the top-docked
+   **AI Override HUD** appears; locked axes are protected and everything
+   auto-reverts when you're done.
+
+---
+
+## Recipe 2 — Mismatched multi-GPU rig (mining-riser friendly)
+
+**v0.3.0-dev live core + blueprint tail.** The node registry, 🔒 Locked /
+🔄 Dynamic role routing and the `--network=none` Saboteur sandbox are live
+(ARCHITECTURE.md §10); port/role pinning via `CUDA_VISIBLE_DEVICES` (§11) is
+the remaining blueprint — federation glue is not yet shipped.
+
+**Rig:** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (x4 riser) + GTX 1060 6GB
+(x1 riser). Three different VRAM classes, three PCIe lane widths — the point
+is that Truncador treats them as *three nodes*, not one GPU.
+
+### Live node cluster (v0.3.0-dev)
+
+Peers come from `TRUNCADOR_NODES` (JSON array or comma-separated URLs) or
+`~/.config/truncador/nodes.json`, are probed over the wire (`GET /health` +
+llama-server `/props`), and are served by the runner on `GET /nodes`:
+
+```json
+[
+  { "id": "rig-main", "url": "http://127.0.0.1:4815",
+    "roles": ["workhorse"], "roleMode": "locked" },
+  { "id": "rig-3060", "url": "http://192.168.1.40:4815",
+    "roles": ["verifier", "observer"], "roleMode": "dynamic", "sandbox": "podman" }
+]
+```
+
+`selectNodeForRole()` then routes deterministically: online nodes offering the
+role with idle slots, locked specialists before dynamic fallbacks, ties broken
+on more idle slots then id. Flip any node between 🔒 Locked and 🔄 Dynamic in
+the popup's **Node Cluster** panel (Pro → Bridge), register/remove peers via
+HMAC-signed `POST /nodes`, and sanity-check the whole stack with
+`node scripts/doctor.mjs`.
+
+### Role pinning via `CUDA_VISIBLE_DEVICES`
+
+```sh
+# One process per role, each pinned to a physical device index.
+CUDA_VISIBLE_DEVICES=0 node runner/truncador-runner.mjs   # Workhorse  → 4070 Ti, 4,096 tok preset
+CUDA_VISIBLE_DEVICES=1 node runner/truncador-runner.mjs   # Distiller  → 3060,    compact-send compressor
+CUDA_VISIBLE_DEVICES=2 node runner/truncador-runner.mjs   # Verifier   → 1060 6GB, 1,800 tok preset (Pascal)
+```
+
+Rules that make mismatched hardware work:
+
+- **No tensor splitting over PCIe.** The only inter-node payload is <10 KB JSON
+  diffs (checkpoints, receipts, step results). A riser lane's latency never
+  touches model weights.
+- **Budgets stay per-role.** The Pascal node keeps the 1,800-token preset and
+  chunks aggressively; the Dispatcher's HardwareFit factor simply routes big
+  steps to the 4070 Ti.
+- **Verifier on the weakest card is fine** — QA steps are command runs, not
+  generation. Keep the Saboteur (`--network=none` chaos replays) on the 1060:
+  it only needs to prove offline degradation, nothing more.
+
+### Why not pipeline parallelism?
+
+Because a 4,096-token checkpoint diff costs kilobytes to send, while a KV-cache
+shard across x1 lanes costs milliseconds per token, forever. Truncador's whole
+thesis is that *bounded JSON handoffs* beat *invisible tensor plumbing* on
+heterogeneous rigs.
+
+---
+
+## Recipe 3 — Overnight Away Mode & Saboteur → Audit → Modularize
+
+**Blueprint v0.2.3-dev.** You leave; the Squad keeps working inside bounds and
+phones you only when it needs a decision.
+
+### Away Mode mechanics (v0.2.3-dev blueprint)
+
+- **cwd-locked stdin adapters** *(live in v0.2.3-dev)*: every spawned session
+  is pinned to its working directory (`POST /session/launch`) and fed via
+  stdin slash commands — no step can wander into another project's tree.
+- **Auto-KV Reset**: when a node's context crosses its budget, it hard-resets
+  from the last Deep Save instead of degrading silently.
+- **Diff-Hash Loop Breaker**: hashes each proposed diff; a hash repeat within a
+  step is an automatic fail (this is the `diffSignature` half of the live
+  2-Turn Escalation breaker — Away Mode just makes it unattended).
+- **Atomic WIP Commits**: every accepted step lands as its own commit, so a
+  crash overnight costs at most one step.
+- **⏸ Pause & Shelve → ▶ Resume**: shelve the whole queue to disk; resume from
+  the last checkpoint in the morning.
+- **VRAM Yield + Anti-Cheat Safe-Mode**: before yielding VRAM to another local
+  process, the node checkpoints and verifies its own state hash first. The
+  `yieldOnApps` list (game launchers, render jobs) auto-suspends Truncador's
+  synthetic input and screenshot capture while those apps run — zero handles on
+  game processes, so anti-cheat sees nothing but an idle browser.
+
+### Approval flow while you're away
+
+```sh
+# Decisions that would normally need you arrive as notifications:
+msmtp -t <<< "$APPROVAL_REQUEST"        # email via local msmtp relay
+curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matrix, etc.)
+```
+
+Nothing executes until approved; the queue freezes (Freeze Dispatch semantics)
+rather than guessing.
+
+### The Saboteur → Audit → Modularize loop
+
+1. **Saboteur** replays last night's checkpoints in a `--network=none` sandbox
+   and records every crash, hang, and silent degradation.
+2. **Audit**: triage the receipts — each one is already ≤180 tokens and
+   redacted, so the audit is a reading exercise, not an archaeology dig.
+3. **Modularize**: any module that failed twice under sabotage gets split
+   until each piece fits the ≤350 LOC ceiling *and* survives one sabotage
+   replay clean. Small files are the fix; the ceiling enforces it.
+
+### Disposable sandboxes for hostile experiments
+
+Two isolation modes keep risky work away from your working tree:
+
+- **Saboteur replays** run in a `--network=none` container *and* a disposable
+  `git worktree` (`git worktree add --detach /tmp/sab-replay HEAD`): the replay
+  gets its own checkout, and `git worktree remove --force` destroys it — a
+  sabotaged tree never touches your working copy.
+- **`[!LANG_ADVISOR]` PoC benchmarks**: language/library decisions are settled
+  by throwaway proofs-of-concept drafted in an isolated `/tmp/truncador-poc-*`
+  directory and benchmarked there; only the numbers return to the queue, and
+  the repo is never written to.
+
+---
+
+## Recipe 4 — Friend-group compute squad & spot-rental pooling
+
+**Blueprint v0.4.0–v0.5.0.** Four friends, four rigs (plus occasionally
+rented spot GPUs), one Squad with fair accounting.
+
+### Squad formation
+
+- Hierarchical 4–6 node Squad (ARCHITECTURE.md §12): one Architect (whoever has
+  the frontier subscription), Workhorse/Distiller replicated across rigs, one
+  shared Sentinel. Role promotion when a node fails: a clean-Distiller gets
+  promoted to Workhorse for the session.
+- Signaling is $0: P2P first, Tailscale fallback, Worker last resort.
+
+### Spot-rental GPU pooling — making borrowed hardware safe
+
+Rented spot GPUs are untrusted by default. Two mechanisms contain them:
+
+- **Blind Receipt**: the renter node executes a step and returns only a
+  redacted receipt (≤180 tokens, cloud-tier) plus a diff hash. The Squad never
+  sends raw secrets to a rented box — cloud-tier redaction strips keys, PII,
+  and network identifiers before anything crosses the wire.
+- **`idleShutdownMinutes`**: every pooled node auto-releases after N minutes of
+  queue silence, so a forgotten spot instance bills for minutes, not nights.
+  The release is a `DRAINING_NODE` ⏳ Finish & Leave: in-flight step completes,
+  countdown ETA publishes, queue re-scores around it.
+
+### Shadow Architect crash failover (v0.5.0)
+
+Mid-session, the Architect's machine dies. The standby takes over with zero
+re-typing (ARCHITECTURE.md §13):
+
+1. Standby holds a signed `#shadow=` invite and has been syncing <10 KB
+   encrypted JSON deltas on a 30s heartbeat lease.
+2. Primary goes quiet past its lease → standby promotes itself
+   (**STANDBY_ARMED** auto-resume) from the last synced checkpoint.
+3. When the primary returns, **PRIMARY_ONLINE_RECLAIM** hands control back with
+   priority; the ex-primary drains like any leaving node.
+4. At v0.5.0 both sides produce **2-of-2 ZK receipts** per dispatched step, so
+   the Squad can prove what ran — and on which hardware — without trusting any
+   single member's word.
+
+### Moderation for friend groups
+
+Even friends need guardrails: Room Policy Manifest (`minContextTokens`,
+`localOnly`), Rookie Probation for new rigs, Ed25519 + fingerprint bans for the
+one laptop that keeps corrupting diffs, and opt-in INPUT_LEASE if you ever let
+someone drive your keyboard remotely (PID focus lock, ghost cursor,
+HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder: ARCHITECTURE.md §15.
+
+---
+
+## Recipe 5 — AI Game Dev + Local Audio/SFX Worker & Co-op `$5` Server
+
+**Blueprint v0.3.0 (game-dev lane).** Ship a small co-op game with the Squad:
+code stays modular, every asset passes a deterministic gate, and the only
+rented hardware is a $5/mo VPS hosting authoritative matches.
+
+### Modular entity scripts (≤350 LOC each)
+
+Game logic lives one file per entity/system — `player.gd`, `enemy_spawner.gd`,
+`net_sync.gd` — each under the repo-wide 350 LOC ceiling, so the Cartographer
+(`node scripts/map-repo.mjs`) never flags a monolith and every Saboteur replay
+stays cheap. Godot `.gd` files are scanned like everything else.
+
+### Observer frame QA + Saboteur fuzzing
+
+- **Observer** (`[!VISUAL_ASSERT]`): after each accepted step it grabs frames
+  and asserts invariants — player on ground, no wall clipping, HUD drawn, no
+  black frames. A failed assertion is a ≤180-token redacted receipt, same as
+  any other QA step.
+- **Saboteur** replays input/physics chaos in a `--network=none` sandbox: key
+  spam during load, 10× dt spikes, packet-loss injection into the netcode sim.
+  Offline degradation must be *proven*, not assumed (Recipe 3's loop).
+
+### Audio/Asset Worker + deterministic Sentinel gate
+
+A dedicated Audio/Asset Worker node renders SFX and bakes assets; the Sentinel
+gate rejects non-deterministic output before it enters the repo. Checks are
+pure math — no model calls, byte-stable inputs:
+
+- RMS within −24…−6 dBFS per clip class (SFX hotter than ambience).
+- LUFS-I within ±1 LU of the genre target; true-peak ≤ −1 dBTP.
+- Duration inside spec ±5%; `.wav`/`.ogg` container + codec verified.
+
+A re-render that shifts RMS by 0.1 dB fails the gate — meaning the *generator*
+is non-deterministic. Fix the seed, not the asset.
+
+### VRAM Yield time-slicing on 12 GB
+
+One RTX 4070 Ti runs Workhorse *and* the game: before the game window launches,
+Truncador Deep Saves, unloads the model (VRAM Yield), and reloads after —
+`yieldOnApps` covers the engine binary so synthetic input and capture suspend
+while it's focused. Time-slice; never co-reside.
+
+### Co-op server: $5/mo VPS or ephemeral per match
+
+The only rented piece is a lightweight **deterministic** authoritative server
+(tick-locked, seed-verified state) on a $5/mo droplet-class VPS. Friends join
+over Tailscale or a direct port; the server never holds secrets — Blind Receipt
+semantics apply to every pooled node. For match-based play, spawn it
+ephemerally and tear it down when the last player leaves (`idleShutdownMinutes`
+style): bills per hour, not per month.

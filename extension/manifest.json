@@ -3,7 +3,13 @@
   "name": "Truncador",
   "version": "0.3.1",
   "description": "Local-first AI context compression: rolling project checkpoints, secret redaction, and Cloud Architect + Local Workhorse handoffs.",
-  "permissions": ["activeTab", "storage", "alarms", "scripting", "clipboardWrite"],
+  "permissions": [
+    "activeTab",
+    "storage",
+    "alarms",
+    "scripting",
+    "clipboardWrite"
+  ],
   "host_permissions": [
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
@@ -19,7 +25,12 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "truncador@local-first.dev",
-      "strict_min_version": "115.0"
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   },
   "icons": {
@@ -39,7 +50,13 @@
     }
   },
   "background": {
-    "scripts": ["redactor.js", "protocol.js", "i18n.js", "selectors.js", "background.js"]
+    "scripts": [
+      "redactor.js",
+      "protocol.js",
+      "i18n.js",
+      "selectors.js",
+      "background.js"
+    ]
   },
   "content_scripts": [
     {
@@ -50,25 +67,43 @@
         "https://gemini.google.com/*",
         "https://chat.deepseek.com/*"
       ],
-      "js": ["redactor.js", "protocol.js", "selectors.js", "content.js", "output-guard.js"],
+      "js": [
+        "redactor.js",
+        "protocol.js",
+        "selectors.js",
+        "content.js",
+        "output-guard.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "commands": {
     "open-popup": {
-      "suggested_key": { "default": "Alt+T", "mac": "Alt+T" },
+      "suggested_key": {
+        "default": "Alt+T",
+        "mac": "Alt+T"
+      },
       "description": "Open Truncador popup / sidebar"
     },
     "capture-checkpoint": {
-      "suggested_key": { "default": "Alt+Shift+C", "mac": "Alt+Shift+C" },
+      "suggested_key": {
+        "default": "Alt+Shift+C",
+        "mac": "Alt+Shift+C"
+      },
       "description": "Capture the latest checkpoint/summary from the active chat tab"
     },
     "send-checkpoint": {
-      "suggested_key": { "default": "Alt+Shift+S", "mac": "Alt+Shift+S" },
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
       "description": "Inject and send a [!CHECKPOINT] prompt in the active chat tab"
     },
     "kill-switch": {
-      "suggested_key": { "default": "Alt+Shift+K", "mac": "Alt+Shift+K" },
+      "suggested_key": {
+        "default": "Alt+Shift+K",
+        "mac": "Alt+Shift+K"
+      },
       "description": "Emergency kill switch: halt chunk queues, cancel injections, clear buffers"
     }
   },

@@ -10,7 +10,7 @@
 <body class="mode-simple">
   <header class="topbar">
     <div class="topbar-row"><h1><img class="brand-icon" src="icons/bracket-slice.svg" width="28" height="28" alt="" /> Truncador</h1>
-      <div class="topbar-actions"><span class="version version-badge">v0.3.0-dev Preview</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button><span id="model-pill" class="autoai-pill autoai-off" title="Live model status">⚪ No model in use</span><button id="kill-btn" class="kill-btn" data-i18n="kill.compact" data-i18n-title="kill.title" data-hint-key="hint.killBtn" title="Emergency stop (Alt+Shift+K)">🛑 Kill</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span></div>
+      <div class="topbar-actions"><span class="version version-badge">v0.3.1-dev Preview</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button><span id="model-pill" class="autoai-pill autoai-off" title="Live model status">⚪ No model in use</span><button id="kill-btn" class="kill-btn" data-i18n="kill.compact" data-i18n-title="kill.title" data-hint-key="hint.killBtn" title="Emergency stop (Alt+Shift+K)">🛑 Kill</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span></div>
     </div>
     <p class="tagline" data-i18n="app.tagline">Local-first context compression &amp; handoffs</p>
   </header>
@@ -96,7 +96,7 @@
         <option value="pascal6gb" data-i18n="hardware.pascal6gb">Pascal 6GB — 1,800 tokens</option>
         <option value="custom" data-i18n="hardware.custom">Custom…</option>
       </select></div>
-      <div class="hw-row" id="hw-custom-row" hidden><label for="hw-custom-tokens" data-i18n="hardware.customTokens">Max tokens</label><input id="hw-custom-tokens" type="number" min="256" step="256" data-hint-key="hint.hwCustomTokens" placeholder="e.g. 2048" /></div>
+      <div class="hw-row" id="hw-custom-row" hidden><label for="hw-custom-tokens" data-i18n="hardware.customTokens">Max tokens</label><input id="hw-custom-tokens" type="number" min="256" step="256" data-hint-key="hint.hwCustomTokens" data-i18n-placeholder="hardware.customTokensPlaceholder" placeholder="e.g. 2048" /></div>
       <div class="autodecide-row">
         <label class="checkbox-row"><input id="auto-decide-toggle" type="checkbox" data-hint-key="hint.autoDecideToggle" /><span data-i18n="autodecide.label">[!AUTO_DECIDE] let the AI choose the split</span></label>
         <button id="pick-recommended" class="chip" data-i18n="autodecide.chip" data-i18n-title="autodecide.chipTitle" data-hint-key="hint.pickRecommended" title="Inject the recommended-split prompt">⚡ Pick Recommended</button>
@@ -108,19 +108,19 @@
       <p class="hint" data-i18n="profile.hint">Saved locally in <code>chrome.storage.local</code>. Included in every handoff.</p>
 
       <label for="profile-os" data-i18n="profile.os">OS</label>
-      <input id="profile-os" type="text" data-hint-key="hint.profileOs" placeholder="e.g. Fedora 43 Linux" />
+      <input id="profile-os" type="text" data-hint-key="hint.profileOs" data-i18n-placeholder="profile.osPlaceholder" placeholder="e.g. Fedora 43 Linux" />
 
       <label for="profile-shell" data-i18n="profile.shell">Shell</label>
-      <input id="profile-shell" type="text" data-hint-key="hint.profileShell" placeholder="e.g. fish 4.x" />
+      <input id="profile-shell" type="text" data-hint-key="hint.profileShell" data-i18n-placeholder="profile.shellPlaceholder" placeholder="e.g. fish 4.x" />
 
       <label for="profile-hardware" data-i18n="profile.hardware">Hardware</label>
-      <input id="profile-hardware" type="text" data-hint-key="hint.profileHardware" placeholder="e.g. Ryzen 9 7950X, 64 GB RAM, RTX 4090" />
+      <input id="profile-hardware" type="text" data-hint-key="hint.profileHardware" data-i18n-placeholder="profile.hardwarePlaceholder" placeholder="e.g. Ryzen 9 7950X, 64 GB RAM, RTX 4090" />
 
       <label for="profile-aistack" data-i18n="profile.aistack">AI Stack</label>
-      <textarea id="profile-aistack" rows="3" data-hint-key="hint.profileAistack" placeholder="e.g. Ollama + Qwen3-Coder, OpenCode, Continue.dev"></textarea>
+      <textarea id="profile-aistack" rows="3" data-hint-key="hint.profileAistack" data-i18n-placeholder="profile.aistackPlaceholder" placeholder="e.g. Ollama + Qwen3-Coder, OpenCode, Continue.dev"></textarea>
 
       <label for="profile-rules" data-i18n="profile.rules">Permanent Security Rules</label>
-      <textarea id="profile-rules" rows="4" data-hint-key="hint.profileRules" placeholder="One rule per line. e.g. Never commit secrets. Always run tests before push."></textarea>
+      <textarea id="profile-rules" rows="4" data-hint-key="hint.profileRules" data-i18n-placeholder="profile.rulesPlaceholder" placeholder="One rule per line. e.g. Never commit secrets. Always run tests before push."></textarea>
 
       <label class="checkbox-row"><input id="profile-architect-mode" type="checkbox" data-hint-key="hint.profileArchitectMode" /><span><strong data-i18n="profile.architectMode">Coding / Architect Mode</strong></span></label>
 
@@ -154,7 +154,7 @@
       <h2 data-i18n="checkpoints.title">Project Checkpoints</h2>
 
       <label for="cp-name" data-i18n="checkpoints.name">Checkpoint name</label>
-      <input id="cp-name" type="text" data-hint-key="hint.cpName" placeholder="e.g. auth refactor — milestone 3" />
+      <input id="cp-name" type="text" data-hint-key="hint.cpName" data-i18n-placeholder="checkpoints.namePlaceholder" placeholder="e.g. auth refactor — milestone 3" />
 
       <label for="cp-project" data-i18n="checkpoints.project">Project</label>
       <input id="cp-project" type="text" data-i18n-placeholder="checkpoints.projectPlaceholder" data-hint-key="hint.cpProject" placeholder="e.g. truncador (groups the pills below)" />
@@ -167,13 +167,13 @@
       </select>
 
       <label for="cp-added" data-i18n="checkpoints.added">+ Added</label>
-      <textarea id="cp-added" rows="2" data-hint-key="hint.cpAdded" placeholder="New files, features, decisions…"></textarea>
+      <textarea id="cp-added" rows="2" data-hint-key="hint.cpAdded" data-i18n-placeholder="checkpoints.addedPlaceholder" placeholder="New files, features, decisions…"></textarea>
 
       <label for="cp-changed" data-i18n="checkpoints.changed">~ Changed</label>
-      <textarea id="cp-changed" rows="2" data-hint-key="hint.cpChanged" placeholder="Modified behavior, renames, migrations…"></textarea>
+      <textarea id="cp-changed" rows="2" data-hint-key="hint.cpChanged" data-i18n-placeholder="checkpoints.changedPlaceholder" placeholder="Modified behavior, renames, migrations…"></textarea>
 
       <label for="cp-gotchas" data-i18n="checkpoints.gotchas">! Gotchas</label>
-      <textarea id="cp-gotchas" rows="2" data-hint-key="hint.cpGotchas" placeholder="Traps, workarounds, known flaky bits…"></textarea>
+      <textarea id="cp-gotchas" rows="2" data-hint-key="hint.cpGotchas" data-i18n-placeholder="checkpoints.gotchasPlaceholder" placeholder="Traps, workarounds, known flaky bits…"></textarea>
 
       <div class="row">
         <button id="save-checkpoint" class="primary" data-i18n="checkpoints.save" data-hint-key="hint.saveCheckpoint">Save Checkpoint</button>

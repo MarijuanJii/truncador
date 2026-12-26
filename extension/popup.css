@@ -16,14 +16,10 @@
 
 [hidden] { display: none !important; }
 
-body {
-  width: 380px;
-  margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 13px;
-  background: var(--bg);
-  color: var(--text);
-}
+html, body { width: 400px; max-width: 400px; min-width: 400px; overflow-x: hidden; }
+body { margin: 0 auto; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; background: var(--bg); color: var(--text); }
+/* ?view=panel fallback window: fluid up to 460px instead of the locked popup width. */
+html.panel-view, html.panel-view body { width: 100%; max-width: 460px; min-width: 0; }
 
 .topbar {
   padding: 12px 14px 8px;
@@ -125,6 +121,7 @@ input:focus, textarea:focus, select:focus {
 .row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }

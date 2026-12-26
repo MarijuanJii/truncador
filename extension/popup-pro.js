@@ -244,7 +244,10 @@
 
   async function hideDockIfSidePanel() {
     // The ?view=panel fallback window IS the persistent panel: hide the pin there too.
-    if (new URLSearchParams(location.search).get("view") === "panel") { $("dock-btn").hidden = true; return; }
+    if (new URLSearchParams(location.search).get("view") === "panel") {
+      if (document.documentElement) document.documentElement.classList.add("panel-view"); // fluid ≤460px width (popup.css)
+      $("dock-btn").hidden = true; return;
+    }
     const rts = [chrome.runtime, globalThis.browser && browser.runtime].filter(Boolean);
     for (const rt of rts) {
       if (typeof rt.getContexts !== "function") continue; // no detection API: keep the button visible

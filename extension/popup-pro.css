@@ -107,7 +107,7 @@ body.halted .halted-badge { animation: halted-pulse 1.2s ease-in-out infinite; }
 
 /* --- Checkpoints: project pills + sort + Snap Tab ---------------------------- */
 
-.cp-toolbar { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.cp-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
 .cp-toolbar select { flex: 1; min-width: 0; }
 
 .cp-pills {
@@ -152,7 +152,7 @@ body.halted .halted-badge { animation: halted-pulse 1.2s ease-in-out infinite; }
 .cp-pin.pinned { border-color: #f9ab00; }
 .cp-pin:hover { border-color: var(--accent); }
 
-.snap-row { display: flex; gap: 8px; margin: 0 0 8px; }
+.snap-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .snap-row button { flex: 1; }
 
 /* --- Hardware Auto-Configure presets ----------------------------------------- */

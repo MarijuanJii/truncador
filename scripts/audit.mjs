@@ -21,6 +21,9 @@
  *      extension HTML/JS exists in ALL TEN locale bundles.
  *   6. Anti-golf (style=extract_not_golf): no single line packs 3+ top-level
  *      statements (depth-0 semicolons) outside for(...) headers.
+ *   7. Version lockstep: package.json, extension/manifest.json, popup.js,
+ *      protocol.js and runner/truncador-runner.mjs all carry the identical
+ *      version string (checked via scripts/bump-version.mjs findVersionDrift).
  * Exits non-zero on any violation.
  */
 
@@ -175,6 +178,17 @@ for (const dir of ["extension", "runner", "scripts"]) {
 }
 if (!failures) ok("anti-golf: no line packs 3+ top-level statements outside for(...) headers");
 
+// --- 7. Version lockstep (via scripts/bump-version.mjs) --------------------------
+const { findVersionDrift } = await import("./bump-version.mjs");
+const drifts = findVersionDrift(ROOT);
+for (const d of drifts) {
+  fail(`version drift: ${d.file} has "${d.found}" but package.json says "${d.expected}"`);
+}
+if (!drifts.length) {
+  const pkgVer = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
+  ok(`version lockstep: all 5 versioned files carry v${pkgVer}`);
+}
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icon wiring, hint keys, anti-golf.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icon wiring, hint keys, anti-golf, version lockstep.");

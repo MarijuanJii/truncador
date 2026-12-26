@@ -25,6 +25,8 @@ import { createGate } from "./sentinel-gate.mjs";
 import { createSessionDeck } from "./session-deck.mjs";
 import { createShelveManager } from "./shelve-manager.mjs";
 import { createNodeRegistry } from "./node-registry.mjs";
+import { createSandboxHandler } from "./sandbox-runner.mjs"; // v0.3.0 Pass 2: rootless podman sandbox
+import { createObserverHandler } from "./observer-probe.mjs"; // v0.3.0 Pass 2: visual assertion probe
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS }; // v0.3.0: extracted to audit-log.mjs
@@ -141,6 +143,8 @@ export function createRunner(opts = {}) {
   const sessions = createSessionDeck({ spawnImpl: opts.spawnImpl }); // v0.2.3 multi-session deck
   const shelve = createShelveManager({ dir: opts.shelveDir, execImpl: opts.execImpl }); // Pass 2 pause & resume
   const nodes = createNodeRegistry(opts.nodeRegistry || {}); // v0.3.0 capability handshake
+  const sandboxHandler = createSandboxHandler({ audit, runtime: opts.sandboxRuntime, execImpl: opts.sandboxExec });
+  const observerHandler = createObserverHandler({ registry: nodes, audit, secret: opts.secret, fetchImpl: opts.fetchImpl });
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -290,6 +294,12 @@ export function createRunner(opts = {}) {
           const msg = String((err && err.message) || err);
           return send(res, msg.startsWith("no shelved run") ? 404 : 400, { error: msg });
         }
+      }
+      if (req.method === "POST" && (url.pathname === "/sandbox/run" || url.pathname === "/observer/inspect")) { // v0.3.0 Pass 2
+        let payload = {};
+        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const out = url.pathname === "/sandbox/run" ? await sandboxHandler(payload) : await observerHandler(payload);
+        return send(res, out.status, out.body);
       }
       if (req.method === "POST" && url.pathname === "/kill") { // TRUNCADOR_KILL
         const killed = killAllTracked();

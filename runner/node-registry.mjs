@@ -8,9 +8,13 @@
  * selectNodeForRole() is deterministic: roleMode "locked" specialists first,
  * then "dynamic" nodes, always respecting the slotsIdle concurrency cap
  * (max_subagents = total_slots — a single-slot box runs subagents 1–2 at a
- * time sequentially). Zero runtime npm dependencies.
+ * time sequentially). v0.3.0 Pass 4 adds host/sidecar tiers and thermal
+ * failover: peers hotter than maxTempC (default 82°C) are routed around and
+ * the registry reports why via fallbackReason. The registry itself stays
+ * fetch-only; createGpuTempReader() caches nvidia-smi for the runner /health.
  */
 
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +25,8 @@ export const OS_VALUES = ["linux", "win32", "darwin"];
 export const SHELL_VALUES = ["bash", "pwsh"];
 export const SANDBOX_VALUES = ["podman", "docker", "none"];
 export const NODE_STATUSES = ["online", "offline"];
+export const NODE_TIERS = ["host", "sidecar"]; // 👑 host = this machine, 🛰️ sidecar = peer box
+export const DEFAULT_MAX_TEMP_C = 82; // throttle ceiling: gpuTempC above this ⇒ routed around
 export const LOCAL_NODE_ID = "local";
 export const DEFAULT_LLAMA_URL = "http://127.0.0.1:8081";
 export const DEFAULT_PROBE_TIMEOUT_MS = 1_200;
@@ -30,6 +36,10 @@ const toInt = (v, dflt) => {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : dflt;
 };
+
+/** True when a node's GPU temperature exceeds its throttle ceiling (default 82°C). */
+export const isThrottled = (n) => Boolean(n) && n.gpuTempC != null
+  && n.gpuTempC > (Number.isFinite(n.maxTempC) ? n.maxTempC : DEFAULT_MAX_TEMP_C);
 
 /** Validate + normalize one node record; throws on unknown ids or bad enums. */
 export function normalizeNode(input = {}) {
@@ -50,10 +60,17 @@ export function normalizeNode(input = {}) {
   for (const r of roles) {
     if (!NODE_ROLES.includes(r)) throw new Error(`node-registry: ${id} bad role "${r}"`);
   }
+  // Tier: explicit input wins; otherwise loopback/local ids are the host, peers are sidecars.
+  const isLocal = id === LOCAL_NODE_ID || /^https?:\/\/(127\.0\.0\.1|localhost)([:/]|$)/i.test(url);
+  const tier = input.tier == null ? (isLocal ? "host" : "sidecar") : String(input.tier);
+  if (!NODE_TIERS.includes(tier)) throw new Error(`node-registry: ${id} bad tier "${tier}"`);
+  const rawTemp = Number(input.gpuTempC);
+  const gpuTempC = input.gpuTempC == null || !Number.isFinite(rawTemp) || rawTemp < -40 || rawTemp > 150 ? null : rawTemp;
+  const maxTempC = Number.isFinite(Number(input.maxTempC)) && Number(input.maxTempC) > 0 ? Number(input.maxTempC) : DEFAULT_MAX_TEMP_C;
   const status = NODE_STATUSES.includes(input.status) ? input.status : "offline";
   const slotsTotal = Math.max(1, toInt(input.slotsTotal, 1));
   return {
-    id, url, os, shell, sandbox, roleMode, roles, status,
+    id, url, os, shell, sandbox, roleMode, roles, status, tier, gpuTempC, maxTempC,
     label: String(input.label || "").trim() || id,
     gpu: input.gpu == null ? null : String(input.gpu),
     vramMiB: toInt(input.vramMiB, 0),
@@ -102,6 +119,12 @@ export async function probeNode(node, fetchImpl = globalThis.fetch, timeoutMs = 
   try {
     const health = await fetchImpl(`${base}/health`, { signal: ac.signal });
     if (!health || health.ok === false) throw new Error(`health ${health ? health.status : "?"}`);
+    let gpuTempC = node.gpuTempC;
+    try { // peer /health may carry its own GPU temperature (nvidia-smi backed)
+      const body = await health.json();
+      const t = Number(body && (body.gpuTempC != null ? body.gpuTempC : body.temperature));
+      if (Number.isFinite(t) && t > -40 && t < 150) gpuTempC = t;
+    } catch (err) { /* health body not JSON — keep last known temp */ }
     let slotsTotal = node.slotsTotal;
     let slotsIdle = node.slotsIdle;
     try { // /props → total_slots (single-slot boxes report 1)
@@ -118,6 +141,30 @@ export async function probeNode(node, fetchImpl = globalThis.fetch, timeoutMs = 
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Cached nvidia-smi GPU temperature reader for the runner's own /health.
+ * Lazy + non-blocking: the first call kicks off one background execFile and
+ * returns null; later calls return the cached reading until ttlMs expires.
+ * execImpl is injectable so unit tests never spawn a process.
+ */
+export function createGpuTempReader({ execImpl, ttlMs = 5_000 } = {}) {
+  const run = execImpl || ((cmd, args, cb) => execFile(cmd, args, { timeout: 2_000 }, cb));
+  let cached = null; // { t, at }
+  let inflight = false;
+  return function readGpuTempC() {
+    if (cached && Date.now() - cached.at < ttlMs) return cached.t;
+    if (!inflight) {
+      inflight = true;
+      run("nvidia-smi", ["--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"], (err, stdout) => {
+        inflight = false;
+        const t = Number(String(stdout == null ? "" : stdout).trim());
+        if (!err && Number.isFinite(t) && t > -40 && t < 150) cached = { t, at: Date.now() };
+      });
+    }
+    return cached ? cached.t : null;
+  };
 }
 
 /**
@@ -160,20 +207,26 @@ export function createNodeRegistry(opts = {}) {
    * roleMode "locked" specialists win over "dynamic" fallbacks; ties break on
    * more slotsIdle first, then id — so the same fleet always routes the same.
    * { acquire: true } reserves one slot (slotsIdle -= 1) for the caller.
+   * Thermal failover: nodes hotter than maxTempC are routed around while any
+   * cooler candidate exists; if only hot nodes remain the best one is still
+   * returned but tagged fallbackReason "thermal_throttle" so callers can log
+   * the degraded pick (null still means "nothing eligible", unchanged).
    */
   function selectNodeForRole(role, { acquire = false } = {}) {
     const wanted = String(role || "");
     const candidates = list().filter((n) => n.status === "online" && n.slotsIdle > 0 && n.roles.includes(wanted));
-    candidates.sort((a, b) => {
+    const cool = candidates.filter((n) => !isThrottled(n));
+    const pool = cool.length > 0 ? cool : candidates; // hot node still beats an empty fleet
+    pool.sort((a, b) => {
       if (a.roleMode !== b.roleMode) return a.roleMode === "locked" ? -1 : 1;
       return (b.slotsIdle - a.slotsIdle) || a.id.localeCompare(b.id);
     });
-    const pick = candidates[0] || null;
+    const pick = pool[0] || null;
     if (!pick) return null;
-    if (!acquire) return pick;
+    if (!acquire) return { ...pick, fallbackReason: cool.length === 0 ? "thermal_throttle" : null };
     const rec = nodes.get(pick.id);
     rec.slotsIdle = Math.max(0, rec.slotsIdle - 1); // max_subagents = total_slots cap
-    return { ...rec };
+    return { ...rec, fallbackReason: cool.length === 0 ? "thermal_throttle" : null };
   }
 
   /** Release a reserved slot back to the node (capped at slotsTotal). */

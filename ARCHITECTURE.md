@@ -206,8 +206,20 @@ pretending to be one big GPU.
   fleet always routes the same. `{ acquire: true }` reserves a slot
   (`max_subagents = total_slots`, single-slot llama-server aware).
 - **Popup control**: `extension/popup-nodes.js` (Pro → Bridge) renders live
-  health badges and flips a node between 🔒 Locked and 🔄 Dynamic with one
-  click — built strictly with `createElement` + `textContent`.
+  health badges, 👑/🛰️ tier badges and a thermal pill, and flips a node between
+  🔒 Locked and 🔄 Dynamic with one click — built strictly with
+  `createElement` + `textContent`.
+- **Host/Sidecar tiers & thermal failover (Pass 4)**: nodes carry
+  `tier: "host"|"sidecar"` (the runner's own record is the host; explicit tier
+  wins, bad tier throws) and `gpuTempC` probed from each peer's `/health`
+  (local box via a cached, non-blocking nvidia-smi reader). `selectNodeForRole()`
+  prefers cool nodes; if every candidate exceeds 82 °C it still returns the
+  best hot node tagged `fallbackReason: "thermal_throttle"` — availability
+  first, never silent starvation. Peer registration is gated by a Schnorr/
+  Fiat-Shamir ZK handshake (`runner/zk-peer-auth.mjs`, RFC 3526 Group 14):
+  `POST /nodes/zk-challenge` → client signs `{G, Y, R, nonce, ts}` →
+  `POST /nodes/zk-verify` checks `g^s ≡ R·Y^c (mod p)` and issues a 5-min token;
+  nonces are single-use (replay guard), challenges expire after 60 s.
 
 ### Saboteur sandbox & Observer probe
 
@@ -325,9 +337,10 @@ doesn't compete.
 extension/            MV3 extension (popup, bridge, popup-nodes, protocol, redactor…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
 runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
-                      + node-registry.mjs + sandbox-runner.mjs + observer-probe.mjs (127.0.0.1:4815)
+                      + node-registry.mjs + zk-peer-auth.mjs + sandbox-runner.mjs
+                      + observer-probe.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs
-tests/                19 test files — node --test tests/
+tests/                20 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

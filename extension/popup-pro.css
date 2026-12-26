@@ -303,3 +303,8 @@ button.chip:hover { background: rgba(249, 171, 0, 0.15); border-color: #f9ab00; 
   cursor: pointer;
 }
 .nodes-role:hover { border-color: var(--accent); color: var(--accent); }
+
+/* v0.3.0 Pass 4: tier badges + live thermal pill (popup-nodes.js buildRow) */
+.nodes-tier { font-size: 10px; letter-spacing: 0.2px; }
+.nodes-temp { font-family: monospace; font-size: 10px; }
+.nodes-temp-hot { border-color: #dc2626; color: #dc2626; background: rgba(220, 38, 38, 0.08); }

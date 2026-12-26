@@ -5,7 +5,7 @@
  * dependencies (node:http, node:crypto, node:fs/promises, node:child_process).
  *   - Multi-node capability registry (runner/node-registry.mjs): GET/POST /nodes
  *     for local + LAN/Tailscale workers, deterministic selectNodeForRole() routing
- *     with locked-vs-dynamic role locks and slotsIdle concurrency caps.
+ *     with role locks, slotsIdle caps and the Pass-4 ZK peer handshake (zk-peer-auth.mjs).
  *   - HMAC-SHA256 X-Truncador-Sig over `${ts}.${method}.${path}.${body}` with a
  *     ≤60s replay window and timingSafeEqual comparison.
  *   - Append-only audit.jsonl (rotates at 5 MB → audit.1.jsonl; last 50 events in RAM).
@@ -24,7 +24,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createGate } from "./sentinel-gate.mjs";
 import { createSessionDeck } from "./session-deck.mjs";
 import { createShelveManager } from "./shelve-manager.mjs";
-import { createNodeRegistry } from "./node-registry.mjs";
+import { createNodeRegistry, createGpuTempReader } from "./node-registry.mjs";
+import { createZkPeerAuth } from "./zk-peer-auth.mjs"; // v0.3.0 Pass 4: Schnorr/Fiat-Shamir peer handshake
 import { createSandboxHandler } from "./sandbox-runner.mjs"; // v0.3.0 Pass 2: rootless podman sandbox
 import { createObserverHandler } from "./observer-probe.mjs"; // v0.3.0 Pass 2: visual assertion probe
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS } from "./audit-log.mjs";
@@ -143,6 +144,7 @@ export function createRunner(opts = {}) {
   const sessions = createSessionDeck({ spawnImpl: opts.spawnImpl }); // v0.2.3 multi-session deck
   const shelve = createShelveManager({ dir: opts.shelveDir, execImpl: opts.execImpl }); // Pass 2 pause & resume
   const nodes = createNodeRegistry(opts.nodeRegistry || {}); // v0.3.0 capability handshake
+  const zkAuth = createZkPeerAuth(); // v0.3.0 Pass 4: ZK peer challenges + session tokens
   const sandboxHandler = createSandboxHandler({ audit, runtime: opts.sandboxRuntime, execImpl: opts.sandboxExec });
   const observerHandler = createObserverHandler({ registry: nodes, audit, secret: opts.secret, fetchImpl: opts.fetchImpl });
 
@@ -191,16 +193,17 @@ export function createRunner(opts = {}) {
         return send(res, 401, { error: "BAD_SIGNATURE" });
       }
       if (req.method === "GET" && url.pathname === "/health") {
-        return send(res, 200, { ok: true, version: RUNNER_VERSION, model: process.env.TRUNCADOR_MODEL || "" });
+        return send(res, 200, { ok: true, version: RUNNER_VERSION, model: process.env.TRUNCADOR_MODEL || "", gpuTempC: opts.gpuTempReader ? opts.gpuTempReader() : null });
       }
       if (req.method === "GET" && url.pathname === "/audit") return send(res, 200, { events: audit.recent() });
       if (req.method === "GET" && url.pathname === "/nodes") { // v0.3.0 capability handshake
         const fresh = url.searchParams.get("probe") !== "0"; // ?probe=0 lists without re-probing peers
         return send(res, 200, { nodes: fresh ? await nodes.probePeers() : nodes.list() });
       }
-      if (req.method === "POST" && url.pathname === "/nodes") { // register / heartbeat / role-lock update
+      if (req.method === "POST" && url.pathname.startsWith("/nodes")) { // register / heartbeat / zk handshake
         let payload = {};
         try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        if (url.pathname !== "/nodes") { const out = await zkAuth.handle(url.pathname, payload); return send(res, out.status, out.body); }
         try {
           const action = String(payload.action || "register");
           if (action === "remove") {
@@ -331,7 +334,7 @@ export function createRunner(opts = {}) {
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
-  const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT) });
+  const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT), gpuTempReader: createGpuTempReader() });
   await runner.listen();
   console.log(`truncador-runner v${RUNNER_VERSION} listening on http://${DEFAULT_HOST}:${runner.port}`);
   console.log(`TRUNCADOR_SECRET=${runner.secret}`);

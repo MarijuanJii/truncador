@@ -41,6 +41,23 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 # reload — or keep Mode A here and run Mode B on a second rig.
 ```
 
+### Host / Sidecar tiers & thermal failover (v0.3.0 Pass 4)
+
+Three scaling tiers, one fleet view — 👑 **Host** is the machine running the
+runner (127.0.0.1:4815); 🛰️ **Sidecars** are peer boxes on your LAN/Tailscale
+mesh that register over a Schnorr/Fiat-Shamir ZK handshake (RFC 3526 Grp 14:
+`POST /nodes/zk-challenge` → sign → `POST /nodes/zk-verify` → 5-min token).
+
+| Tier | Rig | What runs there |
+|---|---|---|
+| 👑 Host | This dev machine | Runner daemon + llama-server (Architect / Workhorse) |
+| 🛰️ Sidecar | One second GPU box | `TRUNCADOR_NODES` peer; Verifier / Scout roles |
+| 🛰️ Fleet | 2+ sidecars | `selectNodeForRole()` fans out; single-slot boxes stay sequential |
+
+- **Thermal watchdog**: any node reporting `gpuTempC` above 82 °C is routed
+  around automatically (`fallbackReason: "thermal_throttle"`); doctor and the
+  popup flag hot nodes with ⚠️ instead of cooking them.
+
 ---
 
 ## Recipe 1 — Solo: RTX 4070 Ti 12GB + Frontier Cloud Architect

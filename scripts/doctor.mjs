@@ -4,8 +4,10 @@
  * v0.3.0-dev Pass 1: checks the whole local AI stack in well under ~1.5s and
  * prints a ✅ / ⚠️ / ❌ checklist with copy-pasteable fix commands:
  *   - runner daemon (127.0.0.1:4815): signed /health + /nodes capability registry
+ *     with 👑 host / 🛰️ sidecar tier badges and ⚠️ thermal flags above 82°C
  *   - llama-server (127.0.0.1:8081): /health + /props total_slots headroom
- *   - GPU via nvidia-smi (name, temp, free/total VRAM) — skipped w/o NVIDIA
+ *   - GPU via nvidia-smi (name, temp, free/total VRAM) — skipped w/o NVIDIA;
+ *     any reading above the 82°C throttle ceiling downgrades the check to ⚠️
  *   - sandbox readiness (podman/docker for --network=none) + Tailscale mesh
  *   - opencode.json provider timeout vs single-slot reality (<1800000ms → warn)
  * Zero runtime npm dependencies (node: built-ins only). Usage:
@@ -18,6 +20,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { signRequest, RUNNER_VERSION } from "../runner/truncador-runner.mjs";
+import { isThrottled, DEFAULT_MAX_TEMP_C } from "../runner/node-registry.mjs";
 
 export const RUNNER_URL = process.env.TRUNCADOR_RUNNER_URL || "http://127.0.0.1:4815";
 export const LLAMA_URL = process.env.TRUNCADOR_LLAMA_URL || "http://127.0.0.1:8081";
@@ -79,14 +82,19 @@ export async function checkRunner() {
     const health = await runnerGet(secret, "/health");
     const stale = health.version !== RUNNER_VERSION;
     let fleetNote = "";
+    let hotCount = 0;
     try {
       const { nodes } = await runnerGet(secret, "/nodes?probe=0");
       const online = nodes.filter((n) => n.status === "online");
       const idle = online.reduce((sum, n) => sum + n.slotsIdle, 0);
-      fleetNote = `; ${online.length}/${nodes.length} node(s) online, ${idle} idle slot(s)`;
+      hotCount = online.filter(isThrottled).length;
+      // 👑 host = this machine, 🛰️ sidecar = peer box; ⚠️ marks nodes over the temp ceiling.
+      const badges = nodes.map((n) => `${n.tier === "host" ? "👑" : "🛰️"} ${n.id}${isThrottled(n) ? "⚠️" : ""}`);
+      fleetNote = `; ${online.length}/${nodes.length} node(s) online, ${idle} idle slot(s): ${badges.join(", ")}`;
     } catch (err) { fleetNote = "; /nodes unavailable"; }
-    return { name: "runner daemon", status: stale ? "warn" : "ok",
-      detail: `v${health.version} at ${RUNNER_URL}${fleetNote}${stale ? ` (repo is v${RUNNER_VERSION})` : ""}`,
+    const thermal = hotCount > 0 ? ` — ⚠️ ${hotCount} node(s) above ${DEFAULT_MAX_TEMP_C}°C, routing around them` : "";
+    return { name: "runner daemon", status: stale || hotCount > 0 ? "warn" : "ok",
+      detail: `v${health.version} at ${RUNNER_URL}${fleetNote}${stale ? ` (repo is v${RUNNER_VERSION})` : ""}${thermal}`,
       fix: stale ? "restart the runner from this checkout: npm run runner" : undefined };
   } catch (err) {
     return { name: "runner daemon", status: "fail", detail: `unreachable at ${RUNNER_URL}: ${err.message}`,
@@ -121,10 +129,18 @@ export async function checkGpu() {
       detail: missing ? "no NVIDIA GPU / nvidia-smi not found — CPU-only mode" : res.out.split("\n")[0] };
   }
   const lines = res.out.split("\n").filter(Boolean);
+  let hottest = -Infinity;
   const detail = lines.map((l) => {
     const [name, temp, freeMiB, totalMiB] = l.split(",").map((s) => s.trim());
+    const t = Number(temp);
+    if (Number.isFinite(t)) hottest = Math.max(hottest, t);
     return `${name} ${temp}°C, ${freeMiB}/${totalMiB} MiB VRAM free`;
   }).join("; ");
+  if (hottest > DEFAULT_MAX_TEMP_C) {
+    return { name: "GPU (nvidia-smi)", status: "warn",
+      detail: `${detail} — ⚠️ above the ${DEFAULT_MAX_TEMP_C}°C throttle ceiling`,
+      fix: "improve cooling / cut workload; the registry routes around hot nodes automatically" };
+  }
   return { name: "GPU (nvidia-smi)", status: "ok", detail };
 }
 

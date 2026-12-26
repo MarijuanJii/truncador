@@ -219,7 +219,7 @@ test("every nodes.* / hint.nodes* key the panel uses exists in all ten locale bu
     ...src.matchAll(/"nodes\.[a-z][A-Za-z]*"/g),
     ...src.matchAll(/"hint\.nodes[A-Z][A-Za-z]*"/g),
   ].map((m) => m[0].slice(1, -1)))].sort();
-  assert.equal(used.length, 12); // the twelve keys Pass 3 added
+  assert.equal(used.length, 16); // twelve Pass-3 keys + four Pass-4 tier/thermal keys
   for (const lang of ["en", "zh-CN", "zh-TW", "es", "ru", "ja", "ko", "de", "fr", "pt-BR"]) {
     const bundle = req(`../extension/locales/${lang}.json`);
     for (const key of used) assert.ok(key in bundle, `${lang}.json missing ${key}`);

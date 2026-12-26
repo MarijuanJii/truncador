@@ -3,7 +3,7 @@
  *
  * Run with: node --test tests/i18n.test.js
  * Covers the 10-language localization pack: every bundle parses with the
- * exact 347-key English key set, {{var}} placeholders and [!DIRECTIVE]
+ * exact 359-key English key set, {{var}} placeholders and [!DIRECTIVE]
  * tokens are preserved per key, Alt+Shift+K survives translation, no value
  * is empty; normalizeLang maps browser tags onto SUPPORTED_LANGS; the popup
  * switcher lists all ten native labels and is wired into popup.html before
@@ -57,11 +57,11 @@ test("SUPPORTED_LANGS lists exactly the ten shipped languages", () => {
   for (const l of LANGS) assert.ok(existsSync(join(LOCALES, `${l}.json`)), `locales/${l}.json missing`);
 });
 
-test("every bundle has the exact 347-key English key set", () => {
-  assert.equal(enKeys.length, 347);
+test("every bundle has the exact 359-key English key set", () => {
+  assert.equal(enKeys.length, 359);
   for (const l of LANGS) {
     const keys = Object.keys(load(l));
-    assert.equal(keys.length, 347, `${l} has ${keys.length} keys`);
+    assert.equal(keys.length, 359, `${l} has ${keys.length} keys`);
     assert.deepEqual([...keys].sort(), [...enKeys].sort(), `${l} key set differs from en`);
   }
 });

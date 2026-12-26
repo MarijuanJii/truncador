@@ -345,5 +345,17 @@
   "hint.copilotAsk": "先回答 2 個簡短問題，再連同你的答案一起執行。",
   "hint.stopRunner": "停止本機 runner（POST /shutdown）；下次輪詢時狀態標籤會變為 Runner: Off。",
   "hint.copyStartCmd": "複製啟動 runner 的終端機指令，方便貼到任何地方。",
-  "hint.startRunner": "嘗試直接啟動 runner；若瀏覽器封鎖，則改為複製啟動指令。"
+  "hint.startRunner": "嘗試直接啟動 runner；若瀏覽器封鎖，則改為複製啟動指令。",
+  "nodes.title": "節點叢集",
+  "nodes.locked": "🔒 鎖定",
+  "nodes.dynamic": "🔄 動態",
+  "nodes.online": "🟢 線上",
+  "nodes.offline": "🔴 離線",
+  "nodes.sandboxReady": "🧪 沙箱就緒",
+  "nodes.refresh": "重新整理",
+  "nodes.unreachable": "無法連線 Runner——節點列表不可用。",
+  "hint.nodesRefresh": "立即重新偵測所有節點並更新健康徽章。",
+  "hint.nodesToggle": "在此節點的 🔒 鎖定（僅其固定角色在此執行）與 🔄 動態（任何角色都可在此執行）之間切換。",
+  "hint.nodesHealth": "🟢 線上：Runner 在偵測視窗內存取了該節點的 /health。🔴 離線：未能存取。",
+  "hint.nodesSandbox": "偵測到 Podman 或 Docker——Saboteur 以 --network=none 隔離執行。"
 }

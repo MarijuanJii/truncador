@@ -6,9 +6,11 @@
 
 # Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-**v0.2.3-dev** — local-first context compression, secret redaction, and QA
-gating for long AI coding sessions. Zero runtime npm dependencies: Node
-built-ins in the runner, browser Web APIs in the extension, nothing else.
+**v0.3.0-dev** — local-first context compression, secret redaction, and QA
+gating for long AI coding sessions — now with a multi-node cluster registry,
+🔒 Locked / 🔄 Dynamic role routing, and a rootless `--network=none` Saboteur
+sandbox. Zero runtime npm dependencies: Node built-ins in the runner, browser
+Web APIs in the extension, nothing else.
 
 Truncador survives the death of context windows. It compresses rolling project
 state into redacted checkpoints, produces one-click handoffs between a **Cloud
@@ -96,7 +98,7 @@ one tab away in Pro mode but are always one click from Simple:
 | **Deep Save** | Pro → Checkpoints | Full structured Deep Save schema (≤1,200 tokens, redacted): dirty files, last command, uncommitted diff, test status, next step. |
 | **Chunk & Send** | Pro → Bridge / chunker | Splits over-budget payloads into labeled `[CHUNK i/N]` pieces — `manual` (step through) or `auto` (sequenced sends with delay + kill-switch cancel hook). |
 
-## v0.2.3-dev cheat-sheet
+## Cheat-sheet
 
 ### Wire directives (always English, any UI language)
 
@@ -160,6 +162,32 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
   consecutively trips **2-Turn Escalation**: the run halts with
   `ESCALATION_REQUIRED` instead of burning a third turn.
 
+### Node cluster (v0.3.0-dev)
+
+`runner/node-registry.mjs` turns one rig into a fleet view: peers come from
+`TRUNCADOR_NODES` (JSON array or comma-separated URLs) or
+`~/.config/truncador/nodes.json`, and every node is probed over the wire
+(`GET /health` + llama-server `/props` → GPU model, VRAM MiB, idle/total slots).
+
+- **`GET /nodes` / `POST /nodes`** (register · heartbeat · remove) on the
+  runner, HMAC-signed like every other endpoint; changes broadcast over SSE
+  (`event: nodes`).
+- **🔒 Locked vs 🔄 Dynamic role routing**: `selectNodeForRole()` is
+  deterministic — locked specialists win over dynamic fallbacks, ties break on
+  more idle slots then id. One click in the popup's **Node Cluster** panel
+  (`extension/popup-nodes.js`, Pro → Bridge) flips a node between the two modes.
+- **Saboteur sandbox** (`runner/sandbox-runner.mjs`): bounded test batches run
+  in a throwaway rootless Podman container (Docker fallback) — read-only repo
+  mount, tmpfs scratch, `--network=none --memory=512m --cpus=1`, ≤30s cap. No
+  runtime → `sandbox_unavailable`; never an unsandboxed host fallback.
+- **Observer visual probe** (`runner/observer-probe.mjs`): a screenshot
+  (≤4 MB) becomes a ≤180-token `{pass, summary, issues[]}` verdict routed to
+  whichever node advertises the `observer` role.
+- **`node scripts/doctor.mjs`** — one-click ✅/⚠️/❌ stack check (runner,
+  llama-server slot headroom, GPU, sandbox readiness, provider timeouts) in
+  ~1.5s; **`npm run bump -- <semver>`** moves all five versioned files in
+  lockstep and the audit re-checks the same lockstep every release.
+
 ## Speed vs. Rigor — pick your dial
 
 | Dial | Rigorous (default) | Fast prototyping |
@@ -189,12 +217,15 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Scaling vision (v0.2.3-dev → v0.5.0)
+## Scaling vision (v0.3.0-dev → v0.5.0)
 
 - **v0.2.3-dev** — Away Mode: cwd-locked stdin adapters, Auto-KV Reset,
   Diff-Hash Loop Breaker, Atomic WIP Commits, ⏸ Pause & Shelve → ▶ Resume,
   VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook approvals.
-- **v0.3.0** — Mismatched multi-GPU rigs: port/role pinning via
+- **v0.3.0-dev** *(current)* — Multi-node cluster registry with 🔒 Locked /
+  🔄 Dynamic role routing and the popup Node Cluster panel; rootless
+  `--network=none` Saboteur sandbox; Observer visual probe; `doctor.mjs` +
+  `bump-version.mjs`. Next: mismatched multi-GPU rigs — port/role pinning via
   `CUDA_VISIBLE_DEVICES`, <10 KB JSON diffs, zero PCIe tensor splitting.
 - **v0.4.0** — Squads: hierarchical 4–6 node federation, role
   promotion/rebalancing, conditional `[!RACE: n=2]`, `DRAINING_NODE` ⏸

@@ -345,5 +345,17 @@
   "hint.copilotAsk": "先に 2 つの簡単な質問に答え、その回答を含めて実行します。",
   "hint.stopRunner": "ローカルランナーを停止します（POST /shutdown）。次のポーリングでピルは「ランナー: オフ」に変わります。",
   "hint.copyStartCmd": "ランナーを起動するターミナルコマンドをコピーし、どこでも貼り付けられるようにします。",
-  "hint.startRunner": "ランナーの直接起動を試みます。ブラウザがブロックする場合は、代わりに起動コマンドをコピーします。"
+  "hint.startRunner": "ランナーの直接起動を試みます。ブラウザがブロックする場合は、代わりに起動コマンドをコピーします。",
+  "nodes.title": "ノードクラスタ",
+  "nodes.locked": "🔒 ロック済み",
+  "nodes.dynamic": "🔄 ダイナミック",
+  "nodes.online": "🟢 オンライン",
+  "nodes.offline": "🔴 オフライン",
+  "nodes.sandboxReady": "🧪 サンドボックス準備完了",
+  "nodes.refresh": "更新",
+  "nodes.unreachable": "Runner に接続できません — ノード一覧を利用できません。",
+  "hint.nodesRefresh": "すべてのノードを今すぐ再プローブし、ヘルスバッジを更新します。",
+  "hint.nodesToggle": "このノードを 🔒 ロック済み（固定されたロールのみがここで実行）と 🔄 ダイナミック（どのロールでもここで実行可能）の間で切り替えます。",
+  "hint.nodesHealth": "🟢 オンライン: Runner がプローブウィンドウ内にこのノードの /health に到達しました。🔴 オフライン: 到達しませんでした。",
+  "hint.nodesSandbox": "Podman または Docker を検出 — Saboteur は --network=none で隔離実行されます。"
 }

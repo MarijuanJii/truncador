@@ -345,5 +345,17 @@
   "hint.copilotAsk": "Répondez d'abord à 2 questions rapides, puis exécutez avec vos réponses incluses.",
   "hint.stopRunner": "Arrête le runner local (POST /shutdown) ; la pastille passe à Runner : Désactivé au prochain cycle.",
   "hint.copyStartCmd": "Copiez la commande terminal qui démarre le runner pour la coller n'importe où.",
-  "hint.startRunner": "Tente de démarrer directement le runner ; si le navigateur le bloque, la commande de démarrage est copiée à la place."
+  "hint.startRunner": "Tente de démarrer directement le runner ; si le navigateur le bloque, la commande de démarrage est copiée à la place.",
+  "nodes.title": "Cluster de nœuds",
+  "nodes.locked": "🔒 Verrouillé",
+  "nodes.dynamic": "🔄 Dynamique",
+  "nodes.online": "🟢 En ligne",
+  "nodes.offline": "🔴 Hors ligne",
+  "nodes.sandboxReady": "🧪 Sandbox prête",
+  "nodes.refresh": "Actualiser",
+  "nodes.unreachable": "Runner inaccessible — liste des nœuds indisponible.",
+  "hint.nodesRefresh": "Sonder à nouveau tous les nœuds maintenant et actualiser les badges d'état.",
+  "hint.nodesToggle": "Basculer ce nœud entre 🔒 Verrouillé (seuls ses rôles épinglés s'exécutent ici) et 🔄 Dynamique (tout rôle peut s'exécuter ici).",
+  "hint.nodesHealth": "🟢 En ligne : le runner a atteint le /health de ce nœud dans la fenêtre de sonde. 🔴 Hors ligne : il ne l'a pas atteint.",
+  "hint.nodesSandbox": "Podman ou Docker détecté — Saboteur s'exécute isolé avec --network=none."
 }

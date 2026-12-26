@@ -277,3 +277,29 @@ button.chip:hover { background: rgba(249, 171, 0, 0.15); border-color: #f9ab00; 
 .note-preview { margin-top: 6px; padding: 6px 8px; border: 1px dashed var(--border); border-radius: 8px; }
 .note-drawer, .note-preview { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 .note-editor { margin-top: 6px; }
+
+/* v0.3.0 Pass 3: Node Cluster panel (popup-nodes.js) */
+.nodes-title { color: var(--text); font-size: 12px; font-weight: 600; }
+.nodes-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.nodes-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.nodes-name { color: var(--text); font-size: 12px; font-weight: 600; }
+.nodes-meta { color: var(--muted); font-family: monospace; font-size: 11px; overflow-wrap: anywhere; }
+.nodes-role {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+.nodes-role:hover { border-color: var(--accent); color: var(--accent); }

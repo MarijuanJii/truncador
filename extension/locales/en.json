@@ -345,5 +345,17 @@
   "hint.copilotAsk": "Answer 2 quick questions first, then run with your answers included.",
   "hint.stopRunner": "Stop the local runner (POST /shutdown); the pill flips to Runner: Off on the next poll.",
   "hint.copyStartCmd": "Copy the terminal command that starts the runner so you can paste it anywhere.",
-  "hint.startRunner": "Try to start the runner directly; if the browser blocks it, the start command is copied instead."
+  "hint.startRunner": "Try to start the runner directly; if the browser blocks it, the start command is copied instead.",
+  "nodes.title": "Node Cluster",
+  "nodes.locked": "🔒 Locked",
+  "nodes.dynamic": "🔄 Dynamic",
+  "nodes.online": "🟢 Online",
+  "nodes.offline": "🔴 Offline",
+  "nodes.sandboxReady": "🧪 Sandbox ready",
+  "nodes.refresh": "Refresh",
+  "nodes.unreachable": "Runner unreachable — node list unavailable.",
+  "hint.nodesRefresh": "Re-probe every node now and refresh the health badges.",
+  "hint.nodesToggle": "Switch this node between 🔒 Locked (only its pinned roles run here) and 🔄 Dynamic (any role may run here).",
+  "hint.nodesHealth": "🟢 Online: the runner reached this node's /health inside the probe window. 🔴 Offline: it did not.",
+  "hint.nodesSandbox": "Podman or Docker detected — Saboteur runs isolated with --network=none."
 }

@@ -1,9 +1,9 @@
 # Truncador — Recipes
 
-Hands-on setups from a solo desk to a friend-group compute squad. Recipes 1
-and the build/test workflow are **live v0.2.3-dev**; Recipes 2–5 mix live
-pieces with clearly-marked roadmap blueprints (v0.3.0 → v0.5.0, see
-[ARCHITECTURE.md](ARCHITECTURE.md)).
+Hands-on setups from a solo desk to a friend-group compute squad. Recipes 1–2
+and the build/test workflow are **live v0.3.0-dev** (node cluster, role
+routing, sandbox included); Recipes 3–5 mix live pieces with clearly-marked
+roadmap blueprints (v0.4.0 → v0.5.0, see [ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ---
 
@@ -45,7 +45,7 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 ## Recipe 1 — Solo: RTX 4070 Ti 12GB + Frontier Cloud Architect
 
-**Live today (v0.2.3-dev).** The reference setup: a local Workhorse on an
+**Live today (v0.3.0-dev).** The reference setup: a local Workhorse on an
 RTX 4070 Ti, a frontier cloud model as Architect, Truncador gluing them.
 
 ### Hardware & roles
@@ -60,9 +60,10 @@ RTX 4070 Ti, a frontier cloud model as Architect, Truncador gluing them.
 ```sh
 # 1. Clone and verify the repo is green before touching anything
 cd truncador
-node --test tests/          # 12 test files: redactor+tiers, protocol v0.2.1/v0.2.2,
-                            # fence-sanitizer, dock, chunker, checkpoints, hints,
-                            # override-hud, runner, bridge-session
+node --test tests/          # 19 test files: redactor+tiers, protocol v0.2.1/v0.2.2,
+                            # fence-sanitizer, dock, chunker, checkpoints, hints, i18n,
+                            # override-hud, runner, bridge-session, node-registry-doctor,
+                            # sandbox-observer-bump, popup-nodes, cartographer-shelve, …
 node scripts/audit.mjs      # LOC ceiling, no dynamic HTML sinks, locale parity, icon wiring
 
 # 2. Build both browser targets
@@ -102,12 +103,36 @@ node runner/truncador-runner.mjs
 
 ## Recipe 2 — Mismatched multi-GPU rig (mining-riser friendly)
 
-**Blueprint v0.3.0** (port/role pinning design is in ARCHITECTURE.md §10; the
-pieces below are live, federation glue is not yet shipped).
+**v0.3.0-dev live core + blueprint tail.** The node registry, 🔒 Locked /
+🔄 Dynamic role routing and the `--network=none` Saboteur sandbox are live
+(ARCHITECTURE.md §10); port/role pinning via `CUDA_VISIBLE_DEVICES` (§11) is
+the remaining blueprint — federation glue is not yet shipped.
 
 **Rig:** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (x4 riser) + GTX 1060 6GB
 (x1 riser). Three different VRAM classes, three PCIe lane widths — the point
 is that Truncador treats them as *three nodes*, not one GPU.
+
+### Live node cluster (v0.3.0-dev)
+
+Peers come from `TRUNCADOR_NODES` (JSON array or comma-separated URLs) or
+`~/.config/truncador/nodes.json`, are probed over the wire (`GET /health` +
+llama-server `/props`), and are served by the runner on `GET /nodes`:
+
+```json
+[
+  { "id": "rig-main", "url": "http://127.0.0.1:4815",
+    "roles": ["workhorse"], "roleMode": "locked" },
+  { "id": "rig-3060", "url": "http://192.168.1.40:4815",
+    "roles": ["verifier", "observer"], "roleMode": "dynamic", "sandbox": "podman" }
+]
+```
+
+`selectNodeForRole()` then routes deterministically: online nodes offering the
+role with idle slots, locked specialists before dynamic fallbacks, ties broken
+on more idle slots then id. Flip any node between 🔒 Locked and 🔄 Dynamic in
+the popup's **Node Cluster** panel (Pro → Bridge), register/remove peers via
+HMAC-signed `POST /nodes`, and sanity-check the whole stack with
+`node scripts/doctor.mjs`.
 
 ### Role pinning via `CUDA_VISIBLE_DEVICES`
 
@@ -207,7 +232,7 @@ rented spot GPUs), one Squad with fair accounting.
 
 ### Squad formation
 
-- Hierarchical 4–6 node Squad (ARCHITECTURE.md §11): one Architect (whoever has
+- Hierarchical 4–6 node Squad (ARCHITECTURE.md §12): one Architect (whoever has
   the frontier subscription), Workhorse/Distiller replicated across rigs, one
   shared Sentinel. Role promotion when a node fails: a clean-Distiller gets
   promoted to Workhorse for the session.
@@ -229,7 +254,7 @@ Rented spot GPUs are untrusted by default. Two mechanisms contain them:
 ### Shadow Architect crash failover (v0.5.0)
 
 Mid-session, the Architect's machine dies. The standby takes over with zero
-re-typing (ARCHITECTURE.md §12):
+re-typing (ARCHITECTURE.md §13):
 
 1. Standby holds a signed `#shadow=` invite and has been syncing <10 KB
    encrypted JSON deltas on a 30s heartbeat lease.
@@ -247,7 +272,7 @@ Even friends need guardrails: Room Policy Manifest (`minContextTokens`,
 `localOnly`), Rookie Probation for new rigs, Ed25519 + fingerprint bans for the
 one laptop that keeps corrupting diffs, and opt-in INPUT_LEASE if you ever let
 someone drive your keyboard remotely (PID focus lock, ghost cursor,
-HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder: ARCHITECTURE.md §14.
+HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder: ARCHITECTURE.md §15.
 
 ---
 

@@ -1,10 +1,10 @@
 # Truncador — Architecture
 
-**v0.2.3-dev** design reference. Every component below obeys the two hard
+**v0.3.0-dev** design reference. Every component below obeys the two hard
 constraints of this codebase: **≤350 LOC per file** (enforced by
 `scripts/audit.mjs`) and **zero runtime npm dependencies** (Node built-ins +
 browser Web APIs only). Roadmap sections are forward-looking blueprints; the
-v0.2.3-dev core is fully implemented and tested in `tests/`.
+v0.3.0-dev core is fully implemented and tested in `tests/`.
 
 ## 1. The 6-role autonomous stack
 
@@ -188,7 +188,42 @@ On the runner side, `runner/session-deck.mjs` owns the sessions:
 The slash-command bar is bound to the active `sessionId`; bridge health is
 polled every 5 s. Tests: `tests/bridge-session.test.js`.
 
-## 10. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
+## 10. Node cluster & role routing (v0.3.0-dev)
+
+Live core in `runner/node-registry.mjs`: one rig becomes a fleet view without
+pretending to be one big GPU.
+
+- **Peer discovery**: `TRUNCADOR_NODES` env (JSON array or comma-separated
+  URLs) merged with `~/.config/truncador/nodes.json`; `probeNode()` hits each
+  peer's `GET /health` plus llama-server `/props` → status (`online`/`offline`),
+  GPU model, VRAM MiB, `slotsTotal`/`slotsIdle`.
+- **Endpoints**: `GET /nodes` and `POST /nodes` (register · heartbeat · remove)
+  on the runner — same HMAC scheme as §6; every mutation broadcasts over SSE
+  (`event: nodes`).
+- **Deterministic role router** `selectNodeForRole(role)`: online nodes offering
+  the role with idle slots; `roleMode: "locked"` specialists win over
+  `"dynamic"` fallbacks, ties break on more `slotsIdle` then id — the same
+  fleet always routes the same. `{ acquire: true }` reserves a slot
+  (`max_subagents = total_slots`, single-slot llama-server aware).
+- **Popup control**: `extension/popup-nodes.js` (Pro → Bridge) renders live
+  health badges and flips a node between 🔒 Locked and 🔄 Dynamic with one
+  click — built strictly with `createElement` + `textContent`.
+
+### Saboteur sandbox & Observer probe
+
+- **`runner/sandbox-runner.mjs`**: bounded test batches run in a throwaway
+  rootless Podman container (Docker fallback) — read-only repo mount, tmpfs
+  scratch, `--network=none --memory=512m --cpus=1`, ≤30s wall cap. No runtime
+  present → `sandbox_unavailable`; there is never an unsandboxed host fallback.
+- **`runner/observer-probe.mjs`**: a screenshot (≤4 MB) becomes a ≤180-token
+  `{pass, summary, issues[]}` verdict, routed to whichever node advertises the
+  `observer` role via `selectNodeForRole()`.
+- **Tooling**: `scripts/doctor.mjs` prints a ✅/⚠️/❌ stack checklist (runner,
+  llama-server slot headroom, GPU, sandbox readiness) in ~1.5s;
+  `scripts/bump-version.mjs` moves all five versioned files in lockstep and
+  the audit re-checks that lockstep on every run.
+
+## 11. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
 
 The design goal: heterogeneous GPUs (e.g., RTX 4070 Ti + RTX 3060 + GTX 1060
 6GB on x1/x4 mining-riser lanes) join one Squad **without** pretending to be
@@ -203,7 +238,7 @@ one big GPU.
   and chunker behavior; the Dispatcher's HardwareFit factor routes steps to
   nodes that fit them whole.
 
-## 11. Squads & federation (v0.4.0)
+## 12. Squads & federation (v0.4.0)
 
 - **Hierarchical 4–6 node Squads**: one Architect per Squad, Workhorse/Distiller
   roles replicated, Sentinel shared. Role promotion on failure (a Distiller can
@@ -216,7 +251,7 @@ one big GPU.
   in-flight step, then publishes a live countdown ETA while the Dispatcher
   re-scores the queue around it. No preemption, no orphaned steps.
 
-## 12. Shadow Architect (v0.4.0–v0.5.0) — crash failover
+## 13. Shadow Architect (v0.4.0–v0.5.0) — crash failover
 
 A standby node can take over an Architect session without losing context:
 
@@ -233,7 +268,7 @@ A standby node can take over an Architect session without losing context:
    returns, it reclaims with priority — the shadow drains like any
    `DRAINING_NODE`.
 
-## 13. Signaling & receipts (v0.5.0)
+## 14. Signaling & receipts (v0.5.0)
 
 - **$0 signaling**: P2P first, Tailscale fallback, Cloudflare Worker as last
   resort — coordination never requires paid infrastructure.
@@ -241,7 +276,7 @@ A standby node can take over an Architect session without losing context:
   receipts for every dispatched step; a Squad can prove a step ran without
   trusting any single node's word.
 
-## 14. Security, moderation & the unified PWA (`/deck` + `/arena`)
+## 15. Security, moderation & the unified PWA (`/deck` + `/arena`)
 
 One PWA, two surfaces: **/deck** (Fleet Command Deck — operate your Squads)
 and **/arena** (per-role leaderboards and match view).
@@ -284,14 +319,15 @@ Save ticker** — celebrating the step that unblocked the queue or caught a
 Saboteur crash. Sentinels are excluded from MVP scoring by design: the referee
 doesn't compete.
 
-## 15. File map (v0.2.3-dev)
+## 16. File map (v0.3.0-dev)
 
 ```
-extension/            MV3 extension (popup, bridge, protocol, redactor, chunker, HUD…)
+extension/            MV3 extension (popup, bridge, popup-nodes, protocol, redactor…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
-runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs (127.0.0.1:4815)
-scripts/              audit.mjs, build-chromium.mjs, build-firefox.mjs
-tests/                12 test files — node --test tests/
+runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
+                      + node-registry.mjs + sandbox-runner.mjs + observer-probe.mjs (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs
+tests/                19 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

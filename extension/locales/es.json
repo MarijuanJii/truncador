@@ -345,5 +345,17 @@
   "hint.copilotAsk": "Responde primero 2 preguntas breves y luego ejecuta incluyendo tus respuestas.",
   "hint.stopRunner": "Detén el runner local (POST /shutdown); la etiqueta cambia a Runner: Off en la próxima consulta.",
   "hint.copyStartCmd": "Copia el comando de terminal que inicia el runner para pegarlo donde quieras.",
-  "hint.startRunner": "Intenta iniciar el runner directamente; si el navegador lo bloquea, se copia el comando de inicio."
+  "hint.startRunner": "Intenta iniciar el runner directamente; si el navegador lo bloquea, se copia el comando de inicio.",
+  "nodes.title": "Clúster de nodos",
+  "nodes.locked": "🔒 Bloqueado",
+  "nodes.dynamic": "🔄 Dinámico",
+  "nodes.online": "🟢 En línea",
+  "nodes.offline": "🔴 Sin conexión",
+  "nodes.sandboxReady": "🧪 Sandbox lista",
+  "nodes.refresh": "Actualizar",
+  "nodes.unreachable": "Runner inaccesible: la lista de nodos no está disponible.",
+  "hint.nodesRefresh": "Vuelve a sondear todos los nodos ahora y actualiza las insignias de estado.",
+  "hint.nodesToggle": "Alterna este nodo entre 🔒 Bloqueado (solo sus roles fijos se ejecutan aquí) y 🔄 Dinámico (cualquier rol puede ejecutarse aquí).",
+  "hint.nodesHealth": "🟢 En línea: el runner alcanzó el /health de este nodo dentro de la ventana de sondeo. 🔴 Sin conexión: no lo alcanzó.",
+  "hint.nodesSandbox": "Podman o Docker detectado: Saboteur se ejecuta aislado con --network=none."
 }

@@ -345,5 +345,17 @@
   "hint.copilotAsk": "Zuerst 2 kurze Fragen beantworten, dann mit einbezogenen Antworten ausführen.",
   "hint.stopRunner": "Den lokalen Runner stoppen (POST /shutdown); die Pill wechselt bei der nächsten Abfrage zu Runner: Aus.",
   "hint.copyStartCmd": "Den Terminal-Befehl zum Starten des Runners kopieren, damit Sie ihn überall einfügen können.",
-  "hint.startRunner": "Versucht, den Runner direkt zu starten; wenn der Browser dies blockiert, wird stattdessen der Startbefehl kopiert."
+  "hint.startRunner": "Versucht, den Runner direkt zu starten; wenn der Browser dies blockiert, wird stattdessen der Startbefehl kopiert.",
+  "nodes.title": "Node-Cluster",
+  "nodes.locked": "🔒 Gesperrt",
+  "nodes.dynamic": "🔄 Dynamisch",
+  "nodes.online": "🟢 Online",
+  "nodes.offline": "🔴 Offline",
+  "nodes.sandboxReady": "🧪 Sandbox bereit",
+  "nodes.refresh": "Aktualisieren",
+  "nodes.unreachable": "Runner nicht erreichbar — Node-Liste nicht verfügbar.",
+  "hint.nodesRefresh": "Alle Nodes jetzt neu prüfen und die Status-Badges aktualisieren.",
+  "hint.nodesToggle": "Diesen Node zwischen 🔒 Gesperrt (nur seine festen Rollen laufen hier) und 🔄 Dynamisch (jede Rolle kann hier laufen) umschalten.",
+  "hint.nodesHealth": "🟢 Online: Der Runner hat den /health dieses Nodes im Prüfzeitraum erreicht. 🔴 Offline: nicht erreicht.",
+  "hint.nodesSandbox": "Podman oder Docker erkannt — Saboteur läuft isoliert mit --network=none."
 }

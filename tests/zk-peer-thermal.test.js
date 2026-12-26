@@ -1,7 +1,7 @@
 /**
  * Truncador — ZK peer handshake + thermal failover tests (tests/zk-peer-thermal.test.js)
- * v0.3.0-dev Pass 4: Schnorr/Fiat-Shamir sign/verify round-trips and rejections
- * (tampered s, wrong nonce/key, out-of-range s), the challenge→token factory flow
+ * v0.4.0-dev Pass 2A: Ed25519 sign/verify round-trips and rejections (tampered
+ * signature half, wrong nonce/key/timestamp, malformed hex), the challenge→token factory flow
  * with a fake clock (TTL expiry, single-use nonces, id/timestamp binding, token
  * lookup), HTTP-style handle() routing, host/sidecar tier classification, the
  * >82°C thermal failover semantics of selectNodeForRole (cool preferred; hot-only
@@ -23,19 +23,21 @@ import {
   DEFAULT_MAX_TEMP_C, NODE_TIERS,
 } from "../runner/node-registry.mjs";
 
-const HEX512 = /^[0-9a-f]{512}$/;
+const HEX88 = /^[0-9a-f]{88}$/; // Ed25519 SPKI DER (44 bytes)
+const HEX96 = /^[0-9a-f]{96}$/; // Ed25519 PKCS8 DER (48 bytes)
+const HEX64 = /^[0-9a-f]{64}$/; // one 32-byte signature half
 
-// --- Schnorr primitives (pure) ------------------------------------------------------------------
+// --- Ed25519 primitives (pure) -------------------------------------------------------------------
 
-test("generatePeerKeyPair yields zero-padded 512-hex keys and signs verifiable proofs", () => {
+test("generatePeerKeyPair yields DER-hex keys and signs verifiable proofs", () => {
   const kp = generatePeerKeyPair();
-  assert.match(kp.publicKey, HEX512);
-  assert.match(kp.secretKey, HEX512);
+  assert.match(kp.publicKey, HEX88);
+  assert.match(kp.secretKey, HEX96);
   const nonce = "ab".repeat(16); // 32 hex chars, like randomBytes(16)
   const ts = 1_700_000_000_000;
   const { R, s } = signChallenge(kp.secretKey, kp.publicKey, nonce, ts);
-  assert.match(R, HEX512);
-  assert.match(s, HEX512); // s < q ⇒ ≤512 hex, always padded
+  assert.match(R, HEX64);
+  assert.match(s, HEX64); // the 64-byte signature split into two 32-byte halves
   assert.equal(verifyChallengeProof(kp.publicKey, nonce, ts, R, s), true);
 });
 
@@ -45,13 +47,13 @@ test("tampered proofs are rejected: bad s, wrong nonce, wrong timestamp, wrong k
   const nonce = "cd".repeat(16);
   const ts = 1_700_000_000_001;
   const { R, s } = signChallenge(kp.secretKey, kp.publicKey, nonce, ts);
-  const tamperedS = (BigInt("0x" + s) + 1n).toString(16).padStart(512, "0");
+  const tamperedS = (BigInt("0x" + s) ^ 1n).toString(16).padStart(64, "0"); // flip one bit
   assert.equal(verifyChallengeProof(kp.publicKey, nonce, ts, R, tamperedS), false);
   assert.equal(verifyChallengeProof(kp.publicKey, "ee".repeat(16), ts, R, s), false); // wrong nonce
   assert.equal(verifyChallengeProof(kp.publicKey, nonce, ts + 1, R, s), false); // wrong timestamp
   assert.equal(verifyChallengeProof(other.publicKey, nonce, ts, R, s), false); // wrong key
   assert.equal(verifyChallengeProof(kp.publicKey, nonce, ts, "zz", s), false); // malformed hex
-  assert.equal(verifyChallengeProof(kp.publicKey, nonce, ts, R, "f".repeat(512)), false); // s ≥ q
+  assert.equal(verifyChallengeProof(kp.publicKey, nonce, ts, R, "f".repeat(64)), false); // bogus sig half
 });
 
 // --- Challenge → token factory (fake clock) ------------------------------------------------------

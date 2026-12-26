@@ -24,6 +24,9 @@
  *   7. Version lockstep: package.json, extension/manifest.json, popup.js,
  *      protocol.js and runner/truncador-runner.mjs all carry the identical
  *      version string (checked via scripts/bump-version.mjs findVersionDrift).
+ *   8. No shell escape hatches in runner/ or scripts/: zero spawn options that
+ *      turn on a shell interpreter, zero direct child-process exec sinks
+ *      (sink names assembled from fragments so this file never self-trips).
  * Exits non-zero on any violation.
  */
 
@@ -40,6 +43,10 @@ const LOCALE_CEILING = 450; // wrapped CJK/Cyrillic JSON may exceed the general 
 const DYNAMIC_HTML = new RegExp(
   ["inner" + "HTML", "outer" + "HTML", "insertAdjacent" + "HTML",
     "\\beval\\s*\\(", "new Func" + "tion"].join("|"),
+);
+// Same trick for the v0.4.0 shell-escape rule: fragments keep this file self-clean.
+const SHELL_SINK = new RegExp(
+  ["shell:" + "\\s*true", "child_process" + "\\.exec\\s*\\("].join("|"),
 );
 
 let failures = 0;
@@ -189,6 +196,21 @@ if (!drifts.length) {
   ok(`version lockstep: all 5 versioned files carry v${pkgVer}`);
 }
 
+// --- 8. No shell escape hatches in runner/ or scripts/ ---------------------------------
+let shellViolations = 0;
+for (const dir of ["runner", "scripts"]) {
+  for (const file of walk(join(ROOT, dir)).filter((f) => /\.(js|mjs)$/.test(f))) {
+    const text = stripComments(readFileSync(file, "utf8"));
+    text.split("\n").forEach((line, i) => {
+      if (SHELL_SINK.test(line)) {
+        shellViolations++;
+        fail(`${relative(ROOT, file)} (post-comment-strip line ${i + 1}): forbidden spawn/exec sink`);
+      }
+    });
+  }
+}
+if (!shellViolations) ok("no shell-interpreter spawns or direct exec sinks in runner/ or scripts/");
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icon wiring, hint keys, anti-golf, version lockstep.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks.");

@@ -5,7 +5,7 @@
  * friend's machine can plug into the host fleet as a sidecar (verifier /
  * observer / audio roles). The token is a bearer credential — it carries the
  * host URL, node id, a fresh ZK keypair and the runner secret — so treat it
- * like a password. Joining runs the Pass-4 Schnorr/Fiat-Shamir handshake
+ * like a password. Joining runs the Pass-2A Ed25519 handshake
  * (runner/zk-peer-auth.mjs): challenge → sign → verify → session token, then
  * registers via POST /nodes. Zero runtime npm dependencies. Usage:
  *   host : node scripts/invite.mjs [--host=http://127.0.0.1:4815]
@@ -76,7 +76,7 @@ async function postJson(baseUrl, secret, path, bodyObj, fetchImpl = globalThis.f
 }
 
 /**
- * Full join against a parsed invite payload: ZK challenge → Schnorr proof →
+ * Full join against a parsed invite payload: ZK challenge → Ed25519 proof →
  * session token → sidecar registration. fetchImpl is injectable for tests.
  */
 export async function joinHost(payload, { selfUrl = "", fetchImpl = globalThis.fetch } = {}) {

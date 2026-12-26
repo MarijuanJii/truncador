@@ -215,11 +215,11 @@ pretending to be one big GPU.
   (local box via a cached, non-blocking nvidia-smi reader). `selectNodeForRole()`
   prefers cool nodes; if every candidate exceeds 82 °C it still returns the
   best hot node tagged `fallbackReason: "thermal_throttle"` — availability
-  first, never silent starvation. Peer registration is gated by a Schnorr/
-  Fiat-Shamir ZK handshake (`runner/zk-peer-auth.mjs`, RFC 3526 Group 14):
-  `POST /nodes/zk-challenge` → client signs `{G, Y, R, nonce, ts}` →
-  `POST /nodes/zk-verify` checks `g^s ≡ R·Y^c (mod p)` and issues a 5-min token;
-  nonces are single-use (replay guard), challenges expire after 60 s.
+  first, never silent starvation. Peer registration is gated by an Ed25519
+  ZK handshake (`runner/zk-peer-auth.mjs`, native node:crypto):
+  `POST /nodes/zk-challenge` → client signs the challenge message with its
+  private key → `POST /nodes/zk-verify` checks the signature and issues a
+  5-min token; nonces are single-use (replay guard), challenges expire after 60 s.
 
 ### Saboteur sandbox & Observer probe
 

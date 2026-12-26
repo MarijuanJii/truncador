@@ -46,7 +46,7 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 Three scaling tiers, one fleet view — 👑 **Host** is the machine running the
 runner (127.0.0.1:4815); 🛰️ **Sidecars** are peer boxes on your LAN/Tailscale
-mesh that register over a Schnorr/Fiat-Shamir ZK handshake (RFC 3526 Grp 14:
+mesh that register over an Ed25519 ZK handshake (native node:crypto;
 `POST /nodes/zk-challenge` → sign → `POST /nodes/zk-verify` → 5-min token).
 
 | Tier | Rig | What runs there |

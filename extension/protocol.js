@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  const VERSION = "0.2.3-dev";
+  const VERSION = "0.3.0-dev";
 
   // Configurable command prefix. "[!" is canonical; "::" and "@trunc:" also accepted.
   const DEFAULT_PREFIX = "[!";

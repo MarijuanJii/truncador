@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 /**
  * Truncador — local orchestration daemon (runner/truncador-runner.mjs)
- * v0.2.2 Pass 2: HTTP + SSE server bound to 127.0.0.1 only. Zero runtime npm
+ * v0.3.0-dev Pass 1: HTTP + SSE server bound to 127.0.0.1 only. Zero runtime npm
  * dependencies (node:http, node:crypto, node:fs/promises, node:child_process).
+ *   - Multi-node capability registry (runner/node-registry.mjs): GET/POST /nodes
+ *     for local + LAN/Tailscale workers, deterministic selectNodeForRole() routing
+ *     with locked-vs-dynamic role locks and slotsIdle concurrency caps.
  *   - HMAC-SHA256 X-Truncador-Sig over `${ts}.${method}.${path}.${body}` with a
  *     ≤60s replay window and timingSafeEqual comparison.
  *   - Append-only audit.jsonl (rotates at 5 MB → audit.1.jsonl; last 50 events in RAM).
@@ -13,20 +16,22 @@
 
 import { createServer } from "node:http";
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
-import { appendFile, mkdir, rename, stat } from "node:fs/promises";
 import { spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs"; // v0.3.0: persist secret for doctor.mjs
 import { dirname, join } from "node:path";
+import { homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createGate } from "./sentinel-gate.mjs";
 import { createSessionDeck } from "./session-deck.mjs";
 import { createShelveManager } from "./shelve-manager.mjs";
+import { createNodeRegistry } from "./node-registry.mjs";
+import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS } from "./audit-log.mjs";
 
-export const RUNNER_VERSION = "0.2.3-dev";
+export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS }; // v0.3.0: extracted to audit-log.mjs
+export const RUNNER_VERSION = "0.3.0-dev";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const REPLAY_WINDOW_MS = 60_000;
-export const MAX_AUDIT_BYTES = 5 * 1024 * 1024; // rotate audit.jsonl at 5 MB
-export const AUDIT_RAM_EVENTS = 50;
 export const DEFAULT_WATCHDOG_MS = 20_000; // token-stall watchdog
 
 // --- HMAC auth -------------------------------------------------------------------
@@ -45,36 +50,6 @@ export function verifySignature(secret, headers, method, path, body = "") {
   const expected = Buffer.from(signRequest(secret, ts, method, path, body), "hex");
   const actual = Buffer.from(sig, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
-// --- Audit log ---------------------------------------------------------------------
-
-/** Append-only JSONL audit log: rotates at maxBytes → <name>.1.jsonl, RAM tail. */
-export class AuditLog {
-  constructor({ file, maxBytes = MAX_AUDIT_BYTES } = {}) {
-    if (!file) throw new Error("AuditLog: file is required");
-    this.file = file;
-    this.maxBytes = maxBytes;
-    this.ram = []; // last AUDIT_RAM_EVENTS events
-  }
-  async append(event) {
-    const rec = { at: new Date().toISOString(), ...event };
-    this.ram.push(rec);
-    while (this.ram.length > AUDIT_RAM_EVENTS) this.ram.shift();
-    const line = JSON.stringify(rec) + "\n";
-    try {
-      await mkdir(dirname(this.file), { recursive: true });
-      const st = await stat(this.file).catch(() => null);
-      if (st && st.size + Buffer.byteLength(line) > this.maxBytes) {
-        await rename(this.file, this.file.replace(/\.jsonl$/, ".1.jsonl")); // rotate once
-      }
-      await appendFile(this.file, line);
-    } catch (err) {
-      rec.auditError = String((err && err.message) || err); // never break the caller
-    }
-    return rec;
-  }
-  recent() { return [...this.ram]; }
 }
 
 // --- Serialized FIFO mutex -----------------------------------------------------------
@@ -165,6 +140,7 @@ export function createRunner(opts = {}) {
   const sseClients = new Set();
   const sessions = createSessionDeck({ spawnImpl: opts.spawnImpl }); // v0.2.3 multi-session deck
   const shelve = createShelveManager({ dir: opts.shelveDir, execImpl: opts.execImpl }); // Pass 2 pause & resume
+  const nodes = createNodeRegistry(opts.nodeRegistry || {}); // v0.3.0 capability handshake
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -214,6 +190,28 @@ export function createRunner(opts = {}) {
         return send(res, 200, { ok: true, version: RUNNER_VERSION, model: process.env.TRUNCADOR_MODEL || "" });
       }
       if (req.method === "GET" && url.pathname === "/audit") return send(res, 200, { events: audit.recent() });
+      if (req.method === "GET" && url.pathname === "/nodes") { // v0.3.0 capability handshake
+        const fresh = url.searchParams.get("probe") !== "0"; // ?probe=0 lists without re-probing peers
+        return send(res, 200, { nodes: fresh ? await nodes.probePeers() : nodes.list() });
+      }
+      if (req.method === "POST" && url.pathname === "/nodes") { // register / heartbeat / role-lock update
+        let payload = {};
+        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        try {
+          const action = String(payload.action || "register");
+          if (action === "remove") {
+            const removed = nodes.remove(payload.id);
+            await audit.append({ type: "node-remove", id: payload.id, removed });
+            return send(res, 200, { ok: true, removed });
+          }
+          const rec = action === "heartbeat" ? nodes.heartbeat(payload.id, payload) : nodes.upsert(payload);
+          await audit.append({ type: `node-${action}`, id: rec.id, roleMode: rec.roleMode, roles: rec.roles });
+          sseBroadcast("nodes", { event: action, node: rec });
+          return send(res, 200, rec);
+        } catch (err) {
+          return send(res, 400, { error: String((err && err.message) || err) });
+        }
+      }
       if (req.method === "GET" && url.pathname === "/events") { // SSE stream
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
         res.write(`event: hello\ndata: ${JSON.stringify({ version: RUNNER_VERSION })}\n\n`);
@@ -312,7 +310,7 @@ export function createRunner(opts = {}) {
   });
 
   return {
-    server, secret, audit, gate, sessions, shelve,
+    server, secret, audit, gate, sessions, shelve, nodes,
     get port() { const a = server.address(); return a && typeof a === "object" ? a.port : port; },
     listen() { return new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, () => resolve(server)); }); },
     shutdown: runnerShutdown,
@@ -327,5 +325,12 @@ if (isMain) {
   await runner.listen();
   console.log(`truncador-runner v${RUNNER_VERSION} listening on http://${DEFAULT_HOST}:${runner.port}`);
   console.log(`TRUNCADOR_SECRET=${runner.secret}`);
+  const fleet = await runner.nodes.probePeers(); // v0.3.0: probe local + peers once at boot
+  for (const n of fleet) console.log(`node ${n.id} [${n.status}] roles=${n.roles.join(",") || "-"} slots=${n.slotsIdle}/${n.slotsTotal}`);
+  try { // persist secret (0600) so scripts/doctor.mjs can sign requests without a paste
+    const secretFile = join(homedir(), ".config", "truncador", "runner.secret");
+    mkdirSync(dirname(secretFile), { recursive: true, mode: 0o700 });
+    writeFileSync(secretFile, runner.secret + "\n", { mode: 0o600 });
+  } catch (err) { console.warn(`could not persist secret: ${err.message}`); }
   for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await runner.shutdown(); process.exit(0); });
 }

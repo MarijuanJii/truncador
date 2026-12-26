@@ -144,6 +144,7 @@
   "hardware.off": "Désactivé",
   "hardware.rtx4070ti": "RTX 4070 Ti — 4,096 jetons",
   "hardware.pascal6gb": "Pascal 6GB — 1,800 jetons",
+  "hardware.gamedev": "🎮 Dév. de jeux (Godot/Unity/Bevy) — 4,096 jetons",
   "hardware.custom": "Personnalisé…",
   "hardware.customTokens": "Jetons max",
   "hardware.customTokensPlaceholder": "ex. 2048",

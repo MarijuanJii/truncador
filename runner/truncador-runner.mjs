@@ -28,10 +28,11 @@ import { createNodeRegistry, createGpuTempReader } from "./node-registry.mjs";
 import { createZkPeerAuth } from "./zk-peer-auth.mjs"; // v0.3.0 Pass 4: Schnorr/Fiat-Shamir peer handshake
 import { createSandboxHandler } from "./sandbox-runner.mjs"; // v0.3.0 Pass 2: rootless podman sandbox
 import { createObserverHandler } from "./observer-probe.mjs"; // v0.3.0 Pass 2: visual assertion probe
+import { createProjectRoutes } from "./project-init.mjs"; // v0.4.0 Pass 1: zero-git bootstrap + Game Dev gate
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS }; // v0.3.0: extracted to audit-log.mjs
-export const RUNNER_VERSION = "0.3.1";
+export const RUNNER_VERSION = "0.4.0-dev";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const REPLAY_WINDOW_MS = 60_000;
@@ -54,6 +55,9 @@ export function verifySignature(secret, headers, method, path, body = "") {
   const actual = Buffer.from(sig, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+
+/** Parse a request body as JSON; null on malformed input → routes reply BAD_JSON. */
+function parseJsonBody(raw) { try { return JSON.parse(raw || "{}"); } catch (err) { return null; } }
 
 // --- Serialized FIFO mutex -----------------------------------------------------------
 
@@ -147,6 +151,7 @@ export function createRunner(opts = {}) {
   const zkAuth = createZkPeerAuth(); // v0.3.0 Pass 4: ZK peer challenges + session tokens
   const sandboxHandler = createSandboxHandler({ audit, runtime: opts.sandboxRuntime, execImpl: opts.sandboxExec });
   const observerHandler = createObserverHandler({ registry: nodes, audit, secret: opts.secret, fetchImpl: opts.fetchImpl });
+  const projectRoutes = createProjectRoutes({ audit, execImpl: opts.projectExec }); // v0.4.0 Pass 1
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -201,8 +206,7 @@ export function createRunner(opts = {}) {
         return send(res, 200, { nodes: fresh ? await nodes.probePeers() : nodes.list() });
       }
       if (req.method === "POST" && url.pathname.startsWith("/nodes")) { // register / heartbeat / zk handshake
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         if (url.pathname !== "/nodes") { const out = await zkAuth.handle(url.pathname, payload); return send(res, out.status, out.body); }
         try {
           const action = String(payload.action || "register");
@@ -227,28 +231,16 @@ export function createRunner(opts = {}) {
         return;
       }
       if (req.method === "POST" && url.pathname === "/run") {
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         return await handleRun(payload, res);
       }
-      if (req.method === "POST" && url.pathname === "/session/launch") {
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+      if (req.method === "POST" && (url.pathname === "/session/launch" || url.pathname === "/session/cmd")) { // v0.4.0: shared deck route
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         try {
-          const rec = sessions.launch(payload);
-          await audit.append({ type: "session-launch", sessionId: rec.sessionId, cwd: rec.cwd, pid: rec.pid });
-          sseBroadcast("session", rec);
-          return send(res, 200, rec);
-        } catch (err) {
-          return send(res, 400, { error: String((err && err.message) || err) });
-        }
-      }
-      if (req.method === "POST" && url.pathname === "/session/cmd") {
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
-        try {
-          const rec = sessions.command(payload.sessionId, payload.cmd);
-          await audit.append({ type: "session-cmd", sessionId: rec.sessionId, cmd: rec.cmd });
+          const launching = url.pathname === "/session/launch";
+          const rec = launching ? sessions.launch(payload) : sessions.command(payload.sessionId, payload.cmd);
+          await audit.append(launching ? { type: "session-launch", sessionId: rec.sessionId, cwd: rec.cwd, pid: rec.pid }
+            : { type: "session-cmd", sessionId: rec.sessionId, cmd: rec.cmd });
           sseBroadcast("session", rec);
           return send(res, 200, rec);
         } catch (err) {
@@ -256,8 +248,7 @@ export function createRunner(opts = {}) {
         }
       }
       if (req.method === "POST" && url.pathname === "/run/shelve") { // ⏸ Pause & Shelve
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         try {
           const cwd = String((payload && payload.cwd) || "").trim();
           if (!cwd) return send(res, 400, { error: "CWD_REQUIRED" });
@@ -278,8 +269,7 @@ export function createRunner(opts = {}) {
         return send(res, 200, { runs: shelve.list() });
       }
       if (req.method === "POST" && url.pathname === "/run/resume") { // ▶ Resume Shelved Run
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         try {
           const rec = shelve.load(payload.runId);
           if (payload.cwd && String(payload.cwd).trim() !== rec.cwd) return send(res, 409, { error: "CWD_MISMATCH" });
@@ -299,8 +289,7 @@ export function createRunner(opts = {}) {
         }
       }
       if (req.method === "POST" && (url.pathname === "/sandbox/run" || url.pathname === "/observer/inspect")) { // v0.3.0 Pass 2
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         const out = url.pathname === "/sandbox/run" ? await sandboxHandler(payload) : await observerHandler(payload);
         return send(res, out.status, out.body);
       }
@@ -315,6 +304,9 @@ export function createRunner(opts = {}) {
         send(res, 200, { ok: true, shuttingDown: true });
         setTimeout(() => runnerShutdown().catch(() => {}), 50); // let the response flush first
         return;
+      }
+      if (req.method === "POST" && (url.pathname === "/project/init" || url.pathname === "/gamedev/check")) { // v0.4.0 Pass 1
+        const out = await projectRoutes(url.pathname, body); return send(res, out.status, out.body);
       }
       return send(res, 404, { error: "NOT_FOUND" });
     } catch (err) {

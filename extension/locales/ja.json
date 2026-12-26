@@ -144,6 +144,7 @@
   "hardware.off": "オフ",
   "hardware.rtx4070ti": "RTX 4070 Ti — 4,096 トークン",
   "hardware.pascal6gb": "Pascal 6GB — 1,800 トークン",
+  "hardware.gamedev": "🎮 ゲーム開発（Godot/Unity/Bevy）— 4,096 トークン",
   "hardware.custom": "カスタム…",
   "hardware.customTokens": "最大トークン数",
   "hardware.customTokensPlaceholder": "例：2048",

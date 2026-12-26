@@ -159,9 +159,10 @@
     });
   }
 
-  // --- Hardware Auto-Configure presets (RTX 4070 Ti / Pascal 6GB / Custom / Off) -----
+  // --- Hardware Auto-Configure presets (RTX 4070 Ti / Pascal 6GB / Game Dev / Custom / Off) -----
 
-  const HW_PRESETS = { off: null, rtx4070ti: { maxTokens: 4096, maxLoc: 350 }, pascal6gb: { maxTokens: 1800, maxLoc: 350 } };
+  const HW_PRESETS = { off: null, rtx4070ti: { maxTokens: 4096, maxLoc: 350 }, pascal6gb: { maxTokens: 1800, maxLoc: 350 },
+    gamedev: { maxTokens: 4096, maxLoc: 350, gamedev: true } }; // Game Dev → [!CONSTRAINTS] gamedev=strict
   const HW_CUSTOM_KEY = "custom";
   const applyHwVisibility = (preset) => { const row = $("hw-custom-row"); if (row) row.hidden = preset !== HW_CUSTOM_KEY; };
 

@@ -144,6 +144,7 @@
   "hardware.off": "Desactivado",
   "hardware.rtx4070ti": "RTX 4070 Ti — 4,096 tokens",
   "hardware.pascal6gb": "Pascal 6GB — 1,800 tokens",
+  "hardware.gamedev": "🎮 Desarrollo de juegos (Godot/Unity/Bevy) — 4,096 tokens",
   "hardware.custom": "Personalizado…",
   "hardware.customTokens": "Tokens máx.",
   "hardware.customTokensPlaceholder": "p. ej. 2048",

@@ -144,6 +144,7 @@
   "hardware.off": "關閉",
   "hardware.rtx4070ti": "RTX 4070 Ti — 4,096 個 token",
   "hardware.pascal6gb": "Pascal 6GB — 1,800 個 token",
+  "hardware.gamedev": "🎮 遊戲開發（Godot/Unity/Bevy）— 4,096 個 token",
   "hardware.custom": "自訂…",
   "hardware.customTokens": "最大 token 數",
   "hardware.customTokensPlaceholder": "例如 2048",

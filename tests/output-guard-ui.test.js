@@ -20,10 +20,11 @@
  *   8. popup-bridge.js START_CMD is "cd ~/truncador && npm run runner".
  *   9. foot.* key parity + every data-i18n key in popup.html resolves in all
  *      ten locale bundles.
- * Covers v0.3.1-dev Pass 3:
- *  10. Dedicated full-width .topbar-kill-row under the hints/model pills holds
- *      #kill-btn + #halted-badge, styled with flex-basis:100% / flex-wrap:wrap
- *      so both fit inside the locked 400px popup width in every locale.
+ * Covers v0.3.1-dev Pass 3 + Pass 4:
+ *  10. Dedicated full-width .topbar-kill-row under the title/hints row holds
+ *      #kill-btn + #halted-badge + #model-pill, styled with flex-basis:100% /
+ *      flex-wrap:wrap / max-width:100% so all three fit inside the locked 400px
+ *      popup width in every locale (EN/DE/RU included).
  */
 
 "use strict";
@@ -271,30 +272,32 @@ test("every data-i18n key in popup.html resolves non-empty in all ten bundles", 
   }
 });
 
-// --- 10. v0.3.1-dev Pass 3: full-width topbar kill/halted row ---------------------------------------
+// --- 10. v0.3.1-dev Pass 4: kill row carries kill + halted + model pills ----------------------------
 
-test("popup.html moves #kill-btn + #halted-badge into a dedicated .topbar-kill-row", () => {
+test("popup.html moves #kill-btn + #halted-badge + #model-pill into a dedicated .topbar-kill-row", () => {
   const html = readFileSync(join(ROOT, "extension/popup.html"), "utf8");
   const header = html.slice(html.indexOf('class="topbar"'), html.indexOf("</header>"));
   assert.ok(header.length > 0, "popup.html has no top bar header");
 
-  // The row exists and holds both the kill button and the blinking HALTED pill.
+  // The row exists and holds the kill button, the blinking HALTED pill and the model pill.
   const rowStart = header.indexOf('<div class="topbar-kill-row">');
   assert.ok(rowStart >= 0, "missing .topbar-kill-row div in the top bar");
   const row = header.slice(rowStart, header.indexOf("</div>", rowStart));
   assert.match(row, /id="kill-btn"/);
   assert.match(row, /id="halted-badge"/);
+  assert.match(row, /id="model-pill"/);
 
-  // It sits directly beneath the .topbar-row carrying the hints + model pills.
+  // It sits directly beneath the .topbar-row carrying brand + version + hints pill.
   const pillRow = header.indexOf('<div class="topbar-row">');
-  assert.ok(pillRow >= 0 && pillRow < rowStart, "kill row must follow the hints/model pills row");
+  assert.ok(pillRow >= 0 && pillRow < rowStart, "kill row must follow the title/hints row");
   const pillRowBlock = header.slice(pillRow, rowStart);
   assert.match(pillRowBlock, /id="hints-pill"/);
-  assert.match(pillRowBlock, /id="model-pill"/);
+  assert.doesNotMatch(pillRowBlock, /id="model-pill"/, "model-pill moved to the kill row in Pass 4");
 
-  // The kill button no longer crowds .topbar-actions (version · hints · model).
+  // .topbar-actions keeps only version + hints; kill and model pills live elsewhere.
   const actions = header.slice(header.indexOf('<div class="topbar-actions">'), rowStart);
   assert.doesNotMatch(actions, /id="kill-btn"/, "kill-btn must be out of .topbar-actions");
+  assert.doesNotMatch(actions, /id="model-pill"/, "model-pill must be out of .topbar-actions");
 });
 
 test("popup.css gives .topbar-kill-row a wrapping full-width flex layout", () => {
@@ -309,8 +312,24 @@ test("popup.css gives .topbar-kill-row a wrapping full-width flex layout", () =>
     /flex-wrap:\s*wrap/,
     /flex-basis:\s*100%/,
     /width:\s*100%/,
+    /max-width:\s*100%/,
     /box-sizing:\s*border-box/,
   ]) {
     assert.match(rule, decl, `.topbar-kill-row missing ${decl}`);
   }
+});
+
+test("popup-pro.css wraps .topbar-row and lets #model-pill wrap inside 400px", () => {
+  const css = readFileSync(join(ROOT, "extension/popup-pro.css"), "utf8");
+  const rowStart = css.indexOf(".topbar-row {");
+  assert.ok(rowStart >= 0, "popup-pro.css has no .topbar-row rule");
+  const rowRule = css.slice(rowStart, css.indexOf("}", rowStart));
+  for (const decl of [/flex-wrap:\s*wrap/, /max-width:\s*100%/, /box-sizing:\s*border-box/]) {
+    assert.match(rowRule, decl, `.topbar-row missing ${decl}`);
+  }
+  const pillStart = css.indexOf("#model-pill {");
+  assert.ok(pillStart >= 0, "popup-pro.css has no #model-pill rule");
+  const pillRule = css.slice(pillStart, css.indexOf("}", pillStart));
+  assert.match(pillRule, /max-width:\s*100%/, "#model-pill missing max-width:100%");
+  assert.match(pillRule, /white-space:\s*normal/, "#model-pill must wrap (white-space:normal)");
 });

@@ -32,9 +32,8 @@ html.panel-view, html.panel-view body { width: 100%; max-width: 460px; min-width
 
 .version-badge { padding: 1px 6px; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); font-size: 10px; letter-spacing: 0.3px; }
 
-/* Dedicated full-width kill/halted row (v0.3.1-dev Pass 3): its own flex line
- * directly beneath the 💡 hints + ⚪ model pills, so 🛑 Kill + HALTED never
- * crowd the title row and always fit inside the locked 400px popup width. */
+/* Dedicated full-width kill row (v0.3.1-dev Pass 4): 🛑 Kill + HALTED + ⚪ model
+ * pill wrap on their own flex line, always inside the locked 400px popup width. */
 .topbar-kill-row {
   display: flex;
   align-items: center;
@@ -42,6 +41,7 @@ html.panel-view, html.panel-view body { width: 100%; max-width: 460px; min-width
   flex-wrap: wrap;
   flex-basis: 100%;
   width: 100%;
+  max-width: 100%;
   box-sizing: border-box;
   margin-top: 6px;
 }

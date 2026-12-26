@@ -31,7 +31,7 @@ import { createObserverHandler } from "./observer-probe.mjs"; // v0.3.0 Pass 2: 
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS }; // v0.3.0: extracted to audit-log.mjs
-export const RUNNER_VERSION = "0.3.0-dev";
+export const RUNNER_VERSION = "0.3.0";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const REPLAY_WINDOW_MS = 60_000;

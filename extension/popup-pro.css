@@ -3,9 +3,9 @@
  * project pills, 📸 Snap Tab row, hardware Auto-Configure presets and the
  * [!AUTO_DECIDE] toggle + ⚡ Pick Recommended chip. */
 
-/* --- Top bar row: title left, actions right (version · 💡 hints · 🛑 Kill) ----- */
+/* --- Top bar row: title left, actions right (version · 💡 hints) ---------------- */
 
-.topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
 .topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
 /* --- Emergency kill switch (Alt+Shift+K): crimson, always in reach -------------- */
@@ -107,7 +107,7 @@ body.halted .halted-badge { animation: halted-pulse 1.2s ease-in-out infinite; }
 
 /* --- Checkpoints: project pills + sort + Snap Tab ---------------------------- */
 
-.cp-toolbar { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.cp-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
 .cp-toolbar select { flex: 1; min-width: 0; }
 
 .cp-pills {
@@ -152,7 +152,7 @@ body.halted .halted-badge { animation: halted-pulse 1.2s ease-in-out infinite; }
 .cp-pin.pinned { border-color: #f9ab00; }
 .cp-pin:hover { border-color: var(--accent); }
 
-.snap-row { display: flex; gap: 8px; margin: 0 0 8px; }
+.snap-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .snap-row button { flex: 1; }
 
 /* --- Hardware Auto-Configure presets ----------------------------------------- */
@@ -231,6 +231,9 @@ button.chip:hover { background: rgba(249, 171, 0, 0.15); border-color: #f9ab00; 
   color: var(--muted);
   white-space: nowrap;
 }
+
+/* Pass 4: #model-pill lives in the kill row — it must wrap, never overflow. */
+#model-pill { max-width: 100%; white-space: normal; }
 
 .autoai-pill.autoai-on {
   border-color: var(--ok);

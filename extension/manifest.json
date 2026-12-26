@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Truncador",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Local-first AI context compression: rolling project checkpoints, secret redaction, and Cloud Architect + Local Workhorse handoffs.",
   "permissions": ["activeTab", "storage", "alarms", "scripting", "clipboardWrite"],
   "host_permissions": [
@@ -50,7 +50,7 @@
         "https://gemini.google.com/*",
         "https://chat.deepseek.com/*"
       ],
-      "js": ["redactor.js", "protocol.js", "selectors.js", "content.js"],
+      "js": ["redactor.js", "protocol.js", "selectors.js", "content.js", "output-guard.js"],
       "run_at": "document_idle"
     }
   ],

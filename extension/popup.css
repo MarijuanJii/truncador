@@ -16,39 +16,34 @@
 
 [hidden] { display: none !important; }
 
-body {
-  width: 380px;
-  margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 13px;
-  background: var(--bg);
-  color: var(--text);
-}
+html, body { width: 400px; max-width: 400px; min-width: 400px; overflow-x: hidden; }
+body { margin: 0 auto; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; background: var(--bg); color: var(--text); }
+/* ?view=panel fallback window: fluid up to 460px instead of the locked popup width. */
+html.panel-view, html.panel-view body { width: 100%; max-width: 460px; min-width: 0; }
 
 .topbar {
   padding: 12px 14px 8px;
   border-bottom: 1px solid var(--border);
 }
 
-.topbar h1 {
-  margin: 0;
-  font-size: 17px;
-  letter-spacing: 0.3px;
-}
+.topbar h1 { margin: 0; font-size: 17px; letter-spacing: 0.3px; }
 
-.version {
-  font-size: 11px;
-  color: var(--muted);
-  font-weight: normal;
-}
+.version { font-size: 11px; color: var(--muted); font-weight: normal; }
 
-.version-badge {
-  padding: 1px 6px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  color: var(--accent);
-  font-size: 10px;
-  letter-spacing: 0.3px;
+.version-badge { padding: 1px 6px; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); font-size: 10px; letter-spacing: 0.3px; }
+
+/* Dedicated full-width kill row (v0.3.1-dev Pass 4): 🛑 Kill + HALTED + ⚪ model
+ * pill wrap on their own flex line, always inside the locked 400px popup width. */
+.topbar-kill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
 }
 
 .tagline {
@@ -125,6 +120,7 @@ input:focus, textarea:focus, select:focus {
 .row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
@@ -222,6 +218,10 @@ button.danger:hover { background: var(--danger); color: #fff; }
   padding: 8px 14px;
   border-top: 1px solid var(--border);
 }
+
+.attrib { display:flex; gap:6px; align-items:center; justify-content:center; padding-top:6px; font-size:10px; color:var(--muted); }
+.attrib a { color:var(--accent); text-decoration:none; }
+.attrib a:hover { color:var(--accent-hover); text-decoration:underline; }
 
 .visually-hidden {
   position: absolute;

@@ -128,10 +128,10 @@
     setStatus($("handoff-status"), t("kill.resumed"));
   }
 
-  // #kill-btn toggles Halt <-> Resume off the stored truncador_halted flag.
+  // #kill-btn and Alt+Shift+K both toggle Halt <-> Resume off the stored truncador_halted flag.
   const killTruncador = async () => ((await getJson(HALTED_KEY, false)) ? resumeTruncador() : haltTruncador());
-
   on("kill-btn", "click", killTruncador);
+  document.addEventListener("keydown", (e) => { if (e.altKey && e.shiftKey && e.code === "KeyK") killTruncador(); });
   // --- Rolling checkpoints -------------------------------------------------------------
 
   async function loadSettings() {
@@ -267,7 +267,7 @@
   on("export-backup", "click", async () => {
     const data = await store.get(null);
     const backup = TruncadorRedactor.redactDeep({
-      app: "truncador", version: "0.3.0", exportedAt: new Date().toISOString(), data,
+      app: "truncador", version: "0.3.1", exportedAt: new Date().toISOString(), data,
     }).value;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);

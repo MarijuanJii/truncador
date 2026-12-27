@@ -1,10 +1,10 @@
 # Truncador — Architecture
 
-**v0.3.0-dev** design reference. Every component below obeys the two hard
+**v0.4.5** design reference. Every component below obeys the two hard
 constraints of this codebase: **≤350 LOC per file** (enforced by
 `scripts/audit.mjs`) and **zero runtime npm dependencies** (Node built-ins +
 browser Web APIs only). Roadmap sections are forward-looking blueprints; the
-v0.3.0-dev core is fully implemented and tested in `tests/`.
+v0.4.5 core is fully implemented and tested in `tests/`.
 
 ## 1. The 6-role autonomous stack
 
@@ -28,10 +28,9 @@ Auxiliary personas layer onto the core six with the same contract style:
 decision-relevant facts — the compressor behind Compact Send), **Saboteur**
 (chaos tester: replays checkpoints in a `--network=none` sandbox to prove
 graceful offline degradation), **Meta-Observer** (taps the model's `⟨think⟩`
-stream; detectors FACT_PIN and THRASHING raise flags to the Dispatcher, never
-mid-turn), and **Scribe** (keeps README/ARCHITECTURE/RECIPES and locale bundles
-`en.json` / `zh-CN.json` consistent with shipped behavior; parity is
-audit-enforced).
+stream; detectors FACT_PIN and THRASHING flag the Dispatcher, never mid-turn),
+and **Scribe** (keeps README/ARCHITECTURE/RECIPES and locale bundles consistent
+with shipped behavior; parity is audit-enforced).
 
 ## 2. The 3-step pre-flight readiness handshake (`truncador.qa.json`)
 
@@ -68,11 +67,10 @@ queue by a 4-factor weighted score:
 | **Aging** | Time since last dispatch. | Prevents starvation of low-score steps. |
 
 Tick semantics: at each tick the Dispatcher (a) drains finished step results,
-(b) recomputes scores, (c) admits at most one new step per node, and (d)
-honors kill switches immediately — `TRUNCADOR_KILL` SIGKILLs tracked process
-groups regardless of tick phase. Non-preemption is deliberate: mid-step
-preemption is what produces half-applied diffs, which the Sentinel would then
-have to referee anyway.
+(b) recomputes scores, (c) admits at most one new step per node, and (d) honors
+kill switches immediately — `TRUNCADOR_KILL` SIGKILLs tracked process groups
+regardless of tick phase. Non-preemption is deliberate: mid-step preemption is
+what produces half-applied diffs, which the Sentinel would referee anyway.
 
 ## 4. Wire protocol (`extension/protocol.js`)
 
@@ -145,10 +143,9 @@ guarantees it owns outright:
   appended to a final `[!TEST_WALKTHROUGH]` checklist for human eyes.
   Deterministic failures (test exit codes, red console) never soft-skip.
 
-The **hands + eyes** loop rides on these guarantees: Observer (`content.js`
-DOM map + `📸 Snap Tab`) supplies the eyes; `truncador-runner` supplies
-pluggable reload/click/type hands; Sentinel referees the snapshots through the
-gate above — so Architect and Workhorse self-test UI builds automatically.
+The **hands + eyes** loop rides on these guarantees: Observer (`content.js` DOM
+map + `📸 Snap Tab`) supplies the eyes; `truncador-runner` supplies pluggable
+reload/click/type hands; Sentinel referees the snapshots through the gate above.
 
 ## 8. AI Override HUD (`extension/popup-override-hud.js`)
 
@@ -185,8 +182,8 @@ On the runner side, `runner/session-deck.mjs` owns the sessions:
 - The popup signs every call (including `GET /health`) with the same HMAC-SHA256
   scheme as §6 via `extension/runner-client.js` (Web Crypto in the browser).
 
-The slash-command bar is bound to the active `sessionId`; bridge health is
-polled every 5 s. Tests: `tests/bridge-session.test.js`.
+The slash-command bar is bound to the active `sessionId`; bridge health is polled
+every 5 s. Tests: `tests/bridge-session.test.js`.
 
 ## 10. Node cluster & role routing (v0.3.0-dev)
 
@@ -230,10 +227,9 @@ pretending to be one big GPU.
 - **`runner/observer-probe.mjs`**: a screenshot (≤4 MB) becomes a ≤180-token
   `{pass, summary, issues[]}` verdict, routed to whichever node advertises the
   `observer` role via `selectNodeForRole()`.
-- **Tooling**: `scripts/doctor.mjs` prints a ✅/⚠️/❌ stack checklist (runner,
-  llama-server slot headroom, GPU, sandbox readiness) in ~1.5s;
-  `scripts/bump-version.mjs` moves all five versioned files in lockstep and
-  the audit re-checks that lockstep on every run.
+- **Tooling**: `scripts/doctor.mjs` prints a ✅/⚠️/❌ stack checklist (runner, llama-server
+  slot headroom, GPU, sandbox readiness) in ~1.5s; `scripts/bump-version.mjs` moves all five
+  versioned files in lockstep and the audit re-checks that lockstep on every run.
 
 ## 11. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
 
@@ -253,32 +249,24 @@ one big GPU.
 ## 12. Squads & federation (v0.4.0)
 
 - **Hierarchical 4–6 node Squads**: one Architect per Squad, Workhorse/Distiller
-  roles replicated, Sentinel shared. Role promotion on failure (a Distiller can
-  be promoted to Workhorse if it has been producing clean diffs), and
-  rebalancing when nodes join or leave.
-- **Conditional `[!RACE: n=2]`**: for ambiguous steps, dispatch the same step
-  to two nodes; the Sentinel referees the pair and only the winning diff enters
-  the queue. Cost is bounded by making racing conditional, not default.
+  roles replicated, Sentinel shared. Role promotion on failure and rebalancing as
+  nodes join or leave.
+- **Conditional `[!RACE: n=2]`**: for ambiguous steps, dispatch the same step to
+  two nodes; the Sentinel referees and only the winning diff enters the queue —
+  racing is conditional, not default, so cost stays bounded.
 - **`DRAINING_NODE` ⏳ Finish & Leave**: a node asked to leave completes its
   in-flight step, then publishes a live countdown ETA while the Dispatcher
   re-scores the queue around it. No preemption, no orphaned steps.
 
 ## 13. Shadow Architect (v0.4.0–v0.5.0) — crash failover
 
-A standby node can take over an Architect session without losing context:
-
-1. **Signed invite**: the primary issues a `#shadow=` token; the standby joins
-   with it. No token, no shadow.
-2. **30s heartbeat lease**: the standby must re-sign every 30 seconds or its
-   lease expires and state is reclaimed.
-3. **Incremental encrypted delta sync**: only <10 KB JSON diffs cross the wire,
-   encrypted end-to-end; the shadow never sees raw secrets (cloud-tier
-   redaction on top).
-4. **STANDBY_ARMED auto-resume**: if the primary goes quiet past its lease,
-   the standby promotes itself and resumes from the last synced checkpoint.
-5. **PRIMARY_ONLINE_RECLAIM priority handback**: when the original Architect
-   returns, it reclaims with priority — the shadow drains like any
-   `DRAINING_NODE`.
+A standby node can take over an Architect session without losing context: a
+signed `#shadow=` invite token (no token, no shadow); a 30s heartbeat lease
+(re-sign or state is reclaimed); incremental encrypted delta sync (<10 KB JSON
+diffs only, end-to-end — the shadow never sees raw secrets); **STANDBY_ARMED**
+auto-resume when the primary goes quiet past its lease; and
+**PRIMARY_ONLINE_RECLAIM** priority handback when the original Architect returns
+(the shadow drains like any `DRAINING_NODE`).
 
 ## 14. Signaling & receipts (v0.5.0)
 
@@ -304,12 +292,10 @@ that room), and `auto-downgrade` behavior when a node's budget drops mid-session
 - **Rookie Probation**: new members run in a read-only/limited-dispatch period.
 - **Freeze Dispatch**: an admin can freeze a room's queue instantly (incident
   response without kicking anyone).
-- **Spectator** mode: observe without dispatch rights.
-- **Manual Kick** and configurable **Auto-Kick** (threshold-based, e.g., repeated
-  THRASHING flags from the Meta-Observer).
-- **Ed25519 + fingerprint bans**: bans are keyed to device fingerprints, not
-  just accounts — rejoining with a new account on the same hardware doesn't
-  launder the ban.
+- **Spectator** mode, **Manual Kick**, and threshold-based **Auto-Kick** (e.g.,
+  repeated THRASHING flags from the Meta-Observer).
+- **Ed25519 + fingerprint bans**: keyed to device fingerprints, not just accounts —
+  a new account on the same hardware doesn't launder the ban.
 
 ### Opt-in INPUT_LEASE remote control
 
@@ -319,28 +305,44 @@ A room host can grant temporary control of an input surface:
 - **Ghost cursor** — remote input renders as a distinct cursor, never impersonating
   the local user.
 - **HUMAN_PRIORITY_PAUSE** — any local keystroke/movement instantly pauses the
-  remote lease.
-- Batched `[!REQUEST_ACCESS]` prompts + a **Grants Manager** with 7-day TTLs —
-  no permanent remote access, ever.
+  remote lease; batched `[!REQUEST_ACCESS]` prompts + a **Grants Manager** with
+  7-day TTLs mean no permanent remote access, ever.
 
 ### /arena leaderboards
 
 Per-role leaderboards (Architect / Scout / Workhorse / Verifier / Observer) with
-**Apex badge caps at 250 / 500 / 2,500** wins per role, plus an **MVP & Clutch
-Save ticker** — celebrating the step that unblocked the queue or caught a
-Saboteur crash. Sentinels are excluded from MVP scoring by design: the referee
-doesn't compete.
+**Apex badge caps at 250 / 500 / 2,500** wins per role, plus an **MVP & Clutch Save
+ticker**. Sentinels are excluded from MVP scoring by design: the referee doesn't compete.
 
-## 16. File map (v0.3.0-dev)
+## 16. v0.4.5 core — director, ledger, antibody, bandit, lease, timelapse
+
+All six modules are implemented and tested (`tests/v045-*.test.js`):
+
+- **Voice Co-Director** (`extension/voice-director.js`) — parses `[!SAY:]` /
+  `[!ASK_VOICE:]` from AI replies; redacts every utterance before speaking; the
+  runner exposes signed `/audio/speak` + `/voice/note` seams.
+- **Grand Ledger** (`extension/grand-ledger.js`) — merges shared checkpoints into
+  a project → pinned-first tree with de-duplicated per-project roll-ups.
+- **Antibody Store** (`extension/antibody-store.js`) — Sentinel failure signatures
+  survive restarts; ≥2 fails suggests a heal, ≥4 quarantines the step.
+- **Bandit Router** (`extension/bandit-router.js`) — UCB1 model selection over a
+  bounded telemetry log.
+- **Lease Manager** (`runner/lease-manager.mjs`) — file-scoped multiplayer leases;
+  conflicts answer `409 LEASE_CONFLICT`; default TTL 15m.
+- **Time-Lapse Ledger** (`extension/timelapse-ledger.js`) — bounded visual replay
+  of Sentinel PASS verdicts.
+
+## 17. File map (v0.4.5)
 
 ```
-extension/            MV3 extension (popup, bridge, popup-nodes, protocol, redactor…)
+extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
+                      grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
 runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
                       + node-registry.mjs + zk-peer-auth.mjs + sandbox-runner.mjs
-                      + observer-probe.mjs (127.0.0.1:4815)
+                      + lease-manager.mjs + observer-probe.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs
-tests/                20 test files — node --test tests/
+tests/                26 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

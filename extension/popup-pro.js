@@ -275,6 +275,8 @@
       wireDrawerTabs(); wirePresets();
       wireHardware(); wireAutoDecide();
       if (globalThis.TruncadorCheckpoints) globalThis.TruncadorCheckpoints.init(deps); // checkpoints + bridge + lab panels
+      if (globalThis.TruncadorGrandLedger) globalThis.TruncadorGrandLedger.init(deps); // 👑 Grand Ledger merge/copy
+      if (globalThis.TruncadorPopupVoice) globalThis.TruncadorPopupVoice.init(deps); // 🔊/⏹/🎤 voice co-director buttons
       D.on("mode-simple", "click", () => { applyMode("simple"); saveSettings({ mode: "simple" }); });
       D.on("mode-pro", "click", () => { applyMode("pro"); saveSettings({ mode: "pro" }); });
       D.on("note-dismiss", "click", () => { $("badge-note").hidden = true; saveSettings({ noteDismissed: true }); });

@@ -10,7 +10,7 @@
 <body class="mode-simple">
   <header class="topbar">
     <div class="topbar-row"><h1><img class="brand-icon" src="icons/bracket-slice.svg" width="28" height="28" alt="" /> Truncador</h1>
-      <div class="topbar-actions"><span class="version version-badge">v0.4.0-dev Preview</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button></div>
+      <div class="topbar-actions"><span class="version version-badge">v0.4.5</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button></div>
     </div>
     <div class="topbar-kill-row"><button id="kill-btn" class="kill-btn" data-i18n="kill.compact" data-i18n-title="kill.title" data-hint-key="hint.killBtn" title="Emergency stop (Alt+Shift+K)">🛑 Kill</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span><span id="model-pill" class="autoai-pill autoai-off" title="Live model status">⚪ No model in use</span></div>
     <p class="tagline" data-i18n="app.tagline">Local-first context compression &amp; handoffs</p>
@@ -61,22 +61,13 @@
       <p class="hint" data-i18n="presets.hint">Locked axes (🔒) survive later overrides and travel with every handoff.</p>
 
       <label for="preset-persona" data-i18n="presets.persona">Persona</label>
-      <div class="row axis-row">
-        <select id="preset-persona" data-hint-key="hint.presetPersona"></select>
-        <label class="checkbox-row lock-row"><input id="lock-persona" type="checkbox" data-hint-key="hint.lockPersona" /><span>🔒</span></label>
-      </div>
+      <div class="row axis-row"><select id="preset-persona" data-hint-key="hint.presetPersona"></select><label class="checkbox-row lock-row"><input id="lock-persona" type="checkbox" data-hint-key="hint.lockPersona" /><span>🔒</span></label></div>
 
       <label for="preset-mod" data-i18n="presets.mod">Mode</label>
-      <div class="row axis-row">
-        <select id="preset-mod" data-hint-key="hint.presetMod"></select>
-        <label class="checkbox-row lock-row"><input id="lock-mod" type="checkbox" data-hint-key="hint.lockMod" /><span>🔒</span></label>
-      </div>
+      <div class="row axis-row"><select id="preset-mod" data-hint-key="hint.presetMod"></select><label class="checkbox-row lock-row"><input id="lock-mod" type="checkbox" data-hint-key="hint.lockMod" /><span>🔒</span></label></div>
 
       <label for="preset-depth" data-i18n="presets.depth">Depth</label>
-      <div class="row axis-row">
-        <select id="preset-depth" data-hint-key="hint.presetDepth"></select>
-        <label class="checkbox-row lock-row"><input id="lock-depth" type="checkbox" data-hint-key="hint.lockDepth" /><span>🔒</span></label>
-      </div>
+      <div class="row axis-row"><select id="preset-depth" data-hint-key="hint.presetDepth"></select><label class="checkbox-row lock-row"><input id="lock-depth" type="checkbox" data-hint-key="hint.lockDepth" /><span>🔒</span></label></div>
 
       <div class="row">
         <button id="preset-apply" class="primary" data-i18n="presets.apply" data-hint-key="hint.presetApply">Apply Preset</button>
@@ -183,6 +174,10 @@
         <span id="checkpoint-status" class="status" role="status"></span>
       </div>
 
+      <h3 data-i18n="voice.title">Voice Co-Director</h3>
+      <p class="hint" data-i18n="voice.hint">Read [!SAY:] lines aloud and answer [!ASK_VOICE:] questions by voice.</p>
+      <div class="row"><button id="voice-scan" data-i18n="voice.scan" data-hint-key="hint.voiceScan">🔊 Voice Scan</button><button id="voice-stop" data-i18n="voice.stop" data-hint-key="hint.voiceStop">⏹ Stop</button><button id="voice-ask" data-i18n="voice.ask" data-hint-key="hint.voiceAsk">🎤 Answer by Voice</button><span id="voice-status" class="status" role="status"></span></div>
+
       <h3 data-i18n="rolling.title">Rolling checkpoints</h3>
       <p class="hint" data-i18n="rolling.hint">Auto-capture every N turns (sessionStorage counter).</p>
       <div class="row">
@@ -218,6 +213,10 @@
       <label for="cp-search" class="visually-hidden" data-i18n="checkpoints.search">Search checkpoints…</label>
       <input id="cp-search" type="search" data-i18n-placeholder="checkpoints.search" data-hint-key="hint.cpSearch" placeholder="Search checkpoints…" />
       <ul id="checkpoint-list" class="checkpoint-list"></ul>
+
+      <h3 data-i18n="ledger.title">👑 Grand Ledger</h3>
+      <div class="row"><button id="ledger-merge" data-i18n="ledger.merge" data-hint-key="hint.ledgerMerge">Merge All Checkpoints</button><button id="ledger-copy" data-i18n="ledger.copy" data-hint-key="hint.ledgerCopy">Copy Ledger Text</button><span id="ledger-status" class="status" role="status"></span></div>
+      <ul id="ledger-tree" class="checkpoint-list"></ul>
 
       <label class="checkbox-row"><input id="stateless" type="checkbox" data-hint-key="hint.stateless" /><span data-i18n="stateless.label">[!STATELESS] ignore prior thread memory for this handoff</span></label>
 
@@ -333,6 +332,8 @@
   <script src="popup-copilot.js"></script>
   <script src="popup-project-profiles.js"></script>
   <script src="popup-checkpoints.js"></script>
+  <script src="grand-ledger.js"></script>
+  <script src="popup-voice.js"></script>
   <script src="popup-pro.js"></script>
   <script src="popup-override-hud.js"></script>
   <script src="popup-deepsave.js"></script>

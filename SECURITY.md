@@ -1,4 +1,4 @@
-# Truncador — Security Model (v0.4.0)
+# Truncador — Security Model (v0.4.5)
 
 Truncador is a local-first, zero-dependency browser extension for AI context
 compression, plus an optional local runner daemon and multi-node cluster. This
@@ -44,6 +44,17 @@ is hardened as if every request were hostile:
   genesis coverage.
 - **Upgrade note**: a legacy unchained `audit.jsonl` (pre-v0.4.0) fails
   verification once chaining is on — delete or rotate it once on upgrade.
+
+## v0.4.5 addendum — voice, leases & immune memory
+
+- **Voice Co-Director redaction**: `[!SAY:]` / `[!ASK_VOICE:]` utterances pass
+  through the redactor before synthesis; raw secrets can never reach a speaker
+  or the signed `/audio/speak` seam (HMAC-gated like every non-GET route).
+- **File-ownership leases** (`runner/lease-manager.mjs`) turn concurrent edits
+  into an explicit `409 LEASE_CONFLICT` instead of silent clobbering; TTL-bounded
+  (default 15m, max 60m) so a dead teammate never locks a scope forever.
+- **Antibody quarantine is fail-closed**: a step that trips ≥4 failure signatures
+  is quarantined before it can burn more tokens or re-expose redacted content.
 
 ## Manifest & packaging gates (`scripts/audit.mjs`, run via `npm run audit`)
 

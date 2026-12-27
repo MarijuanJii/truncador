@@ -6,12 +6,12 @@
 
 # Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-**v0.4.5-dev** — local-first context compression, secret redaction, and QA
-gating for long AI coding sessions — now with a hardware tuner (`npm run
-tune`), friend-compute invites (`npm run invite`), zero-git project
-bootstrapping, and a Game Dev lint gate (Godot/Unity/Bevy). Zero runtime npm
-dependencies: Node built-ins in the runner, browser Web APIs in the extension,
-nothing else.
+**v0.4.5** — local-first context compression, secret redaction, and QA gating for
+long AI coding sessions — now with a Cross-Reality Voice Co-Director (`[!SAY]` /
+`[!ASK_VOICE]`), the 👑 Grand Ledger checkpoint merger, self-healing Antibody
+immune memory, UCB1 bandit model routing, multiplayer file leases (`[!LEASE]`),
+and a visual Time-Lapse ledger. Zero runtime npm dependencies: Node built-ins in
+the runner, browser Web APIs in the extension, nothing else.
 
 Truncador survives the death of context windows. It compresses rolling project
 state into redacted checkpoints, produces one-click handoffs between a **Cloud
@@ -20,7 +20,23 @@ executing it), and gates every QA step through a local Sentinel referee before
 any failure receipt is allowed to burn another turn.
 
 Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no
-telemetry, no dependencies — not even at build time.
+telemetry, no dependencies — not even at build time. Available on the **Chrome
+Web Store**, or load the repo build unpacked (see *Verify & load* below).
+
+## What's new in v0.4.5
+
+- 🎙️ **Cross-Reality Voice Co-Director** — `[!SAY:]` / `[!ASK_VOICE:]` directives
+  parsed from AI replies, redacted first, then spoken via the browser Web Speech
+  APIs; the runner exposes signed `/audio/speak` + `/voice/note` seams.
+- 👑 **Grand Ledger** — hierarchical checkpoint merger: folds every checkpoint
+  into a project → pinned-first tree with de-duplicated roll-ups per project.
+- 🧬 **Self-Healing Antibody immune memory** — Sentinel failure signatures survive
+  restarts: ≥2 fails suggests a heal, ≥4 quarantines the step before it burns tokens.
+- 🎰 **UCB1 bandit router** — self-calibrating model routing over a bounded 500-entry telemetry log.
+- 🤝 **File-ownership leases** (`[!LEASE]`) — scoped teammate leases with a 15m
+  TTL; a conflicting edit gets `409 LEASE_CONFLICT` instead of a clobbered file.
+- ⏱️ **Time-Lapse ledger** — a bounded 200-frame visual replay of Sentinel PASS
+  verdicts, so you can watch the queue heal itself.
 
 ## Why Most AI Tools Fail on 8GB–16GB Consumer GPUs
 
@@ -114,6 +130,9 @@ one tab away in Pro mode but are always one click from Simple:
 | `[!AUTO_DECIDE]` | Delegates the split decision to the AI (with `⚡ Pick Recommended` chip). |
 | `[!THINKING]` | Reasoning-effort dial: `off / low / med / high / auto`. Closed enum — unknown levels are rejected, never guessed. |
 | `[!CHECKPOINT]` | Marks a resumable state boundary in the stream. |
+| `[!SAY:]` | Voice Co-Director: speaks the enclosed text aloud via local TTS — redacted before it reaches any speaker. |
+| `[!ASK_VOICE:]` | Asks a question and listens for one spoken answer via local STT (one-shot). |
+| `[!LEASE: files="src/*"]` | Multiplayer file-ownership lease — two teammates can never edit the same scope at once (`409 LEASE_CONFLICT`). |
 
 Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
 
@@ -301,7 +320,7 @@ npm run invite                    # prints a join one-liner for a friend's machi
   bootstrapper (`POST /project/init`), Game Dev preset + Scene/Meta/GC lint
   gate (`gamedev-gate.mjs`), and Pass 2C hardening: hash-chained audit log,
   TOFU node pinning, probe caps, manifest CSP gates.
-- **v0.4.5-dev** *(current)* — Cross-Reality Voice Co-Director (`[!SAY]` /
+- **v0.4.5** *(current)* — Cross-Reality Voice Co-Director (`[!SAY]` /
   `[!ASK_VOICE]` directives with the local `audio-bridge.mjs` TTS/STT seam),
   👑 Grand Ledger hierarchical checkpoint merger (`grand-ledger.js`), and
   Self-Healing Antibody immune memory (sentinel failure signatures recorded

@@ -6,11 +6,20 @@
 
 # Truncador — Autonomer KI-Workflow-Orchestrator & Kontext-Kompressor
 
-**v0.4.0** — lokale-first Kontextkompression, Secret-Redaction und QA-Gating für lange KI-Coding-Sessions — jetzt mit Hardware-Tuner (`npm run tune`), Computing-Einladungen für Freunde (`npm run invite`), Git-freiem Projekt-Bootstrap und Game-Dev-Lint-Gate (Godot/Unity/Bevy). Null npm-Laufzeitabhängigkeiten: Node-Built-ins im Runner, Browser-Web-APIs in der Extension, sonst nichts.
+**v0.4.5** — lokale-first Kontextkompression, Secret-Redaction und QA-Gating für lange KI-Coding-Sessions — jetzt mit einem Cross-Reality-Voice-Co-Director (`[!SAY]` / `[!ASK_VOICE]`), dem 👑 Grand-Ledger-Checkpoint-Merger, selbstheilendem Antibody-Immungedächtnis, UCB1-Bandit-Modeldrouting, Multiplayer-Datei-Leases (`[!LEASE]`) und einem visuellen Time-Lapse-Ledger. Null npm-Laufzeitabhängigkeiten: Node-Built-ins im Runner, Browser-Web-APIs in der Extension, sonst nichts.
 
 Truncador überlebt den Tod von Kontextfenstern. Es komprimiert rollenden Projektzustand in redigierte Checkpoints, erzeugt One-Click-Handoffs zwischen einem **Cloud Architect** (der KI, die Ihre Arbeit plant) und einem **Local Workhorse** (dem Modell, das sie ausführt), und schickt jeden QA-Schritt durch einen lokalen Sentinel-Schiedsrichter, bevor ein Fehlerbeleg überhaupt einen weiteren Turn verbrennen darf.
 
-Alles bleibt in `chrome.storage.local` und auf `127.0.0.1`. Keine Server, keine Telemetrie, keine Abhängigkeiten — nicht einmal zur Build-Zeit.
+Alles bleibt in `chrome.storage.local` und auf `127.0.0.1`. Keine Server, keine Telemetrie, keine Abhängigkeiten — nicht einmal zur Build-Zeit. Im **Chrome Web Store** erhältlich oder als Repo-Build entpackt laden (siehe *Verifizieren & laden* unten).
+
+## Neu in v0.4.5
+
+- 🎙️ **Cross-Reality-Voice-Co-Director** — `[!SAY:]` / `[!ASK_VOICE:]`-Direktiven werden aus KI-Antworten geparst, zuerst redigiert und dann über die Web-Speech-APIs gesprochen; der Runner stellt signierte `/audio/speak`- + `/voice/note`-Seams bereit.
+- 👑 **Grand Ledger** — hierarchischer Checkpoint-Merger: faltet jeden Checkpoint in einen projekt-→pin-first-Baum mit deduplizierten Roll-ups pro Projekt.
+- 🧬 **Selbstheilendes Antibody-Immungedächtnis** — Sentinel-Fehler-Signaturen überleben Neustarts: ≥2 Fehlschläge schlagen eine Heilung vor, ≥4 isolieren den Schritt, bevor er weitere Tokens verbrennt.
+- 🎰 **UCB1-Bandit-Router** — selbstkalibrierendes Modeldrouting über ein begrenztes Telemetrielog mit 500 Einträgen.
+- 🤝 **Datei-Eigentums-Leases** (`[!LEASE]`) — scope-basierte Teammate-Leases mit 15-Minuten-TTL; eine konkurrierende Bearbeitung erhält `409 LEASE_CONFLICT` statt einer überschriebenen Datei.
+- ⏱️ **Time-Lapse-Ledger** — eine begrenzte visuelle 200-Frame-Wiederholung der Sentinel-PASS-Urteile, damit man zusehen kann, wie sich die Queue selbst heilt.
 
 ## Warum die meisten KI-Tools auf Consumer-GPUs mit 8GB–16GB scheitern
 
@@ -81,6 +90,9 @@ Simple mode ist ein Bildschirm: **Target AI**, **Checkpoint Depth**, **Project S
 | `[!AUTO_DECIDE]` | Delegiert die Aufteilungsentscheidung an die KI (mit `⚡ Pick Recommended`-Chip). |
 | `[!THINKING]` | Reasoning-Effort-Regler: `off / low / med / high / auto`. Closed Enum — unbekannte Level werden abgelehnt, nie geraten. |
 | `[!CHECKPOINT]` | Markiert eine wiederanfangbare Zustands-Grenze im Stream. |
+| `[!SAY:]` | Voice-Co-Director: spricht den eingeschlossenen Text per lokaler TTS vor — redigiert, bevor er einen Lautsprecher erreicht. |
+| `[!ASK_VOICE:]` | Stellt eine Frage und lauscht auf eine gesprochenen Antwort über lokale STT (one-shot). |
+| `[!LEASE: files="src/*"]` | Multiplayer-Datei-Eigentums-Lease — zwei Teammates können nie gleichzeitig denselben Scope bearbeiten (`409 LEASE_CONFLICT`). |
 
 Das Befehlspräfix ist konfigurierbar: `[!` kanonisch, `::` und `@trunc:` akzeptiert.
 
@@ -192,7 +204,8 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.2.3-dev** — Away Mode: cwd-gesperrte stdin-Adapter, Auto-KV Reset, Diff-Hash Loop Breaker, atomare WIP-Commits, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook-Freigaben.
 - **v0.3.0-dev** — Multi-Knoten-Cluster-Registry mit 🔒 Locked / 🔄 Dynamic Rollen-Routing und Node-Cluster-Panel im Popup; rootless `--network=none` Saboteur-Sandbox; Observer-Visusonde; `doctor.mjs` + `bump-version.mjs`.
 - **v0.3.1** — Attributions-Footer im Popup (Autor + Open-Source-Links), Alt+Shift+K Pause/Resume-Toggle-Fallback in Content-Script und Popup, korrigierter ▶ Start Runner Zwischenablage-Befehl.
-- **v0.4.0** *(aktuell)* — Hardware-Tuner (`tune.mjs`), Computing-Einladungstokens für Freunde mit ZK-Join-Handshake (`invite.mjs`), Git-freier Projekt-Initialisierer (`POST /project/init`), Game-Dev-Preset + Scene/Meta/GC-Lint-Gate (`gamedev-gate.mjs`) und Pass-2C-Härtung: Hash-gekettestes Audit-Log, TOFU-Knoten-Pinning, Sonden-Limits, Manifest-CSP-Gates. Als Nächstes: Squads — hierarchische Föderation aus 4–6 Knoten, Rollen-Promotion/Rebalancing, bedingtes `[!RACE: n=2]`, `DRAINING_NODE` ⏸ Finish & Leave mit Live-Countdown-ETA.
+- **v0.4.0** — Hardware-Tuner (`tune.mjs`), Computing-Einladungstokens für Freunde mit ZK-Join-Handshake (`invite.mjs`), Git-freier Projekt-Initialisierer (`POST /project/init`), Game-Dev-Preset + Scene/Meta/GC-Lint-Gate (`gamedev-gate.mjs`) und Pass-2C-Härtung: Hash-gekettestes Audit-Log, TOFU-Knoten-Pinning, Sonden-Limits, Manifest-CSP-Gates.
+- **v0.4.5** *(aktuell)* — Cross-Reality-Voice-Co-Director (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, selbstheilendes Antibody-Immungedächtnis, UCB1-Bandit-Router, Datei-Eigentums-Leases (`[!LEASE]`) und Time-Lapse-Ledger — alle Module implementiert und getestet. Als Nächstes: Squads — hierarchische Föderation aus 4–6 Knoten, Rollen-Promotion/Rebalancing, bedingtes `[!RACE: n=2]`, `DRAINING_NODE` ⏸ Finish & Leave mit Live-Countdown-ETA.
 - **v0.5.0** — Shadow-Architect-Failover (signierte `#shadow=`-Einladungen, 30s-Heartbeat-Leases, verschlüsselte Delta-Sync, STANDBY_ARMED Auto-Resume), $0-P2P-Signaling und 2-of-2-ZK-Belege. Vereinheitlichte PWA `/deck` + `/arena` mit Raum-Policies, Moderation und rollenspezifischen Bestenlisten.
 
 Vollständiges Design: [ARCHITECTURE.md](../ARCHITECTURE.md) · Praktische Setups:

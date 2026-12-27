@@ -6,11 +6,20 @@
 
 # Truncador — Orchestrateur de workflow IA autonome & compresseur de contexte
 
-**v0.4.0** — compression de contexte local-first, redaction des secrets et gating QA pour les longues sessions de codage IA — désormais avec un tuneur matériel (`npm run tune`), des invitations de calcul entre amis (`npm run invite`), un amorçage de projet sans git et un gate de lint Game Dev (Godot/Unity/Bevy). Zéro dépendance npm à l'exécution : les modules intégrés de Node dans le runner, les Web APIs du navigateur dans l'extension, rien d'autre.
+**v0.4.5** — compression de contexte local-first, redaction des secrets et gating QA pour les longues sessions de codage IA — désormais avec un Co-Director vocal Cross-Reality (`[!SAY]` / `[!ASK_VOICE]`), le fusionneur de checkpoints 👑 Grand Ledger, la mémoire immunitaire Antibody auto-réparante, le routage de modèles bandit UCB1, les baux de fichiers multiplayer (`[!LEASE]`) et un ledger Time-Lapse visuel. Zéro dépendance npm à l'exécution : les modules intégrés de Node dans le runner, les Web APIs du navigateur dans l'extension, rien d'autre.
 
 Truncador survit à la mort des fenêtres de contexte. Il compresse l'état projet roulant en checkpoints redigés, produit des handoffs en un clic entre un **Cloud Architect** (l'IA qui planifie votre travail) et un **Local Workhorse** (le modèle qui l'exécute), et fait passer chaque étape QA par un arbitre Sentinel local avant que quiconque ne puisse brûler un tour de plus avec un reçu d'échec.
 
-Tout reste dans `chrome.storage.local` et sur `127.0.0.1`. Pas de serveurs, pas de télémétrie, pas de dépendances — même pas à la compilation.
+Tout reste dans `chrome.storage.local` et sur `127.0.0.1`. Pas de serveurs, pas de télémétrie, pas de dépendances — même pas à la compilation. Disponible sur le **Chrome Web Store**, ou chargez le build du dépôt décompressé (voir *Vérifier & charger* ci-dessous).
+
+## Nouveautés de v0.4.5
+
+- 🎙️ **Co-Director vocal Cross-Reality** — les directives `[!SAY:]` / `[!ASK_VOICE:]` sont analysées dans les réponses de l'IA, redactées d'abord, puis prononcées via les Web Speech APIs du navigateur ; le runner expose des coutures signées `/audio/speak` + `/voice/note`.
+- 👑 **Grand Ledger** — fusionneur hiérarchique de checkpoints : replie chaque checkpoint dans un arbre projet → épinglés-en-premier avec des roll-ups dédupliqués par projet.
+- 🧬 **Mémoire immunitaire Antibody auto-réparante** — les signatures d'échec du Sentinel survivent aux redémarrages : ≥2 échecs suggèrent une réparation, ≥4 mettent l'étape en quarantaine avant qu'elle ne brûle plus de tokens.
+- 🎰 **Routeur bandit UCB1** — routage de modèles autocaliibré sur un journal de télémétrie borné à 500 entrées.
+- 🤝 **Baux de propriété de fichiers** (`[!LEASE]`) — baux d'équipe à portée limitée avec TTL de 15m ; une édition en conflit reçoit `409 LEASE_CONFLICT` au lieu d'un fichier écrasé.
+- ⏱️ **Ledger Time-Lapse** — une relecture visuelle bornée de 200 images des verdicts PASS du Sentinel, pour regarder la file se réparer toute seule.
 
 ## Pourquoi la plupart des outils IA échouent sur les GPU grand public 8GB–16GB
 
@@ -81,6 +90,9 @@ Le Simple mode est un seul écran : **Target AI**, **Checkpoint Depth**, **Proje
 | `[!AUTO_DECIDE]` | Délègue la décision de découpe à l'IA (avec la puce `⚡ Pick Recommended`). |
 | `[!THINKING]` | Curseur d'effort de raisonnement : `off / low / med / high / auto`. Énumération fermée — les niveaux inconnus sont rejetés, jamais devinés. |
 | `[!CHECKPOINT]` | Marque une frontière d'état reprenable dans le flux. |
+| `[!SAY:]` | Co-Director vocal : prononce à voix haute le texte inclus via TTS local — redacté avant d'atteindre tout haut-parleur. |
+| `[!ASK_VOICE:]` | Pose une question et écoute une réponse parlée via STT local (one-shot). |
+| `[!LEASE: files="src/*"]` | Bail multiplayer de propriété de fichiers — deux coéquipiers ne peuvent jamais éditer la même portée à la fois (`409 LEASE_CONFLICT`). |
 
 Le préfixe de commande est configurable : `[!` canonique, `::` et `@trunc:` acceptés.
 
@@ -192,7 +204,8 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.2.3-dev** — Away Mode : adaptateurs stdin verrouillés au cwd, Auto-KV Reset, Diff-Hash Loop Breaker, commits WIP atomiques, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, approbations msmtp/webhook.
 - **v0.3.0-dev** — Registre de cluster multi-nœuds avec routage des rôles 🔒 Locked / 🔄 Dynamic et le panneau Node Cluster du popup ; sandbox Saboteur rootless `--network=none` ; sonde visuelle de l'Observer ; `doctor.mjs` + `bump-version.mjs`.
 - **v0.3.1** — Pied d'attribution dans le popup (auteur + liens open source), bascule pause/reprise Alt+Shift+K en secours dans le content script et le popup, et commande presse-papiers ▶ Start Runner corrigée.
-- **v0.4.0** *(actuel)* — Tuneur matériel (`tune.mjs`), tokens d'invitation de calcul entre amis avec handshake ZK de join (`invite.mjs`), initialiseur de projet sans git (`POST /project/init`), preset Game Dev + gate de lint Scene/Meta/GC (`gamedev-gate.mjs`), et durcissement Pass 2C : journal d'audit à chaîne de hash, épinglage TOFU des nœuds, limites de sondes, gates CSP du manifeste. Ensuite : squads — fédération hiérarchique de 4–6 nœuds, promotion/rééquilibrage des rôles, `[!RACE: n=2]` conditionnel, `DRAINING_NODE` ⏸ Finish & Leave avec ETA de compte à rebours en direct.
+- **v0.4.0** — Tuneur matériel (`tune.mjs`), tokens d'invitation de calcul entre amis avec handshake ZK de join (`invite.mjs`), initialiseur de projet sans git (`POST /project/init`), preset Game Dev + gate de lint Scene/Meta/GC (`gamedev-gate.mjs`), et durcissement Pass 2C : journal d'audit à chaîne de hash, épinglage TOFU des nœuds, limites de sondes, gates CSP du manifeste.
+- **v0.4.5** *(actuel)* — Co-Director vocal Cross-Reality (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, mémoire immunitaire Antibody auto-réparante, routeur bandit UCB1, baux de propriété de fichiers (`[!LEASE]`) et ledger Time-Lapse — tous les modules implémentés et testés. Ensuite : squads — fédération hiérarchique de 4–6 nœuds, promotion/rééquilibrage des rôles, `[!RACE: n=2]` conditionnel, `DRAINING_NODE` ⏸ Finish & Leave avec ETA de compte à rebours en direct.
 - **v0.5.0** — Failover Shadow Architect (invitations `#shadow=` signées, baux heartbeat 30s, sync delta chiffrée, reprise auto STANDBY_ARMED), signaling P2P $0 et reçus ZK 2-of-2. PWA unifiée `/deck` + `/arena` avec politiques de salle, modération et classements par rôle.
 
 Design complet : [ARCHITECTURE.md](../ARCHITECTURE.md) · Configurations pratiques :

@@ -6,7 +6,7 @@
 
 # Truncador — 自主 AI 工作流編排器與上下文壓縮器
 
-**v0.2.3-dev** —— 為長時間 AI 程式開發會話打造的本端優先上下文壓縮、金鑰去識別化與 QA 閘道。執行期零 npm 相依：runner 只用 Node 內建模組，擴充功能只用瀏覽器 Web API，別無其他。
+**v0.4.0** —— 為長時間 AI 程式開發會話打造的本端優先上下文壓縮、金鑰去識別化與 QA 閘道——現在加入硬體調校器（`npm run tune`）、好友算力邀請（`npm run invite`）、零 git 專案引導，以及 Game Dev lint 閘道（Godot/Unity/Bevy）。執行期零 npm 相依：runner 只用 Node 內建模組，擴充功能只用瀏覽器 Web API，別無其他。
 
 Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新的專案狀態壓縮成去識別化的檢查點，在 **Cloud Architect**（規劃工作的 AI）與 **Local Workhorse**（執行工作的模型）之間產出一鍵交接，並且讓每個 QA 步驟都通過本地 Sentinel 裁判閘道——任何失敗憑證都不准再燒掉一個回合。
 
@@ -66,7 +66,7 @@ Simple 模式只有一個畫面：**Target AI**、**Checkpoint Depth**、**Proje
 | **Deep Save** | Pro → Checkpoints | 完整的結構化 Deep Save 格式（≤1,200 token，已去識別化）：改動的檔案、最後一道指令、未提交的 diff、測試狀態、下一步。 |
 | **Chunk & Send** | Pro → Bridge / chunker | 把超預算的負載切成帶標籤的 `[CHUNK i/N]` 片段——`manual`（逐步發送）或 `auto`（依序發送，附延遲 + kill-switch 取消鉤子）。 |
 
-## v0.2.3-dev 快速參考
+## 快速參考
 
 ### 線路指令（一律英文，任何介面語言）
 
@@ -95,6 +95,7 @@ Simple 模式只有一個畫面：**Target AI**、**Checkpoint Depth**、**Proje
 |---|---|---|
 | RTX 4070 Ti | 4,096 token | 本機 12GB workhorse + 雲端前沿 architect。 |
 | Pascal 6GB | 1,800 token | 較舊的 GPU；強制積極壓縮。 |
+| 🎮 Game Dev | 4,096 token | Godot/Unity/Bevy——向 `[!CONSTRAINTS]` 注入 `gamedev=strict` GC + 模組化規則。 |
 | Custom… | 256+（步進 256） | 任何配備；直接餵給切塊器。 |
 
 ### Session 工具
@@ -113,6 +114,47 @@ Simple 模式只有一個畫面：**Target AI**、**Checkpoint Depth**、**Proje
 - 僅附加的 `audit.jsonl`（5 MB 輪替；最近 50 筆事件常駐記憶體）。
 - 序列化 FIFO 互斥鎖、經 `idempotencyKey` 冪等分派、20s token 停滯看門狗、kill/shutdown 時清理程序群組。
 - **Sentinel gate**（`sentinel-gate.mjs`）：每個 QA 步驟走 Verifier → Sentinel → Architect。失敗產出 ≤180 token 的外科手術式 FAIL 憑證，經 TruncadorRedactor 去識別化。同一 `stepId+diffSignature` 連續失敗兩次即觸發 **2-Turn Escalation**：執行以 `ESCALATION_REQUIRED` 停止，而不是燒掉第三個回合。
+
+### 節點叢集（v0.3.0-dev）
+
+`runner/node-registry.mjs` 把一台機器變成艦隊視圖：對等節點來自 `TRUNCADOR_NODES`（JSON 陣列或逗號分隔的 URL）或 `~/.config/truncador/nodes.json`，每個節點都經線路探測（`GET /health` + llama-server `/props` → GPU 型號、VRAM MiB、閒置/總槽位）。
+
+- **`GET /nodes` / `POST /nodes`**（註冊 · 心跳 · 移除）位於 runner 上，像其他所有端點一樣經 HMAC 簽章；變更透過 SSE 廣播（`event: nodes`）。
+- **🔒 Locked 與 🔄 Dynamic 角色路由**：`selectNodeForRole()` 是決定性的——鎖定的專家優先於動態備援，平手時依閒置槽位多寡、再依 id 決勝。彈出視窗 **Node Cluster** 面板（`extension/popup-nodes.js`，Pro → Bridge）裡一次點擊即可在兩種模式間切換節點。
+- **Saboteur 沙箱**（`runner/sandbox-runner.mjs`）：有界測試批次執行在一次性的 rootless Podman 容器（Docker 備援）中——倉儲唯讀掛載、tmpfs 暫存、`--network=none --memory=512m --cpus=1`、≤30s 上限。沒有執行環境 → `sandbox_unavailable`；絕不回退到無沙箱主機。
+- **Observer 視覺探測**（`runner/observer-probe.mjs`）：一張截圖（≤4 MB）變成 ≤180 token 的 `{pass, summary, issues[]}` 裁定，路由給宣告 `observer` 角色的節點。
+- **`node scripts/doctor.mjs`** —— 一鍵 ✅/⚠️/❌ 堆疊檢查（runner、llama-server 槽位餘裕、GPU、沙箱就緒、供應商逾時），約 1.5s；**`npm run bump -- <semver>`** 讓五個版本檔案同步推進，稽核在每次發布時複查同一同步性。
+
+### 去中心化獨立工作室艦隊
+
+沒有中央伺服器、沒有帳號、沒有雲端中介——一個「工作室」只是用邀請權杖加入某台主機註冊表的朋友們的機器：
+
+```
+   you (host rig)                        peer rigs (invite-joined)
+  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
+  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
+  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
+  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
+  └────────────────────┘  + SSE events  └──────────────────────────┘
+        every request signed · every node Ed25519 TOFU-pinned ·
+        every audit line chained — history is tamper-evident, not trusted
+```
+
+熱插拔手冊（工作階段中途換入/換出朋友的機器而不遺失角色覆蓋）：[RECIPES.md](../RECIPES.md) § Hot-Swap Cluster。
+
+### 加固與防篡改證據（v0.4.0 Pass 2C）
+
+- **HMAC 雜湊鏈稽核日誌**（`runner/audit-chain.mjs`）——每條 `audit.jsonl` 行都帶 `{ chain: { prev, mac } }`；編輯、刪除、複製或重排任何一行都會斷鏈，`npm run audit:logs` 回報第一個損壞的檔案 + 行號。由專用穩定 0600 金鑰簽章（不是每次啟動的 runner 密鑰）；尾部截斷可相較外部記錄的標頭 mac 偵測。完整語意 + 限制：[SECURITY.md](../SECURITY.md)。
+- **節點註冊表加固** —— 對等探測回應體經硬 256 KB 上限串流讀取（`readCappedJson`）；對端提供的 id/url/label/gpu 中的 ANSI 逸出負載在正規化前被剝離；Ed25519 **TOFU 金鑰釘定**拒絕交換已釘定節點公開金鑰的重新註冊（`POST /nodes` 回應 `400`）。
+- **Manifest CSP + 稽核閘道 9–10** —— 擴充頁面取得 `'self'` 預設 CSP（無 `unsafe-inline`/`unsafe-eval`，迴圈 `connect-src`），必要主機權限必須是精確網站；萬用字元只允許出現在 `optional_host_permissions` 下。兩者每次發布都由 `npm run audit` 強制。
+- **對抗性模糊測試套件**（`tests/fuzz-hardening.test.js`）—— 500 次決定性迭代：原型污染事件負載、鏈篡改操作（位元翻轉 / 刪行 / 複製 / 重排 / 插入垃圾）、探測體溢出、ANSI 注入與 TOFU 金鑰交換序列。
+
+### Game Dev 與社群算力彙聚（v0.4.0）
+
+- **`node scripts/tune.mjs`**（`npm run tune`）—— 讀取 `nvidia-smi`，把 VRAM 對應到等級（scout / workhorse / architect），印出適合你顯示卡的確切 `llama-server` 指令，加 `--bench` 可對執行中的伺服器實測解碼 tok/s。單槽友善：依 `total_slots = 1` 規劃。
+- **`node scripts/invite.mjs`**（`npm run invite`）—— 鑄造 base64url 邀請權杖（主機 URL、節點 id、全新 ZK 金鑰對、runner 密鑰、過期時間）。好友執行印出的一行指令；加入流程為 zk-challenge → sign → verify → `POST /nodes` 註冊。過期或被篡改的權杖解析為 null。
+- **`POST /project/init`**（`runner/project-init.mjs`）—— 引導零 git 專案目錄：引擎自動偵測（godot/unity/unreal/bevy/web）、引擎對應的 `.gitignore`、GDD 範本，以及存在 git 時的 `truncador-ai` 分支。絕不覆寫既有檔案。
+- **Game Dev lint 閘道**（`runner/gamedev-gate.mjs`，也可經 `POST /gamedev/check`）—— 靜態檢查：模組化（腳本 >350 LOC）、孤兒 `.meta` 檔案、未解析的 `res://` 參照，以及熱迴圈 GC 抖動（`_process`、`Update(`、`tick()`… 內的 `new`/`GetComponent`/`GameObject.Find`/`load(`/`Instantiate`）。與 🎮 預設注入 `[!CONSTRAINTS]` 的規則相同。
 
 ## 速度與嚴謹——轉出你的旋鈕
 
@@ -136,16 +178,21 @@ node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
 # Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
 node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 
+# v0.4.0: hardware tuner + friend invite minting
+npm run tune                      # tier recommendation + llama-server command (--bench to measure)
+npm run invite                    # prints a join one-liner for a friend's machine
+
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## 擴展藍圖（v0.2.3-dev → v0.5.0）
+## 擴展藍圖（v0.3.0-dev → v0.5.0）
 
 - **v0.2.3-dev** —— Away Mode：cwd 鎖定的 stdin 介面卡、Auto-KV Reset、Diff-Hash Loop Breaker、原子 WIP 提交、⏸ Pause & Shelve → ▶ Resume、VRAM Yield + Anti-Cheat Safe-Mode、msmtp/webhook 核准。
-- **v0.3.0** —— 異質多 GPU 配備：透過 `CUDA_VISIBLE_DEVICES` 做連接埠/角色綁定、<10 KB JSON diff、零 PCIe 張量切分。
-- **v0.4.0** —— Squads：4–6 節點階層式聯邦、角色晉升/再平衡、條件式 `[!RACE: n=2]`、`DRAINING_NODE` ⏸ Finish & Leave 附即時倒數 ETA。
+- **v0.3.0-dev** —— 多節點叢集註冊表，附 🔒 Locked / 🔄 Dynamic 角色路由與彈出式 Node Cluster 面板；rootless `--network=none` Saboteur 沙箱；Observer 視覺探測；`doctor.mjs` + `bump-version.mjs`。
+- **v0.3.1** —— 彈出頁署名頁腳（作者 + 開源連結）、內容腳本與彈出視窗中的 Alt+Shift+K 暫停/恢復切換備援，以及修正後的 ▶ Start Runner 剪貼簿指令。
+- **v0.4.0** *（目前）* —— 硬體調校器（`tune.mjs`）、附 ZK 加入握手的好友算力邀請權杖（`invite.mjs`）、零 git 專案引導器（`POST /project/init`）、Game Dev 預設 + Scene/Meta/GC lint 閘道（`gamedev-gate.mjs`），以及 Pass 2C 加固：雜湊鏈稽核日誌、TOFU 節點釘定、探測上限、manifest CSP 閘道。下一步：squads——4–6 節點階層式聯邦、角色晉升/再平衡、條件式 `[!RACE: n=2]`、附即時倒數 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave。
 - **v0.5.0** —— Shadow Architect 故障轉移（簽章 `#shadow=` 邀請、30s 心跳租約、加密增量同步、STANDBY_ARMED 自動恢復）、$0 P2P 訊號傳遞、2-of-2 ZK 憑證。統一 PWA `/deck` + `/arena`，附房間原則、審核與分角色排行榜。
 
 完整設計：[ARCHITECTURE.md](../ARCHITECTURE.md) · 實戰搭建：

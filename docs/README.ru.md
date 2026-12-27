@@ -6,7 +6,7 @@
 
 # Truncador — Оркестратор автономных AI-процессов и компрессор контекста
 
-**v0.2.3-dev** — локальная компрессия контекста, редактирование секретов и QA-гейтинг для длинных сессий AI-кодинга. Ноль npm-зависимостей во время выполнения: встроенные модули Node в раннере, Web API браузера в расширении, больше ничего.
+**v0.4.0** — локальная компрессия контекста, редактирование секретов и QA-гейтинг для длинных сессий AI-кодинга — теперь с аппаратным тюнером (`npm run tune`), дружескими приглашениями к совместным вычислениям (`npm run invite`), запуском проектов без git и lint-гейтом Game Dev (Godot/Unity/Bevy). Ноль npm-зависимостей во время выполнения: встроенные модули Node в раннере, Web API браузера в расширении, больше ничего.
 
 Truncador переживает смерть контекстных окон. Он сжимает скользящее состояние проекта в редактируемые чекпоинты, создаёт хэндофф в один клик между **Cloud Architect** (AI, планирующий вашу работу) и **Local Workhorse** (модель, выполняющая её), и пропускает каждый QA-шаг через локального судью Sentinel, прежде чем какому-либо чеку об ошибке разрешат сжечь ещё один ход.
 
@@ -66,7 +66,7 @@ Simple mode — это один экран: **Target AI**, **Checkpoint Depth**,
 | **Deep Save** | Pro → Checkpoints | Полная структурированная схема Deep Save (≤1,200 токенов, редактировано): изменённые файлы, последняя команда, незакоммиченный дифф, статус тестов, следующий шаг. |
 | **Chunk & Send** | Pro → Bridge / chunker | Режет payloads сверх бюджета на помеченные части `[CHUNK i/N]` — `manual` (шаг за шагом) или `auto` (последовательные отправки с задержкой + хук отмены kill-switch). |
 
-## Шпаргалка v0.2.3-dev
+## Шпаргалка
 
 ### Проводные директивы (всегда на английском, любой язык UI)
 
@@ -95,6 +95,7 @@ Simple mode — это один экран: **Target AI**, **Checkpoint Depth**,
 |---|---|---|
 | RTX 4070 Ti | 4,096 токенов | Локальный 12GB workhorse + фронтир-архитектор в облаке. |
 | Pascal 6GB | 1,800 токенов | Старый GPU; принуждает к агрессивной компрессии. |
+| 🎮 Game Dev | 4,096 токенов | Godot/Unity/Bevy — внедряет `gamedev=strict` GC + правила модульности в `[!CONSTRAINTS]`. |
 | Custom… | 256+ (шаг 256) | Любая конфигурация; напрямую питает чанкер. |
 
 ### Инструменты сессии
@@ -113,6 +114,47 @@ Simple mode — это один экран: **Target AI**, **Checkpoint Depth**,
 - Append-only `audit.jsonl` (ротируется на 5 MB; последние 50 событий в RAM).
 - Сериализованный FIFO-мьютекс, идемпотентная диспетчеризация через `idempotencyKey`, 20-секундный сторожевой таймер затыка токенов, очистка групп процессов при kill/shutdown.
 - **Sentinel gate** (`sentinel-gate.mjs`): Verifier → Sentinel → Architect на каждом QA-шаге. Сбои создают хирургический чек FAIL ≤180 токенов, редактируемый через TruncadorRedactor. Один и тот же `stepId+diffSignature`, провалившийся дважды подряд, запускает **2-Turn Escalation**: запуск останавливается с `ESCALATION_REQUIRED` вместо сжигания третьего хода.
+
+### Кластер узлов (v0.3.0-dev)
+
+`runner/node-registry.mjs` превращает машину в вид флота: пиров берут из `TRUNCADOR_NODES` (JSON-массив или URL через запятую) либо `~/.config/truncador/nodes.json`, каждый узел зондируется по живому каналу (`GET /health` + `/props` llama-server → модель GPU, VRAM MiB, свободные/всего слоты).
+
+- **`GET /nodes` / `POST /nodes`** (регистрация · heartbeat · удаление) живут на раннере и подписаны HMAC, как и все остальные эндпоинты; изменения вещаются через SSE (`event: nodes`).
+- **Маршрутизация ролей 🔒 Locked / 🔄 Dynamic**: `selectNodeForRole()` детерминирована — закреплённые эксперты приоритетнее динамических резервов, ничьи решаются по числу свободных слотов, затем по id. Панель **Node Cluster** в попапе (`extension/popup-nodes.js`, Pro → Bridge) переключает узел между двумя режимами одним кликом.
+- **Песочница Saboteur** (`runner/sandbox-runner.mjs`): ограниченные тестовые батчи выполняются в одноразовых rootless Podman-контейнерах (fallback — Docker) — репозиторий смонтирован только для чтения, staging в tmpfs, `--network=none --memory=512m --cpus=1`, потолок ≤30с. Нет рантайма → `sandbox_unavailable`; деградации на хост без песочницы никогда не происходит.
+- **Визуальный зонд Observer** (`runner/observer-probe.mjs`): скриншот (≤4 MB) превращается в вердикт `{pass, summary, issues[]}` на ≤180 токенов, маршрутизируемый узлам с заявленной ролью `observer`.
+- **`node scripts/doctor.mjs`** — пошаговая проверка стека ✅/⚠️/❌ (раннер, свободные слоты llama-server, GPU, готовность песочницы, таймауты провайдеров), ~1.5с; **`npm run bump -- <semver>`** двигает пять файлов версий синхронно, а audit перепроверяет эту синхронность на каждом релизе.
+
+### Децентрализованный инди-флот
+
+Никакого центрального сервера, никаких аккаунтов, никаких облачных посредников — «студия» это просто машины ваших друзей, присоединившиеся к реестру хоста по пригласительному токену:
+
+```
+   you (host rig)                        peer rigs (invite-joined)
+  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
+  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
+  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
+  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
+  └────────────────────┘  + SSE events  └──────────────────────────┘
+        every request signed · every node Ed25519 TOFU-pinned ·
+        every audit line chained — history is tamper-evident, not trusted
+```
+
+Руководство по hot-swap (подмена машин друзей посреди сессии без потери оверрайдов ролей): [RECIPES.md](../RECIPES.md) § Hot-Swap Cluster.
+
+### Hardening и защита от подделки (v0.4.0 Pass 2C)
+
+- **Аудит-лог на HMAC-хеш-цепочке** (`runner/audit-chain.mjs`) — каждая строка `audit.jsonl` несёт `{ chain: { prev, mac } }`; правка, удаление, копирование или перестановка любой строки рвёт цепочку, и `npm run audit:logs` сообщает первый повреждённый файл + номер строки. Подписано выделенным стабильным ключом 0600 (не одноразовым ключом раннера); хвостовые усечения обнаруживаются по сверке с header mac, сохранённым вне цепочки. Полная семантика + ограничения: [SECURITY.md](../SECURITY.md).
+- **Hardening реестра узлов** — тела ответов зондов читаются потоково с жёстким лимитом 256 KB (`readCappedJson`); ANSI-Escape-нагрузки в приносимых пиром id/url/label/gpu вырезаются до нормализации; **TOFU-закрепление ключа Ed25519** отклоняет повторные регистрации, подменяющие закреплённый публичный ключ узла (`POST /nodes` отвечает `400`).
+- **CSP манифеста + гейты 9–10 аудита** — страницы расширения получают дефолтную CSP `'self'` (без `unsafe-inline`/`unsafe-eval`, loopback `connect-src`); требуемые host permissions должны быть точными сайтами; подстановочные знаки допустимы только в `optional_host_permissions`. Оба гейта принуждаются `npm run audit` на каждом релизе.
+- **Набор адверсариального фаззинга** (`tests/fuzz-hardening.test.js`) — 500 детерминированных итераций: payload'ы событий с прототипной контейминацией, операции подделки цепочки (инверсия бит / удаление строк / копирование / перестановка / вставленный мусор), переполнения тел зондов, ANSI-инъекции и последовательности TOFU-обмена ключами.
+
+### Game Dev и пулинг вычислений сообщества (v0.4.0)
+
+- **`node scripts/tune.mjs`** (`npm run tune`) — читает `nvidia-smi`, сопоставляет VRAM с тиром (scout / workhorse / architect), печатает точную команду `llama-server` для вашей карты, а с `--bench` меряет реальный decode tok/s против запущенного сервера. Дружелюбен к одному слоту: планирует под `total_slots = 1`.
+- **`node scripts/invite.mjs`** (`npm run invite`) — чеканит base64url токен приглашения (URL хоста, id узла, новая ZK-пара ключей, ключ раннера, срок действия). Друг выполняет напечатанную однострочную команду; процесс входа: zk-challenge → sign → verify → регистрация через `POST /nodes`. Просроченные или подделанные токены разрешаются в null.
+- **`POST /project/init`** (`runner/project-init.mjs`) — поднимает каталог проекта без git: автоопределение движка (godot/unity/unreal/bevy/web), `.gitignore` под движок, шаблон GDD и ветку `truncador-ai` при наличии git. Никогда не перезаписывает существующие файлы.
+- **Game Dev lint-гейт** (`runner/gamedev-gate.mjs`, также через `POST /gamedev/check`) — статические проверки: модульность (скрипты >350 LOC), осиротевшие `.meta`-файлы, неразрешённые ссылки `res://` и GC-джиттер в горячих циклах (`new`/`GetComponent`/`GameObject.Find`/`load(`/`Instantiate` внутри `_process`, `Update(`, `tick()`…). Те же правила, что 🎮-пресет внедряет в `[!CONSTRAINTS]`.
 
 ## Скорость против строгости — выберите регулятор
 
@@ -136,16 +178,21 @@ node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
 # Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
 node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 
+# v0.4.0: hardware tuner + friend invite minting
+npm run tune                      # tier recommendation + llama-server command (--bench to measure)
+npm run invite                    # prints a join one-liner for a friend's machine
+
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Визия масштабирования (v0.2.3-dev → v0.5.0)
+## Визия масштабирования (v0.3.0-dev → v0.5.0)
 
 - **v0.2.3-dev** — Away Mode: stdin-адаптеры с cwd-локом, Auto-KV Reset, Diff-Hash Loop Breaker, атомарные WIP-коммиты, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, утверждения через msmtp/webhook.
-- **v0.3.0** — Конфигурации с разнородными multi-GPU: закрепление портов/ролей через `CUDA_VISIBLE_DEVICES`, JSON-диффы <10 KB, нулевое разделение тензоров по PCIe.
-- **v0.4.0** — Отряды: иерархическая федерация из 4–6 узлов, повышение ролей/ребалансировка, условный `[!RACE: n=2]`, `DRAINING_NODE` ⏸ Finish & Leave с живым ETA обратного отсчёта.
+- **v0.3.0-dev** — Реестр кластера узлов с маршрутизацией ролей 🔒 Locked / 🔄 Dynamic и панелью Node Cluster в попапе; rootless-песочница Saboteur `--network=none`; визуальный зонд Observer; `doctor.mjs` + `bump-version.mjs`.
+- **v0.3.1** — Атрибуционный футер в попапе (автор + ссылки на open source), дублирующий переключатель паузы/возобновления Alt+Shift+K в content script и попапе, исправленная буферная команда ▶ Start Runner.
+- **v0.4.0** *(текущая)* — Аппаратный тюнер (`tune.mjs`), дружеские токены приглашений к совместным вычислениям с ZK-хендшейком входа (`invite.mjs`), инициализатор проектов без git (`POST /project/init`), пресет Game Dev + lint-гейт Scene/Meta/GC (`gamedev-gate.mjs`) и hardening Pass 2C: хеш-цепочный аудит-лог, TOFU-закрепление узлов, лимиты зондов, CSP-гейты манифеста. Далее: отряды — иерархическая федерация из 4–6 узлов, повышение ролей/ребалансировка, условный `[!RACE: n=2]`, `DRAINING_NODE` ⏸ Finish & Leave с живым ETA обратного отсчёта.
 - **v0.5.0** — Failover Shadow Architect (подписанные приглашения `#shadow=`, аренды heartbeat 30с, шифрованная синхронизация дельт, авто-возобновление STANDBY_ARMED), P2P-сигнализация за $0 и ZK-чеки 2-of-2. Единая PWA `/deck` + `/arena` с политиками комнат, модерацией и таблицами лидеров по ролям.
 
 Полный дизайн: [ARCHITECTURE.md](../ARCHITECTURE.md) · Практические сборки:

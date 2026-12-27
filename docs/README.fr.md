@@ -6,7 +6,7 @@
 
 # Truncador — Orchestrateur de workflow IA autonome & compresseur de contexte
 
-**v0.2.3-dev** — compression de contexte local-first, redaction des secrets et gating QA pour les longues sessions de codage IA. Zéro dépendance npm à l'exécution : les modules intégrés de Node dans le runner, les Web APIs du navigateur dans l'extension, rien d'autre.
+**v0.4.0** — compression de contexte local-first, redaction des secrets et gating QA pour les longues sessions de codage IA — désormais avec un tuneur matériel (`npm run tune`), des invitations de calcul entre amis (`npm run invite`), un amorçage de projet sans git et un gate de lint Game Dev (Godot/Unity/Bevy). Zéro dépendance npm à l'exécution : les modules intégrés de Node dans le runner, les Web APIs du navigateur dans l'extension, rien d'autre.
 
 Truncador survit à la mort des fenêtres de contexte. Il compresse l'état projet roulant en checkpoints redigés, produit des handoffs en un clic entre un **Cloud Architect** (l'IA qui planifie votre travail) et un **Local Workhorse** (le modèle qui l'exécute), et fait passer chaque étape QA par un arbitre Sentinel local avant que quiconque ne puisse brûler un tour de plus avec un reçu d'échec.
 
@@ -66,7 +66,7 @@ Le Simple mode est un seul écran : **Target AI**, **Checkpoint Depth**, **Proje
 | **Deep Save** | Pro → Checkpoints | Schéma Deep Save structuré complet (≤1,200 tokens, redigé) : fichiers modifiés, dernière commande, diff non commité, statut des tests, étape suivante. |
 | **Chunk & Send** | Pro → Bridge / chunker | Découpe les payloads hors budget en morceaux `[CHUNK i/N]` étiquetés — `manual` (étape par étape) ou `auto` (envois séquencés avec délai + hook d'annulation kill-switch). |
 
-## Aide-mémoire v0.2.3-dev
+## Aide-mémoire
 
 ### Directives de fil (toujours en anglais, quelle que soit la langue de l'UI)
 
@@ -95,6 +95,7 @@ Le préfixe de commande est configurable : `[!` canonique, `::` et `@trunc:` acc
 |---|---|---|
 | RTX 4070 Ti | 4,096 tokens | Workhorse local 12GB + architecte cloud frontier. |
 | Pascal 6GB | 1,800 tokens | Vieux GPU ; force une compaction agressive. |
+| 🎮 Game Dev | 4,096 tokens | Godot/Unity/Bevy — injecte GC `gamedev=strict` + règles de modularité dans `[!CONSTRAINTS]`. |
 | Custom… | 256+ (pas de 256) | N'importe quelle config ; alimente le chunker directement. |
 
 ### Outils de session
@@ -113,6 +114,47 @@ Le préfixe de commande est configurable : `[!` canonique, `::` et `@trunc:` acc
 - `audit.jsonl` en append-only (rotation à 5 MB ; 50 derniers événements en RAM).
 - Mutex FIFO sérialisé, dispatch idempotent via `idempotencyKey`, watchdog de blocage de tokens 20s, nettoyage des groupes de processus sur kill/shutdown.
 - **Sentinel gate** (`sentinel-gate.mjs`) : Verifier → Sentinel → Architect par étape QA. Les échecs produisent un reçu FAIL chirurgical ≤180 tokens, redigé via TruncadorRedactor. Le même `stepId+diffSignature` échouant deux fois de suite déclenche l'**Escalade 2-Turn** : le run s'arrête avec `ESCALATION_REQUIRED` au lieu de brûler un troisième tour.
+
+### Cluster de nœuds (v0.3.0-dev)
+
+`runner/node-registry.mjs` transforme une machine en vue de flotte : les pairs viennent de `TRUNCADOR_NODES` (tableau JSON ou URLs séparées par des virgules) ou de `~/.config/truncador/nodes.json`, et chaque nœud est sondé en direct (`GET /health` + `/props` de llama-server → modèle GPU, VRAM MiB, slots libres/totaux).
+
+- **`GET /nodes` / `POST /nodes`** (enregistrement · heartbeat · suppression) vivent sur le runner et sont signés HMAC comme tous les autres endpoints ; les changements sont diffusés en SSE (`event: nodes`).
+- **Routage des rôles 🔒 Locked / 🔄 Dynamic** : `selectNodeForRole()` est déterministe — les experts verrouillés priment sur les replis dynamiques, les égalités se tranchent par slots libres puis par id. Le panneau **Node Cluster** du popup (`extension/popup-nodes.js`, Pro → Bridge) bascule un nœud entre les deux modes en un clic.
+- **Sandbox Saboteur** (`runner/sandbox-runner.mjs`) : des lots de tests bornés s'exécutent dans des conteneurs Podman rootless jetables (repli Docker) — dépôt monté en lecture seule, staging tmpfs, `--network=none --memory=512m --cpus=1`, plafond ≤30s. Pas de runtime → `sandbox_unavailable` ; jamais de repli vers un hôte sans sandbox.
+- **Sonde visuelle de l'Observer** (`runner/observer-probe.mjs`) : une capture (≤4 MB) devient un verdict `{pass, summary, issues[]}` de ≤180 tokens, routé vers les nœuds déclarant le rôle `observer`.
+- **`node scripts/doctor.mjs`** — vérification ✅/⚠️/❌ de la pile en un geste (runner, slots libres de llama-server, GPU, sandbox prête, timeouts des fournisseurs), ~1,5s ; **`npm run bump -- <semver>`** fait avancer les cinq fichiers de version d'un coup, et l'audit revérifie cette synchronie à chaque release.
+
+### Flotte indie décentralisée
+
+Pas de serveur central, pas de comptes, pas d'intermédiaire cloud — un « studio » n'est que les machines de vos amis rejoignant le registre de l'hôte avec un token d'invitation :
+
+```
+   you (host rig)                        peer rigs (invite-joined)
+  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
+  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
+  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
+  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
+  └────────────────────┘  + SSE events  └──────────────────────────┘
+        every request signed · every node Ed25519 TOFU-pinned ·
+        every audit line chained — history is tamper-evident, not trusted
+```
+
+Manuel de hot-swap (échanger les machines d'amis en milieu de session sans perdre les overrides de rôle) : [RECIPES.md](../RECIPES.md) § Hot-Swap Cluster.
+
+### Durcissement et preuves anti-altération (v0.4.0 Pass 2C)
+
+- **Journal d'audit à chaîne HMAC** (`runner/audit-chain.mjs`) — chaque ligne de `audit.jsonl` porte `{ chain: { prev, mac } }` ; éditer, supprimer, copier ou réordonner une ligne casse la chaîne, et `npm run audit:logs` signale le premier fichier corrompu + numéro de ligne. Signé avec une clé dédiée stable 0600 (pas la clé éphémère du runner) ; les troncatures de queue sont détectées par comparaison au mac d'en-tête enregistré externement. Sémantique complète + limites : [SECURITY.md](../SECURITY.md).
+- **Durcissement du registre de nœuds** — les corps de réponse des sondes sont lus en streaming avec un plafond dur de 256 KB (`readCappedJson`) ; les payloads d'échappement ANSI dans id/url/label/gpu fournis par le pair sont supprimés avant normalisation ; l'**épinglage TOFU de clé Ed25519** refuse les ré-enregistrements qui échangent la clé publique d'un nœud déjà épinglé (`POST /nodes` répond `400`).
+- **CSP du manifeste + gates 9–10 de l'audit** — les pages de l'extension reçoivent une CSP `'self'` par défaut (pas d'`unsafe-inline`/`unsafe-eval`, `connect-src` en boucle locale) ; les host permissions requises doivent être des sites exacts ; les jokers ne sont autorisés que sous `optional_host_permissions`. Les deux sont imposés par `npm run audit` à chaque release.
+- **Suite de fuzzing adversarial** (`tests/fuzz-hardening.test.js`) — 500 itérations déterministes : payloads d'événements à pollution de prototype, opérations de falsification de chaîne (inversion de bits / suppression / copie / réordonnancement / ordures insérées), débordements du corps des sondes, injection ANSI et séquences d'échange de clés TOFU.
+
+### Game Dev et pooling de calcul communautaire (v0.4.0)
+
+- **`node scripts/tune.mjs`** (`npm run tune`) — lit `nvidia-smi`, mappe la VRAM vers un tier (scout / workhorse / architect), imprime la commande `llama-server` exacte pour votre carte, et avec `--bench` mesure de vrais tok/s de décodage contre un serveur en marche. Convivial au slot unique : planifie pour `total_slots = 1`.
+- **`node scripts/invite.mjs`** (`npm run invite`) — frappe un token d'invitation base64url (URL de l'hôte, id du nœud, paire ZK neuve, clé du runner, expiration). Votre ami exécute la ligne unique imprimée ; le flux de join est zk-challenge → sign → verify → enregistrement via `POST /nodes`. Les tokens expirés ou altérés résolvent vers null.
+- **`POST /project/init`** (`runner/project-init.mjs`) — amorce un répertoire de projet sans git : détection automatique du moteur (godot/unity/unreal/bevy/web), `.gitignore` adapté au moteur, gabarit GDD et branche `truncador-ai` quand git existe. N'écrase jamais les fichiers existants.
+- **Gate de lint Game Dev** (`runner/gamedev-gate.mjs`, aussi via `POST /gamedev/check`) — vérifications statiques : modularité (scripts >350 LOC), fichiers `.meta` orphelins, références `res://` non résolues et jitter GC dans les boucles chaudes (`new`/`GetComponent`/`GameObject.Find`/`load(`/`Instantiate` à l'intérieur de `_process`, `Update(`, `tick()`…). Mêmes règles que le preset 🎮 injecte dans `[!CONSTRAINTS]`.
 
 ## Vitesse vs rigueur — choisissez votre curseur
 
@@ -136,16 +178,21 @@ node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
 # Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
 node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 
+# v0.4.0: hardware tuner + friend invite minting
+npm run tune                      # tier recommendation + llama-server command (--bench to measure)
+npm run invite                    # prints a join one-liner for a friend's machine
+
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Vision d'évolution (v0.2.3-dev → v0.5.0)
+## Vision d'évolution (v0.3.0-dev → v0.5.0)
 
 - **v0.2.3-dev** — Away Mode : adaptateurs stdin verrouillés au cwd, Auto-KV Reset, Diff-Hash Loop Breaker, commits WIP atomiques, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, approbations msmtp/webhook.
-- **v0.3.0** — Configs multi-GPU hétérogènes : épinglage port/rôle via `CUDA_VISIBLE_DEVICES`, diffs JSON <10 KB, zéro découpage de tenseurs PCIe.
-- **v0.4.0** — Squads : fédération hiérarchique de 4–6 nœuds, promotion/rééquilibrage des rôles, `[!RACE: n=2]` conditionnel, `DRAINING_NODE` ⏸ Finish & Leave avec ETA de compte à rebours en direct.
+- **v0.3.0-dev** — Registre de cluster multi-nœuds avec routage des rôles 🔒 Locked / 🔄 Dynamic et le panneau Node Cluster du popup ; sandbox Saboteur rootless `--network=none` ; sonde visuelle de l'Observer ; `doctor.mjs` + `bump-version.mjs`.
+- **v0.3.1** — Pied d'attribution dans le popup (auteur + liens open source), bascule pause/reprise Alt+Shift+K en secours dans le content script et le popup, et commande presse-papiers ▶ Start Runner corrigée.
+- **v0.4.0** *(actuel)* — Tuneur matériel (`tune.mjs`), tokens d'invitation de calcul entre amis avec handshake ZK de join (`invite.mjs`), initialiseur de projet sans git (`POST /project/init`), preset Game Dev + gate de lint Scene/Meta/GC (`gamedev-gate.mjs`), et durcissement Pass 2C : journal d'audit à chaîne de hash, épinglage TOFU des nœuds, limites de sondes, gates CSP du manifeste. Ensuite : squads — fédération hiérarchique de 4–6 nœuds, promotion/rééquilibrage des rôles, `[!RACE: n=2]` conditionnel, `DRAINING_NODE` ⏸ Finish & Leave avec ETA de compte à rebours en direct.
 - **v0.5.0** — Failover Shadow Architect (invitations `#shadow=` signées, baux heartbeat 30s, sync delta chiffrée, reprise auto STANDBY_ARMED), signaling P2P $0 et reçus ZK 2-of-2. PWA unifiée `/deck` + `/arena` avec politiques de salle, modération et classements par rôle.
 
 Design complet : [ARCHITECTURE.md](../ARCHITECTURE.md) · Configurations pratiques :

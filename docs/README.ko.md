@@ -14,11 +14,11 @@ Truncador는 컨텍스트 창의 죽음을 살아남습니다. 진행 중인 프
 
 ## 왜 대부분의 AI 도구는 8GB–16GB 소비자 GPU에서 실패하는가
 
-진지한 AI 워크플로를 돌리는 데 클라우드 청구서나 24GB 카드가 필요하지 않습니다. 이 조합은 **게이밍 노트북 + 먼지 쌓인 여분 GPU(GTX 1060 6GB)** 에 **무료 클라우드 Architect 티어**를 더한 것 — 그리고 이 조합을 작동시키는 것이 Truncador입니다: 엄격한 익명화가 시크릿을 집 안에 두고, 마스킹된 체크포인트가 컨텍스트 창의 생명을 연장하며, 로컬 Sentinel 심판이 작은 모델들을 정직하게 만듭니다. 여분 GPU가 Workhorse를 돌리고 무료 클라우드 티어가 Architect를 돌립니다; 나머지는 절대 `127.0.0.1`을 벗어나지 않습니다.
+진지한 AI 워크플로를 돌리는 데 클라우드 청구서나 24GB 카드가 필요하지 않습니다. 이 조합은 **데스크톱 PC(AMD Ryzen 7 5800X3D + RTX 4070 Ti 12GB) + LAN/Tailscale 메시에 연결된 GTX 1080 8GB 사이드카** 에 **무료 클라우드 Architect 티어**를 더한 것 — 그리고 이 조합을 작동시키는 것이 Truncador입니다: 엄격한 익명화가 시크릿을 집 안에 두고, 마스킹된 체크포인트가 컨텍스트 창의 생명을 연장하며, 로컬 Sentinel 심판이 작은 모델들을 정직하게 만듭니다. 4070 Ti가 Workhorse를 돌리고 1080 사이드카가 Verifier 역할을 맡습니다; 나머지는 절대 자기 네트워크 밖으로 벗어나지 않습니다.
 
 ## 6역할 자율 스택
 
-6개의 역할 계약이 운영 핵심을 이룹니다 — *역할 계약*은 별도의 프로세스가 아니라 디렉티브 묶음과 검증 의무입니다. 하나의 물리 모델이 턴에 걸쳐 여러 모자를 쓸 수 있습니다; Sentinel은 쓰지 않습니다(그것은 코지, 프롬프트가 아닙니다). VRAM 등급별 모델 조합: [RECIPES.md](../RECIPES.md).
+6개의 역할 계약이 운영 핵심을 이룹니다 — *역할 계약*은 별도의 프로세스가 아니라 디렉티브 묶음과 검증 의무입니다. 하나의 물리 모델이 턴에 걸쳐 여러 모자를 쓸 수 있습니다; Sentinel은 쓰지 않습니다(그것은 코지, 프롬프트가 아닙니다). VRAM 등급별 모델 조합: [RECIPES.md](RECIPES.ko.md).
 
 | # | 역할 | 임무 | 최소 사양 | 권장 |
 |---|---|---|---|---|
@@ -29,11 +29,11 @@ Truncador는 컨텍스트 창의 죽음을 살아남습니다. 진행 중인 프
 | 5 | **Observer** | 브라우저 DOM 스크럽 & `📸 Snap Tab` 시각 눈 | VRAM `0` — `content.js` 휴리스틱 미터 | `content.js` + 로컬 `1.5B–3B` 분류기 / `Qwen-VL` |
 | 6 | **Sentinel** | 결정론적 게이트 & 권위 있는 `ISO-8601` 시계 | VRAM `0`, LLM 토큰 `0` — 순수 Node.js/확장 코드 | 동일 — 결정론 자체가 기능 |
 
-모든 세션은 **3단계 사전 준비 핸드셰이크**로 시작합니다: Scout의 프로젝트/런타임 자동 프로브 → 자동 구성된 `truncador.qa.json` 드라이버 일치(Extension / Web / Desktop / CLI) → 🛑 킬 스위치(`Alt+Shift+K`)가 무장된 범위 지정 원클릭 동의 카드. 전체 사양: [ARCHITECTURE.md](../ARCHITECTURE.md) §2.
+모든 세션은 **3단계 사전 준비 핸드셰이크**로 시작합니다: Scout의 프로젝트/런타임 자동 프로브 → 자동 구성된 `truncador.qa.json` 드라이버 일치(Extension / Web / Desktop / CLI) → 🛑 킬 스위치(`Alt+Shift+K`)가 무장된 범위 지정 원클릭 동의 카드. 전체 사양: [ARCHITECTURE.md](ARCHITECTURE.ko.md) §2.
 
 ### 6역할 상호작용 맵
 
-```
+```yaml
   Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
    (plan)                    (code eyes)               (executes)         (two-axis QA)
      ▲                                                                             │
@@ -140,11 +140,11 @@ Simple 모드는 하나의 화면입니다: **Target AI**, **Checkpoint Depth**,
         every audit line chained — history is tamper-evident, not trusted
 ```
 
-핫스왑 매뉴얼(세션 중 친구 머신을 교체해도 역할 오버라이드 손실 없음): [RECIPES.md](../RECIPES.md) § Hot-Swap Cluster.
+핫스왑 매뉴얼(세션 중 친구 머신을 교체해도 역할 오버라이드 손실 없음): [RECIPES.md](RECIPES.ko.md) § Hot-Swap Cluster.
 
 ### 강화 및 변조 증거(v0.4.0 Pass 2C)
 
-- **HMAC 해시 체인 감사 로그**(`runner/audit-chain.mjs`) — `audit.jsonl`의 모든 줄이 `{ chain: { prev, mac } }`를 운반; 어느 줄이든 편집·삭제·복제·재배열하면 체인이 끊기고 `npm run audit:logs`가 첫 손상 파일 + 줄 번호를 보고한다. 전용 안정 0600 키로 서명(매 실행마다 바뀌는 러너 키 아님); 꼬리 절단은 외부 기록된 헤더 mac 대조로 탐지된다. 전체 시맨틱 + 한계: [SECURITY.md](../SECURITY.md).
+- **HMAC 해시 체인 감사 로그**(`runner/audit-chain.mjs`) — `audit.jsonl`의 모든 줄이 `{ chain: { prev, mac } }`를 운반; 어느 줄이든 편집·삭제·복제·재배열하면 체인이 끊기고 `npm run audit:logs`가 첫 손상 파일 + 줄 번호를 보고한다. 전용 안정 0600 키로 서명(매 실행마다 바뀌는 러너 키 아님); 꼬리 절단은 외부 기록된 헤더 mac 대조로 탐지된다. 전체 시맨틱 + 한계: [SECURITY.md](SECURITY.ko.md).
 - **노드 레지스트리 강화** — 피어 프로브 응답 본문은 하드 256 KB 상한으로 스트림 읽기(`readCappedJson`); 피어가 제공한 id/url/label/gpu의 ANSI 이스케이프 페이로드는 정규화 전 제거; Ed25519 **TOFU 키 핀**은 고정된 노드 공개키를 바꾸는 재등록을 거부한다(`POST /nodes`가 `400` 반환).
 - **매니페스트 CSP + 감사 게이트 9–10** — 확장 페이지는 `'self'` 기본 CSP를 받는다(`unsafe-inline`/`unsafe-eval` 없음, 루프백 `connect-src`), 필수 호스트 권한은 정확한 사이트여야 하며, 와일드카드는 `optional_host_permissions`에서만 허용된다. 둘 다 모든 릴리스에서 `npm run audit`이 강제한다.
 - **적대적 퍼징 스위트**(`tests/fuzz-hardening.test.js`) — 결정적 500회 반복: 프로토타입 오염 이벤트 페이로드, 체인 변조 조작(비트 뒤집기 / 줄 삭제 / 복제 / 재배열 / 쓰레기 삽입), 프로브 본문 오버플로, ANSI 주입, TOFU 키 교환 시퀀스.
@@ -195,8 +195,8 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.4.0** *(현재)* — 하드웨어 튜너(`tune.mjs`), ZK 참가 핸드셰이크가 있는 친구 컴퓨팅 초대 토큰(`invite.mjs`), git 없는 프로젝트 이니셜라이저(`POST /project/init`), Game Dev 프리셋 + Scene/Meta/GC lint 게이트(`gamedev-gate.mjs`), Pass 2C 강화: 해시 체인 감사 로그, TOFU 노드 핀, 프로브 상한, 매니페스트 CSP 게이트. 다음: 스쿼드 — 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave.
 - **v0.5.0** — Shadow Architect 페일오버(서명된 `#shadow=` 초대, 30초 하트비트 리스, 암호화 델타 동기화, STANDBY_ARMED 자동 재개), $0 P2P 시그널링, 2-of-2 ZK 영수증. 룸 정책, 중재, 역할별 리더보드가 있는 통합 PWA `/deck` + `/arena`.
 
-전체 설계: [ARCHITECTURE.md](../ARCHITECTURE.md) · 실습 설정:
-[RECIPES.md](../RECIPES.md)
+전체 설계: [ARCHITECTURE.md](ARCHITECTURE.ko.md) · 실습 설정:
+[RECIPES.md](RECIPES.ko.md)
 
 ## 제약(협상 불가)
 

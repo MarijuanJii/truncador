@@ -14,11 +14,11 @@ Truncador 让上下文窗口的"死亡"不再致命。它把滚动的项目状�
 
 ## 为什么大多数 AI 工具在 8GB–16GB 消费级 GPU 上失败
 
-你不需要云端账单，也不需要 24GB 显卡来跑严肃的 AI 工作流。这套配置是**游戏本 + 一块吃灰的备用 GPU（GTX 1060 6GB）**再加一个**免费云端 Architect 档位**——而 Truncador 正是让这种混搭跑起来的关键：严格匿名化把密钥留在家中，脱敏检查点延续上下文窗口，本地 Sentinel 裁判约束小模型不偷懒。备用 GPU 跑 Workhorse；免费云档跑 Architect；其余一切永不离开 `127.0.0.1`。
+你不需要云端账单，也不需要 24GB 显卡来跑严肃的 AI 工作流。这套配置是一台**台式机（AMD Ryzen 7 5800X3D + RTX 4070 Ti 12GB），外加一台挂在自有局域网/Tailscale 网上的 GTX 1080 8GB sidecar**，再加一个**免费云端 Architect 档位**——而 Truncador 正是让这种混搭跑起来的关键：严格匿名化把密钥留在家中，脱敏检查点延续上下文窗口，本地 Sentinel 裁判约束小模型不偷懒。4070 Ti 跑 Workhorse，1080 sidecar 担起 Verifier 的活；其余一切永不离开你自己的网络。
 
 ## 六角色自主栈
 
-六个角色契约构成运行核心——*角色契约*是指令包加验证义务，不是独立进程。一个物理模型可以在不同回合中身兼数职；Sentinel 从不兼任（它是代码，不是提示词）。按显存档位的模型搭配见：[RECIPES.md](../RECIPES.md)。
+六个角色契约构成运行核心——*角色契约*是指令包加验证义务，不是独立进程。一个物理模型可以在不同回合中身兼数职；Sentinel 从不兼任（它是代码，不是提示词）。按显存档位的模型搭配见：[RECIPES.md](RECIPES.zh-CN.md)。
 
 | # | 角色 | 职责 | 最低配置 | 推荐配置 |
 |---|---|---|---|---|
@@ -29,11 +29,11 @@ Truncador 让上下文窗口的"死亡"不再致命。它把滚动的项目状�
 | 5 | **Observer** | 浏览器 DOM 巡检与 `📸 Snap Tab` 视觉之眼 | `0` VRAM——`content.js` 启发式计量器 | `content.js` + 本地 `1.5B–3B` 分类器 / `Qwen-VL` |
 | 6 | **Sentinel** | 确定性门控与权威 `ISO-8601` 时钟 | `0` VRAM、`0` LLM token——纯 Node.js/扩展代码 | 相同——确定性本身就是特性 |
 
-每个会话都以 **3 步起飞前就绪握手**开场：Scout 自动探测项目/运行时 → 自动匹配的 `truncador.qa.json` 驱动（Extension / Web / Desktop / CLI）→ 一键授权卡片，🛑 Kill Switch（`Alt+Shift+K`）已上膛。完整规范见：[ARCHITECTURE.md](../ARCHITECTURE.md) §2。
+每个会话都以 **3 步起飞前就绪握手**开场：Scout 自动探测项目/运行时 → 自动匹配的 `truncador.qa.json` 驱动（Extension / Web / Desktop / CLI）→ 一键授权卡片，🛑 Kill Switch（`Alt+Shift+K`）已上膛。完整规范见：[ARCHITECTURE.md](ARCHITECTURE.zh-CN.md) §2。
 
 ### 六角色交互图
 
-```
+```yaml
   Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
    (plan)                    (code eyes)               (executes)         (two-axis QA)
      ▲                                                                             │
@@ -140,11 +140,11 @@ Simple 模式只有一个屏幕：**Target AI**、**Checkpoint Depth**、**Proje
         every audit line chained — history is tamper-evident, not trusted
 ```
 
-热插拔手册（会话中途换入/换出朋友的机器而不丢失角色覆盖）：[RECIPES.md](../RECIPES.md) § Hot-Swap Cluster。
+热插拔手册（会话中途换入/换出朋友的机器而不丢失角色覆盖）：[RECIPES.md](RECIPES.zh-CN.md) § Hot-Swap Cluster。
 
 ### 加固与防篡改证据（v0.4.0 Pass 2C）
 
-- **HMAC 哈希链审计日志**（`runner/audit-chain.mjs`）——每条 `audit.jsonl` 行都带 `{ chain: { prev, mac } }`；编辑、删除、复制或重排任何一行都会断链，`npm run audit:logs` 报告第一个损坏的文件 + 行号。由专用稳定 0600 密钥签名（不是每次启动的 runner 密钥）；尾部截断可对照外部记录的头 mac 检测。完整语义 + 局限：[SECURITY.md](../SECURITY.md)。
+- **HMAC 哈希链审计日志**（`runner/audit-chain.mjs`）——每条 `audit.jsonl` 行都带 `{ chain: { prev, mac } }`；编辑、删除、复制或重排任何一行都会断链，`npm run audit:logs` 报告第一个损坏的文件 + 行号。由专用稳定 0600 密钥签名（不是每次启动的 runner 密钥）；尾部截断可对照外部记录的头 mac 检测。完整语义 + 局限：[SECURITY.md](SECURITY.zh-CN.md)。
 - **节点注册表加固** —— 对等探测响应体经硬 256 KB 上限流式读取（`readCappedJson`）；对端提供的 id/url/label/gpu 中的 ANSI 转义载荷在规范化前被剥离；Ed25519 **TOFU 密钥固定**拒绝交换已固定节点公钥的再注册（`POST /nodes` 返回 `400`）。
 - **清单 CSP + 审计门控 9–10** —— 扩展页面获得 `'self'` 默认 CSP（无 `unsafe-inline`/`unsafe-eval`，环回 `connect-src`），必需主机权限必须是精确站点；通配符只允许出现在 `optional_host_permissions` 下。两者每次发布都由 `npm run audit` 强制。
 - **对抗性模糊测试套件**（`tests/fuzz-hardening.test.js`）—— 500 次确定性迭代：原型污染事件载荷、链篡改操作（字节翻转 / 删行 / 复制 / 重排 / 插入垃圾）、探测体溢出、ANSI 注入与 TOFU 密钥交换序列。
@@ -195,8 +195,8 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.4.0** *（当前）* —— 硬件调优器（`tune.mjs`）、带 ZK 加入握手的好友算力邀请令牌（`invite.mjs`）、零 git 项目引导器（`POST /project/init`）、Game Dev 预设 + Scene/Meta/GC lint 门控（`gamedev-gate.mjs`），以及 Pass 2C 加固：哈希链审计日志、TOFU 节点固定、探针上限、清单 CSP 门控。下一步：squads——4–6 节点层级联邦、角色晋升/重平衡、条件 `[!RACE: n=2]`、带实时倒计时 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave。
 - **v0.5.0** —— Shadow Architect 故障切换（签名 `#shadow=` 邀请、30s 心跳租约、加密增量同步、STANDBY_ARMED 自动恢复）、$0 P2P 信令、2-of-2 ZK 回执。统一 PWA `/deck` + `/arena`，带房间策略、审核与分角色排行榜。
 
-完整设计：[ARCHITECTURE.md](../ARCHITECTURE.md) · 实战搭建：
-[RECIPES.md](../RECIPES.md)
+完整设计：[ARCHITECTURE.md](ARCHITECTURE.zh-CN.md) · 实战搭建：
+[RECIPES.md](RECIPES.zh-CN.md)
 
 ## 约束（不可协商）
 

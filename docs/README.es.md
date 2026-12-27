@@ -23,11 +23,11 @@ Todo permanece en `chrome.storage.local` y en `127.0.0.1`. Sin servidores, sin t
 
 ## Por qué la mayoría de las herramientas AI fracasan en GPU de consumo de 8GB–16GB
 
-No necesitas una factura de nube ni una tarjeta de 24GB para ejecutar un flujo de trabajo AI serio. Este equipo es una **portátil gamer + una GPU de repuesto polvorienta (una GTX 1060 6GB)** más un **nivel Architect gratuito en la nube** — y Truncador es lo que hace que esa mezcla funcione: el anonimizado estricto mantiene los secretos en casa, los checkpoints redactados mantienen vivas las ventanas de contexto y el árbitro Sentinel local mantiene honestos a los modelos pequeños. La GPU de repuesto ejecuta el Workhorse; el nivel gratuito de la nube ejecuta el Architect; todo lo demás nunca sale de `127.0.0.1`.
+No necesitas una factura de nube ni una tarjeta de 24GB para ejecutar un flujo de trabajo AI serio. Este equipo es un **PC de escritorio — AMD Ryzen 7 5800X3D + RTX 4070 Ti 12GB — con un sidecar GTX 1080 8GB en la malla LAN/Tailscale** más un **nivel Architect gratuito en la nube** — y Truncador es lo que hace que esa mezcla funcione: el anonimizado estricto mantiene los secretos en casa, los checkpoints redactados mantienen vivas las ventanas de contexto y el árbitro Sentinel local mantiene honestos a los modelos pequeños. La 4070 Ti ejecuta el Workhorse y el sidecar 1080 asume el Verifier; todo lo demás nunca sale de tu propia red.
 
 ## La pila autónoma de 6 roles
 
-Seis contratos de rol forman el núcleo operativo — un *contrato de rol* es un paquete de directivas más una obligación de verificación, no un proceso separado. Un modelo físico puede llevar varios sombreros a lo largo de los turnos; el Sentinel nunca lleva ninguno (es código, no un prompt). Combinaciones de modelos por clase de VRAM: [RECIPES.md](../RECIPES.md).
+Seis contratos de rol forman el núcleo operativo — un *contrato de rol* es un paquete de directivas más una obligación de verificación, no un proceso separado. Un modelo físico puede llevar varios sombreros a lo largo de los turnos; el Sentinel nunca lleva ninguno (es código, no un prompt). Combinaciones de modelos por clase de VRAM: [RECIPES.md](RECIPES.es.md).
 
 | # | Rol | Trabajo | Equipo mínimo | Recomendado |
 |---|---|---|---|---|
@@ -38,11 +38,11 @@ Seis contratos de rol forman el núcleo operativo — un *contrato de rol* es un
 | 5 | **Observer** | Barrido del DOM del navegador y ojos visuales de `📸 Snap Tab` | `0` VRAM — medidor heurístico en `content.js` | `content.js` + clasificador local `1.5B–3B` / `Qwen-VL` |
 | 6 | **Sentinel** | Compuerta determinista y reloj autoritativo `ISO-8601` | `0` VRAM, `0` tokens de LLM — puro código Node.js/extensión | Igual — el determinismo es la función |
 
-Cada sesión se abre con el **apretón de manos de preparación previa de 3 pasos**: auto-sondeo de proyecto/runtime por Scout → coincidencia de driver autoconfigurada en `truncador.qa.json` (Extension / Web / Desktop / CLI) → tarjeta de consentimiento acotado de un clic con el 🛑 Kill Switch (`Alt+Shift+K`) armado. Especificación completa: [ARCHITECTURE.md](../ARCHITECTURE.md) §2.
+Cada sesión se abre con el **apretón de manos de preparación previa de 3 pasos**: auto-sondeo de proyecto/runtime por Scout → coincidencia de driver autoconfigurada en `truncador.qa.json` (Extension / Web / Desktop / CLI) → tarjeta de consentimiento acotado de un clic con el 🛑 Kill Switch (`Alt+Shift+K`) armado. Especificación completa: [ARCHITECTURE.md](ARCHITECTURE.es.md) §2.
 
 ### Mapa de interacción de los 6 roles
 
-```
+```yaml
   Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
    (plan)                    (code eyes)               (executes)         (two-axis QA)
      ▲                                                                             │
@@ -152,11 +152,11 @@ Sin servidor central, sin cuentas, sin intermediarios en la nube — un "estudio
         every audit line chained — history is tamper-evident, not trusted
 ```
 
-Manual de hot-swap (intercambiar máquinas de amigos a mitad de sesión sin perder overrides de rol): [RECIPES.md](../RECIPES.md) § Hot-Swap Cluster.
+Manual de hot-swap (intercambiar máquinas de amigos a mitad de sesión sin perder overrides de rol): [RECIPES.md](RECIPES.es.md) § Hot-Swap Cluster.
 
 ### Hardening y evidencia anti-tampering (v0.4.0 Pass 2C)
 
-- **Log de auditoría con cadena HMAC** (`runner/audit-chain.mjs`) — cada línea de `audit.jsonl` lleva `{ chain: { prev, mac } }`; editar, borrar, copiar o reordenar cualquier línea rompe la cadena y `npm run audit:logs` reporta el primer archivo dañado + número de línea. Firmado con una clave dedicada estable 0600 (no la clave efímera del runner); las truncaciones de cola se detectan contra el mac de cabecera registrado externamente. Semántica completa + limitaciones: [SECURITY.md](../SECURITY.md).
+- **Log de auditoría con cadena HMAC** (`runner/audit-chain.mjs`) — cada línea de `audit.jsonl` lleva `{ chain: { prev, mac } }`; editar, borrar, copiar o reordenar cualquier línea rompe la cadena y `npm run audit:logs` reporta el primer archivo dañado + número de línea. Firmado con una clave dedicada estable 0600 (no la clave efímera del runner); las truncaciones de cola se detectan contra el mac de cabecera registrado externamente. Semántica completa + limitaciones: [SECURITY.md](SECURITY.es.md).
 - **Hardening del registro de nodos** — los cuerpos de respuesta de sondas se leen en streaming con tope duro de 256 KB (`readCappedJson`); cargas ANSI en id/url/label/gpu aportados por el par se eliminan antes de normalizar; el anclaje **TOFU de clave Ed25519** rechaza re-registros que intercambien la clave pública de un nodo ya anclado (`POST /nodes` responde `400`).
 - **CSP del manifest + gates 9–10 del audit** — las páginas de la extensión reciben una CSP `'self'` por defecto (sin `unsafe-inline`/`unsafe-eval`, `connect-src` loopback); los host permissions requeridos deben ser sitios exactos; los comodines solo se permiten bajo `optional_host_permissions`. Ambos los exige `npm run audit` en cada release.
 - **Suite de fuzzing adversarial** (`tests/fuzz-hardening.test.js`) — 500 iteraciones deterministas: payloads de eventos con contaminación de prototipo, operaciones de tampering de cadena (flip de bits / borrado / copia / reordenación / basura insertada), desbordes del cuerpo de sondas, inyección ANSI y secuencias de intercambio de claves TOFU.
@@ -208,8 +208,8 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.4.5** *(actual)* — Co-Director de voz Cross-Reality (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, memoria inmune Antibody auto-reparante, router bandit UCB1, arriendos de propiedad de archivos (`[!LEASE]`) y ledger Time-Lapse — todos los módulos implementados y probados. Lo siguiente: escuadras — federación jerárquica de 4–6 nodos, promoción/rebalanceo de roles, `[!RACE: n=2]` condicional, `DRAINING_NODE` ⏸ Finish & Leave con ETA de cuenta atrás en vivo.
 - **v0.5.0** — Failover de Shadow Architect (invitaciones `#shadow=` firmadas, arrendamientos de latido de 30s, sincronía delta cifrada, reanudación automática STANDBY_ARMED), señalización P2P de $0 y recibos ZK 2-of-2. PWA unificada `/deck` + `/arena` con políticas de sala, moderación y tablas de clasificación por rol.
 
-Diseño completo: [ARCHITECTURE.md](../ARCHITECTURE.md) · Configuraciones prácticas:
-[RECIPES.md](../RECIPES.md)
+Diseño completo: [ARCHITECTURE.md](ARCHITECTURE.es.md) · Configuraciones prácticas:
+[RECIPES.md](RECIPES.es.md)
 
 ## Restricciones (innegociables)
 

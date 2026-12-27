@@ -14,11 +14,11 @@ Tudo permanece em `chrome.storage.local` e em `127.0.0.1`. Sem servidores, sem t
 
 ## Por que a maioria das ferramentas IA falha em GPUs de consumo de 8GB–16GB
 
-Você não precisa de uma conta de nuvem nem de uma placa de 24GB para um workflow IA sério. Este setup é um **laptop gamer + uma GPU reserva empoeirada (uma GTX 1060 6GB)** mais um **tier gratuito de Cloud Architect** — e o Truncador é o que faz essa mistura funcionar: anonimização estrita mantém os segredos em casa, checkpoints redigidos mantêm as janelas de contexto vivas, e o árbitro Sentinel local mantém os modelos pequenos honestos. A GPU reserva roda o Workhorse; o tier gratuito da nuvem roda o Architect; tudo o mais nunca sai de `127.0.0.1`.
+Você não precisa de uma conta de nuvem nem de uma placa de 24GB para um workflow IA sério. Este setup é um **PC de mesa — AMD Ryzen 7 5800X3D + RTX 4070 Ti 12GB — com um sidecar GTX 1080 8GB na malha LAN/Tailscale** mais um **tier gratuito de Cloud Architect** — e o Truncador é o que faz essa mistura funcionar: anonimização estrita mantém os segredos em casa, checkpoints redigidos mantêm as janelas de contexto vivas, e o árbitro Sentinel local mantém os modelos pequenos honestos. A 4070 Ti roda o Workhorse e o sidecar 1080 assume o Verifier; tudo o mais nunca sai da sua própria rede.
 
 ## A stack autônoma de 6 papéis
 
-Seis contratos de papel formam o núcleo operacional — um *contrato de papel* é um pacote de diretivas mais uma obrigação de verificação, não um processo separado. Um modelo físico pode usar vários chapéus ao longo dos turnos; o Sentinel nunca (é código, não prompt). Pares de modelos por classe de VRAM: [RECIPES.md](../RECIPES.md).
+Seis contratos de papel formam o núcleo operacional — um *contrato de papel* é um pacote de diretivas mais uma obrigação de verificação, não um processo separado. Um modelo físico pode usar vários chapéus ao longo dos turnos; o Sentinel nunca (é código, não prompt). Pares de modelos por classe de VRAM: [RECIPES.md](RECIPES.pt-BR.md).
 
 | # | Papel | Trabalho | Setup mínimo | Recomendado |
 |---|---|---|---|---|
@@ -29,11 +29,11 @@ Seis contratos de papel formam o núcleo operacional — um *contrato de papel* 
 | 5 | **Observer** | Limpeza de DOM do navegador & olhos visuais `📸 Snap Tab` | `0` VRAM — medidor heurístico no `content.js` | `content.js` + classificador local `1.5B–3B` / `Qwen-VL` |
 | 6 | **Sentinel** | Gate determinístico & relógio autoritário `ISO-8601` | `0` VRAM, `0` tokens de LLM — código puro Node.js/extensão | Mesma coisa — o determinismo é o recurso |
 
-Toda sessão abre com o **handshake de prontidão pré-voo em 3 etapas**: auto-sonda de projeto/runtime pelo Scout → correspondência do driver configurado automaticamente no `truncador.qa.json` (Extension / Web / Desktop / CLI) → cartão de consentimento escopado de um clique com o 🛑 Kill Switch (`Alt+Shift+K`) armado. Especificação completa: [ARCHITECTURE.md](../ARCHITECTURE.md) §2.
+Toda sessão abre com o **handshake de prontidão pré-voo em 3 etapas**: auto-sonda de projeto/runtime pelo Scout → correspondência do driver configurado automaticamente no `truncador.qa.json` (Extension / Web / Desktop / CLI) → cartão de consentimento escopado de um clique com o 🛑 Kill Switch (`Alt+Shift+K`) armado. Especificação completa: [ARCHITECTURE.md](ARCHITECTURE.pt-BR.md) §2.
 
 ### Mapa de interação dos 6 papéis
 
-```
+```yaml
   Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
    (plan)                    (code eyes)               (executes)         (two-axis QA)
      ▲                                                                             │
@@ -140,11 +140,11 @@ Sem servidor central, sem contas, sem intermediários na nuvem — um "estúdio"
         every audit line chained — history is tamper-evident, not trusted
 ```
 
-Manual de hot-swap (trocar máquinas de amigos no meio da sessão sem perder overrides de papel): [RECIPES.md](../RECIPES.md) § Hot-Swap Cluster.
+Manual de hot-swap (trocar máquinas de amigos no meio da sessão sem perder overrides de papel): [RECIPES.md](RECIPES.pt-BR.md) § Hot-Swap Cluster.
 
 ### Hardening e evidência anti-adulteração (v0.4.0 Pass 2C)
 
-- **Log de auditoria com cadeia HMAC** (`runner/audit-chain.mjs`) — cada linha de `audit.jsonl` carrega `{ chain: { prev, mac } }`; editar, apagar, copiar ou reordenar qualquer linha quebra a cadeia, e `npm run audit:logs` reporta o primeiro arquivo corrompido + número da linha. Assinado com uma chave dedicada estável 0600 (não a chave efêmera do runner); truncamentos de cauda são detectados contra o mac de cabeçalho registrado externamente. Semântica completa + limitações: [SECURITY.md](../SECURITY.md).
+- **Log de auditoria com cadeia HMAC** (`runner/audit-chain.mjs`) — cada linha de `audit.jsonl` carrega `{ chain: { prev, mac } }`; editar, apagar, copiar ou reordenar qualquer linha quebra a cadeia, e `npm run audit:logs` reporta o primeiro arquivo corrompido + número da linha. Assinado com uma chave dedicada estável 0600 (não a chave efêmera do runner); truncamentos de cauda são detectados contra o mac de cabeçalho registrado externamente. Semântica completa + limitações: [SECURITY.md](SECURITY.pt-BR.md).
 - **Hardening do registro de nós** — corpos de resposta das sondas são lidos em streaming com teto rígido de 256 KB (`readCappedJson`); payloads de escape ANSI em id/url/label/gpu trazidos pelo par são removidos antes da normalização; a **fixação TOFU de chave Ed25519** recusa re-registros que trocam a chave pública de um nó já fixado (`POST /nodes` responde `400`).
 - **CSP do manifest + gates 9–10 do audit** — páginas da extensão recebem uma CSP `'self'` padrão (sem `unsafe-inline`/`unsafe-eval`, `connect-src` loopback); host permissions obrigatórios devem ser sites exatos; curingas só são permitidos sob `optional_host_permissions`. Ambos são exigidos pelo `npm run audit` a cada release.
 - **Suíte de fuzzing adversarial** (`tests/fuzz-hardening.test.js`) — 500 iterações determinísticas: payloads de eventos com poluição de protótipo, operações de adulteração da cadeia (flip de bits / remoção de linhas / cópia / reordenação / lixo inserido), estouros do corpo das sondas, injeção ANSI e sequências de troca de chaves TOFU.
@@ -195,8 +195,8 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.4.0** *(atual)* — Afinador de hardware (`tune.mjs`), tokens de convite de computação entre amigos com handshake ZK de entrada (`invite.mjs`), inicializador de projetos sem git (`POST /project/init`), preset Game Dev + gate de lint Scene/Meta/GC (`gamedev-gate.mjs`), e hardening Pass 2C: log de auditoria com cadeia de hash, fixação TOFU de nós, limites de sondas, gates CSP do manifest. A seguir: squads — federação hierárquica de 4–6 nós, promoção/rebalanceamento de papéis, `[!RACE: n=2]` condicional, `DRAINING_NODE` ⏸ Finish & Leave com ETA de contagem regressiva ao vivo.
 - **v0.5.0** — Failover Shadow Architect (convites `#shadow=` assinados, leases de heartbeat de 30s, sync delta criptografada, retomada automática STANDBY_ARMED), signaling P2P $0 e recibos ZK 2-of-2. PWA unificada `/deck` + `/arena` com políticas de sala, moderação e leaderboards por papel.
 
-Design completo: [ARCHITECTURE.md](../ARCHITECTURE.md) · Setups práticos:
-[RECIPES.md](../RECIPES.md)
+Design completo: [ARCHITECTURE.md](ARCHITECTURE.pt-BR.md) · Setups práticos:
+[RECIPES.md](RECIPES.pt-BR.md)
 
 ## Restrições (inegociáveis)
 

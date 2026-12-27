@@ -5,9 +5,10 @@
  * Verifies the hard constraints for every release:
  *   1. Every source file stays within the ≤350 LOC ceiling (ARCHITECTURE.md),
  *      across extension/, runner/, scripts/ and tests/ — including the root
- *      docs README.md / ARCHITECTURE.md / RECIPES.md. Locale bundles under
- *      extension/locales/ get a relaxed ≤450 cap: wrapped CJK/Cyrillic JSON
- *      legitimately runs longer than the 350-line ceiling.
+ *      docs README.md / ARCHITECTURE.md / RECIPES.md / SECURITY.md and every
+ *      docs/*.md locale translation. Locale bundles under extension/locales/
+ *      get a relaxed ≤450 cap: wrapped CJK/Cyrillic JSON legitimately runs
+ *      longer than the 350-line ceiling.
  *   2. Zero dynamic HTML sinks (innerHTML / outerHTML / insertAdjacentHTML)
  *      anywhere in extension/, runner/ or scripts/ — DOM must be built with
  *      createElement + textContent.
@@ -77,14 +78,17 @@ for (const file of sources) {
 }
 if (!failures) ok(`all ${sources.length} files in extension/, runner/, scripts/ and tests/ ≤ ${LOC_CEILING} LOC`);
 
-// Root docs share the same ceiling.
-for (const doc of ["README.md", "ARCHITECTURE.md", "RECIPES.md"]) {
-  const full = join(ROOT, doc);
-  if (!existsSync(full)) { fail(`${doc} is missing`); continue; }
+// Root docs + every docs/*.md translation share the same ceiling.
+const rootDocs = ["README.md", "ARCHITECTURE.md", "RECIPES.md", "SECURITY.md"];
+const docFiles = [...rootDocs.map((d) => join(ROOT, d)),
+  ...walk(join(ROOT, "docs")).filter((f) => f.endsWith(".md"))];
+for (const full of docFiles) {
+  const rel = relative(ROOT, full);
+  if (!existsSync(full)) { fail(`${rel} is missing`); continue; }
   const loc = readFileSync(full, "utf8").split("\n").length;
-  if (loc > LOC_CEILING) fail(`${doc} is ${loc} LOC (ceiling ${LOC_CEILING})`);
+  if (loc > LOC_CEILING) fail(`${rel} is ${loc} LOC (ceiling ${LOC_CEILING})`);
 }
-ok("root docs (README/ARCHITECTURE/RECIPES) present and ≤ 350 LOC");
+ok(`root docs + docs/*.md (${docFiles.length} files) present and ≤ 350 LOC`);
 
 // --- 2. No dynamic HTML sinks --------------------------------------------------
 const stripComments = (text) =>

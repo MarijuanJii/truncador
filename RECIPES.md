@@ -12,12 +12,12 @@ Three proven VRAM classes mapped to stack roles. Every server binds
 
 | VRAM | Rig | Stack role(s) | Model | Budget |
 |---|---|---|---|---|
-| 6 GB | Pascal GTX 1060 | Verifier / Scout | `Qwen2.5-Coder-3B` or `Qwen3-4B` (Q4) | ≤1,800 tok preset |
+| 8 GB | Turing GTX 1080 | Verifier / Scout | `Qwen2.5-Coder-3B` or `Qwen3-4B` (Q4) | ≤1,800 tok preset |
 | 12 GB | RTX 4070 Ti / RTX 3060 | Workhorse | `Qwen2.5-Coder-7B/14B`; rec `Qwen4-35B-A3B` `UD-Q4_K_XL` | ≤4,096 tok preset |
 | 24 GB | 2× RTX 3060 | Local Architect + parallel Workhorses | `Qwen4-35B-A3B` `UD-Q4_K_XL` split across both cards; Workhorses `Qwen2.5-Coder-14B` ×2 | 8,192 ctx / ≤4,096 tok |
 
 ```sh
-# --- 6 GB Pascal GTX 1060 → Verifier / Scout ----------------------------
+# --- 8 GB Turing GTX 1080 → Verifier / Scout ----------------------------
 llama-server -m Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf \
   -c 2048 --host 127.0.0.1 --port 4811   # gate caps prompts at 1,800 tok
 
@@ -46,8 +46,8 @@ mesh that register over an Ed25519 ZK handshake (native node:crypto;
 
 | Tier | Rig | What runs there |
 |---|---|---|
-| 👑 Host | This dev machine | Runner daemon + llama-server (Architect / Workhorse) |
-| 🛰️ Sidecar | One second GPU box | `TRUNCADOR_NODES` peer; Verifier / Scout roles |
+| 👑 Host | Ryzen 7 5800X3D + RTX 4070 Ti 12GB desktop | Runner daemon + llama-server (Architect / Workhorse) |
+| 🛰️ Sidecar | GTX 1080 8GB LAN/Tailscale box | `TRUNCADOR_NODES` peer; Verifier / Scout roles |
 | 🛰️ Fleet | 2+ sidecars | `selectNodeForRole()` fans out; single-slot boxes stay sequential |
 
 - **Thermal watchdog**: any node reporting `gpuTempC` above 82 °C is routed
@@ -114,7 +114,7 @@ node runner/truncador-runner.mjs
 (ARCHITECTURE.md §10); port/role pinning via `CUDA_VISIBLE_DEVICES` (§11) is
 the remaining blueprint — federation glue is not yet shipped.
 
-**Rig:** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (x4 riser) + GTX 1060 6GB
+**Rig:** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (x4 riser) + GTX 1080 8GB
 (x1 riser). Three different VRAM classes, three PCIe lane widths — the point
 is that Truncador treats them as *three nodes*, not one GPU.
 
@@ -144,7 +144,7 @@ HMAC-signed `POST /nodes`, and sanity-check the stack with `node scripts/doctor.
 # One process per role, each pinned to a physical device index.
 CUDA_VISIBLE_DEVICES=0 node runner/truncador-runner.mjs   # Workhorse  → 4070 Ti, 4,096 tok preset
 CUDA_VISIBLE_DEVICES=1 node runner/truncador-runner.mjs   # Distiller  → 3060,    compact-send compressor
-CUDA_VISIBLE_DEVICES=2 node runner/truncador-runner.mjs   # Verifier   → 1060 6GB, 1,800 tok preset (Pascal)
+CUDA_VISIBLE_DEVICES=2 node runner/truncador-runner.mjs   # Verifier   → 1080 8GB, 1,800 tok preset (Turing)
 ```
 
 Rules that make mismatched hardware work:
@@ -152,11 +152,11 @@ Rules that make mismatched hardware work:
 - **No tensor splitting over PCIe.** The only inter-node payload is <10 KB JSON
   diffs (checkpoints, receipts, step results). A riser lane's latency never
   touches model weights.
-- **Budgets stay per-role.** The Pascal node keeps the 1,800-token preset and
+- **Budgets stay per-role.** The Turing node keeps the 1,800-token preset and
   chunks aggressively; the Dispatcher's HardwareFit factor simply routes big
   steps to the 4070 Ti.
 - **Verifier on the weakest card is fine** — QA steps are command runs, not
-  generation. Keep the Saboteur (`--network=none` chaos replays) on the 1060:
+  generation. Keep the Saboteur (`--network=none` chaos replays) on the 1080:
   it only needs to prove offline degradation, nothing more.
 - **No pipeline parallelism.** A 4,096-token checkpoint diff costs kilobytes;
   a KV-cache shard across x1 lanes costs milliseconds per token, forever.

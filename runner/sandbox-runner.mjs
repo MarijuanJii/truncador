@@ -3,8 +3,10 @@
  * v0.3.0-dev Pass 2: runs bounded `node --test ...` batches inside a throwaway
  * rootless Podman container (Docker fallback) with zero network access:
  *   - read-only repo mount        -v <repo>:/workspace:ro,Z
- *   - writable tmpfs scratch      --tmpfs /tmp:rw,exec,size=256m
+ *   - writable tmpfs scratch      --tmpfs /tmp:rw,noexec,nosuid,size=64m
  *   - hard isolation              --network=none --memory=512m --cpus=1
+ *   - least privilege (v0.4.0)    --cap-drop=ALL --security-opt=no-new-privileges
+ *                                 --read-only --pids-limit=64 + TRUNCADOR_SECRET stripped
  *   - bounded wall clock          timeout ≤ 30s (hard cap, kills the group)
  * Returns a JSON receipt { exitCode, durationMs, stdoutTail, stderrTail,
  * isolated: true }. When no container runtime exists it reports
@@ -64,8 +66,10 @@ export function buildSandboxCommand({ runtime, repo = REPO_ROOT, testFiles = DEF
   const args = [
     "run", "--rm",
     "--network=none", // hard isolation: no egress, no peer probing from inside
+    "--cap-drop=ALL", "--security-opt=no-new-privileges", // v0.4.0 Pass 2A: least privilege
     "-v", `${repo}:/workspace:ro,Z`, // read-only repo (+ selinux relabel for podman)
-    "--tmpfs", "/tmp:rw,exec,size=256m", // writable scratch, dies with the container
+    "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m", // scratch: no exec, no setuid, dies with container
+    "--read-only", "--pids-limit=64", // immutable rootfs + fork-bomb cap
     "--memory=512m", "--cpus=1", // bounded resources on a single-slot box
     "-w", "/workspace", image,
     "node", "--test", ...files, // the node image ships node on PATH; run bounded tests
@@ -73,11 +77,18 @@ export function buildSandboxCommand({ runtime, repo = REPO_ROOT, testFiles = DEF
   return { cmd: rt, args };
 }
 
+/** Child env with TRUNCADOR_SECRET stripped — the daemon secret never enters a sandbox. */
+export function sanitizedEnv(env = process.env) {
+  const out = {};
+  for (const [k, v] of Object.entries(env)) if (k !== "TRUNCADOR_SECRET") out[k] = v;
+  return out;
+}
+
 /** Default executor: spawn the container, enforce the ≤30s wall clock, kill the group. */
 export function execSandbox(cmd, args, { timeoutMs = DEFAULT_SANDBOX_TIMEOUT_MS } = {}) {
   const cap = Math.min(Math.max(Number(timeoutMs) || 1_000, 1_000), SANDBOX_TIMEOUT_MS);
   return new Promise((resolve) => {
-    const proc = spawn(cmd, args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const proc = spawn(cmd, args, { detached: true, stdio: ["ignore", "pipe", "pipe"], env: sanitizedEnv() });
     let out = "", err = "";
     const kill = () => { try { process.kill(-proc.pid, "SIGKILL"); } catch (e) { /* already gone */ } };
     const timer = setTimeout(kill, cap);

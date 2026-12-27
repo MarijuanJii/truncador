@@ -1,9 +1,10 @@
-# Truncador — Security Model (v0.2.0-dev)
+# Truncador — Security Model (v0.4.0)
 
 Truncador is a local-first, zero-dependency browser extension for AI context
-compression. This document is the audit-ready summary of its security posture.
+compression, plus an optional local runner daemon and multi-node cluster. This
+document is the audit-ready summary of its security posture.
 
-## Threat model
+## Threat model — extension
 
 | Threat | Mitigation |
 | --- | --- |
@@ -12,7 +13,54 @@ compression. This document is the audit-ready summary of its security posture.
 | DOM XSS via injected HTML | Zero-`innerHTML` policy: all dynamic UI (popup and content script) is built exclusively with `document.createElement` + `textContent`. This also keeps Trusted Types CSP pages (e.g. Gemini) from blocking injection. No `outerHTML`, no `insertAdjacentHTML` anywhere in `extension/`. |
 | Prompt/checkpoint corruption by nested code fences | `protocol.js#wrapSafeMarkdownFence` computes the longest backtick run in the payload and wraps it in a fence one tick longer (`maxRun + 1`, minimum 3), so nested ```` blocks never break checkpoint copy bubbles. |
 | Supply-chain / tampered release | Builds are dependency-free scripts; releases are packaged deterministically and every artifact is hashed into `dist-releases/SHA256SUMS.txt` (SHA-256) for verification. |
-| Data exfiltration | No network calls of any kind. All state lives in `chrome.storage.local` / `sessionStorage`; backups are user-initiated file downloads only. |
+| Data exfiltration | The extension makes no network calls of its own. All state lives in `chrome.storage.local` / `sessionStorage`; backups are user-initiated file downloads only. |
+
+## Threat model — runner & node cluster (v0.3.0 → v0.4.0 Pass 2C)
+
+The optional local runner (`runner/truncador-runner.mjs`, default
+`127.0.0.1:4815`) exposes the audit log, node registry and session routes. It
+is hardened as if every request were hostile:
+
+| Threat | Mitigation |
+| --- | --- |
+| LAN / drive-by access to the daemon | Loopback bind by default plus a Host-header allowlist gate — anything else gets `403 HOST_REJECTED` (audited). Slowloris-style stalled requests die on an idle timeout cap. |
+| Unsigned or replayed requests | Every non-GET route requires `X-Truncador-Sig`: HMAC-SHA256 over timestamp + method + path + body, keyed by a **per-boot** ephemeral secret distributed out-of-band (invite handshake). Timestamps outside a ≤60 s window are rejected; comparison is `timingSafeEqual`. Failures return `401 BAD_SIGNATURE` and are audited. |
+| Forged / oversized peer probe responses | `node-registry.mjs` streams probe bodies through `readCappedJson` with a hard 256 KB cap (`MAX_PROBE_BODY_BYTES`) — an unbounded or hostile JSON body aborts the probe (the node degrades gracefully, staying online) instead of exhausting memory. |
+| Terminal escape injection via node metadata | Peer-supplied `id`, `url`, `label` and `gpu` strings pass through `stripAnsi()` (CSI/OSC/lone-ESC removal, fixed-point) before normalization, so ANSI payloads can never re-emerge in `/nodes` output or terminal logs. |
+| Node identity swap (MITM re-registration) | Ed25519 **TOFU key pinning**: the first `publicKey` seen for an id (88 hex chars = SPKI DER) is pinned; a later upsert with a different key throws and surfaces as `400` on `POST /nodes`. Pins are in-memory only — cleared on runner restart, and removable via the registry API (`unpin`) after out-of-band fingerprint verification. |
+| Audit-log tampering (edit / delete / duplicate / reorder) | Every audit line is HMAC hash-chained: `{ chain: { prev, mac } }` where `mac = HMAC-SHA256(auditKey, prev + "." + body)` (`runner/audit-chain.mjs`). Verification follows one rotation generation and reports the first broken line. See limitations below — this is tamper *evidence*, not prevention. |
+| Key-file confusion | The chain key is a dedicated stable secret (default `runner/audit/audit.key`, mode 0600, gitignored; `TRUNCADOR_AUDIT_KEY` env wins) — deliberately **not** the per-boot runner secret, which rotates and cannot anchor a chain. A corrupt existing key file fails closed instead of silently starting a new chain. |
+
+### Audit chain semantics (be precise about what it proves)
+
+- **Strict**: internal `prev`/`mac` linkage. Editing, deleting, duplicating,
+  reordering or inserting any line breaks the chain and verification reports
+  the exact file + line + reason. The chain advances only after a durable
+  write, so a failed append never leaves a gap.
+- **Soft genesis**: rotation overwrites `<name>.1.jsonl`, so after two
+  rotations the surviving head legitimately continues a lost history. That is
+  indistinguishable from a deleted archive and reports `fromGenesis:false`
+  (CLI WARN) rather than failing. Archive `runner/audit/` to restore full
+  genesis coverage.
+- **Upgrade note**: a legacy unchained `audit.jsonl` (pre-v0.4.0) fails
+  verification once chaining is on — delete or rotate it once on upgrade.
+
+## Manifest & packaging gates (`scripts/audit.mjs`, run via `npm run audit`)
+
+Ten automated gates enforce the hard constraints; the security-relevant ones:
+
+- **Gate 2** — zero dynamic HTML sinks (`innerHTML` / `outerHTML` /
+  `insertAdjacentHTML` / `eval` / `new Function`) in extension/, runner/ and
+  scripts/.
+- **Gate 8** — no shell escape hatches: zero `shell: true` spawn options and
+  zero direct child-process exec sinks anywhere in runner/ or scripts/.
+- **Gate 9** — manifest CSP exists under `content_security_policy.extension_pages`
+  with `'self'` defaults, no `'unsafe-inline'` / `'unsafe-eval'` /
+  `'unsafe-hashes'`, and a `connect-src` that keeps the loopback runner
+  reachable (`127.0.0.1` + `localhost`).
+- **Gate 10** — required `host_permissions` must be exact sites; host-part
+  wildcards (`<all_urls>`, scheme://host-star) are allowed only under
+  `optional_host_permissions`.
 
 ## Invariants (enforced by review + tests)
 
@@ -25,11 +73,13 @@ compression. This document is the audit-ready summary of its security posture.
 4. **Deterministic packaging.** `scripts/build-chromium.mjs` /
    `scripts/build-firefox.mjs` produce identical file sets and write
    `SHA256SUMS.txt`.
+5. **Zero runtime npm dependencies.** Node.js built-ins only
+   (`crypto`, `fs`, `path`, `http`) across the whole repo.
 
 ## Data flow
 
 ```
- popup.html/popup.js ──messages──▶ background.js (service worker / event page)
+  popup.html/popup.js ──messages──▶ background.js (service worker / event page)
         │                              │
         │ redactor.js (save/export)    │ commands: Alt+Shift+C / Alt+Shift+S
         ▼                              ▼ tabs.sendMessage (+ scripting fallback)
@@ -45,3 +95,21 @@ compression. This document is the audit-ready summary of its security posture.
 - `protocol.js` defines the canonical wire tags (`[!FOCUS:]`, `[!CHECKPOINT]`,
   …) that are **always English** regardless of UI language; `i18n.js` localizes
   only human-facing labels.
+
+## Known limitations (honest list)
+
+1. **Tail truncation is undetectable without an external anchor.** An attacker
+   with write access can drop the last lines and re-stamp nothing — the chain
+   still verifies up to the new tail. `npm run audit:logs` prints the head mac;
+   record it off-box (or ship `audit.jsonl` read-only / off-machine) to detect
+   truncation.
+2. **The chain key lives on the same host as the log.** A root-level attacker
+   can read both and re-sign a forged history. The chain raises the bar for
+   casual tampering and gives forensic evidence; it is not a remote-attestation
+   system.
+3. **TOFU pins are volatile.** They clear on runner restart, so a key swap that
+   happens entirely within one uptime window after a restart is accepted as
+   first-seen. Pair with out-of-band fingerprint checks for high-assurance
+   fleets.
+4. **Legacy logs fail once.** Upgrading from pre-v0.4.0: delete or rotate the
+   existing unchained `audit.jsonl` before trusting verification results.

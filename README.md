@@ -6,11 +6,12 @@
 
 # Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-**v0.3.1** — local-first context compression, secret redaction, and QA
-gating for long AI coding sessions — now with a multi-node cluster registry,
-🔒 Locked / 🔄 Dynamic role routing, and a rootless `--network=none` Saboteur
-sandbox. Zero runtime npm dependencies: Node built-ins in the runner, browser
-Web APIs in the extension, nothing else.
+**v0.4.0** — local-first context compression, secret redaction, and QA
+gating for long AI coding sessions — now with a hardware tuner (`npm run
+tune`), friend-compute invites (`npm run invite`), zero-git project
+bootstrapping, and a Game Dev lint gate (Godot/Unity/Bevy). Zero runtime npm
+dependencies: Node built-ins in the runner, browser Web APIs in the extension,
+nothing else.
 
 Truncador survives the death of context windows. It compresses rolling project
 state into redacted checkpoints, produces one-click handoffs between a **Cloud
@@ -129,6 +130,7 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
 |---|---|---|
 | RTX 4070 Ti | 4,096 tokens | Local 12GB workhorse + frontier cloud architect. |
 | Pascal 6GB | 1,800 tokens | Older GPU; forces aggressive compaction. |
+| 🎮 Game Dev | 4,096 tokens | Godot/Unity/Bevy — injects `gamedev=strict` GC + modularity rules into `[!CONSTRAINTS]`. |
 | Custom… | 256+ (step 256) | Any rig; feeds the chunker directly. |
 
 ### Session tools
@@ -188,6 +190,67 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
   ~1.5s; **`npm run bump -- <semver>`** moves all five versioned files in
   lockstep and the audit re-checks the same lockstep every release.
 
+### Decentralized Indie Studio Fleet
+
+No central server, no account, no cloud broker — a studio is just friends'
+machines joined by invite tokens to one host's registry:
+
+```
+   you (host rig)                        peer rigs (invite-joined)
+  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
+  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
+  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
+  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
+  └────────────────────┘  + SSE events  └──────────────────────────┘
+        every request signed · every node Ed25519 TOFU-pinned ·
+        every audit line chained — history is tamper-evident, not trusted
+```
+
+Hot-swap playbook (swap a friend's box in/out mid-session without losing role
+coverage): [RECIPES.md](RECIPES.md) § Hot-Swap Cluster.
+
+### Hardening & Tamper Evidence (v0.4.0 Pass 2C)
+
+- **HMAC hash-chained audit log** (`runner/audit-chain.mjs`) — every
+  `audit.jsonl` line carries `{ chain: { prev, mac } }`; editing, deleting,
+  duplicating or reordering any line breaks the chain and `npm run audit:logs`
+  reports the first broken file + line. Keyed by a dedicated stable 0600 key
+  (not the per-boot runner secret); tail truncation is detectable against an
+  externally recorded head mac. Full semantics + limitations: [SECURITY.md](SECURITY.md).
+- **Node registry hardening** — peer probe bodies stream through a hard 256 KB
+  cap (`readCappedJson`); ANSI escape payloads in peer-supplied id/url/label/gpu
+  are stripped before normalization; Ed25519 **TOFU key pinning** rejects a
+  re-registration that swaps a pinned node's public key (`400` on `POST /nodes`).
+- **Manifest CSP + audit gates 9–10** — extension pages get a `'self'`-default
+  CSP (no `unsafe-inline`/`unsafe-eval`, loopback `connect-src`), and required
+  host permissions must be exact sites; wildcards only under
+  `optional_host_permissions`. Both enforced by `npm run audit` every release.
+- **Adversarial fuzz suite** (`tests/fuzz-hardening.test.js`) — 500
+  deterministic iterations: prototype-pollution event payloads, chain-tamper ops
+  (byte flip / line delete / duplicate / reorder / garbage insert), probe-body
+  overflow, ANSI injection and TOFU key-swap sequences.
+
+### Game Dev & Community Compute Pooling (v0.4.0)
+
+- **`node scripts/tune.mjs`** (`npm run tune`) — reads `nvidia-smi`, maps VRAM
+  to a tier (scout / workhorse / architect), prints the exact
+  `llama-server` command for your card, and with `--bench` measures real
+  decode tok/s against a running server. Single-slot friendly: it plans for
+  `total_slots = 1`.
+- **`node scripts/invite.mjs`** (`npm run invite`) — mints a base64url invite
+  token (host URL, node id, fresh ZK keypair, runner secret, expiry). The
+  friend runs the printed one-liner; joining does zk-challenge → sign →
+  verify → `POST /nodes` register. Expired or tampered tokens parse to null.
+- **`POST /project/init`** (`runner/project-init.mjs`) — bootstraps a
+  zero-git project dir: engine auto-detect (godot/unity/unreal/bevy/web),
+  engine-appropriate `.gitignore`, GDD template, and a `truncador-ai` branch
+  when git is present. Never overwrites existing files.
+- **Game Dev lint gate** (`runner/gamedev-gate.mjs`, also `POST /gamedev/check`)
+  — static checks: modularity (>350 LOC scripts), orphan `.meta` files,
+  unresolved `res://` refs, and hot-loop GC churn (`new`/`GetComponent`/
+  `GameObject.Find`/`load(`/`Instantiate` inside `_process`, `Update(`,
+  `tick()`…). Same rules the 🎮 preset injects into `[!CONSTRAINTS]`.
+
 ## Speed vs. Rigor — pick your dial
 
 | Dial | Rigorous (default) | Fast prototyping |
@@ -212,6 +275,10 @@ node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
 # Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
 node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 
+# v0.4.0: hardware tuner + friend invite minting
+npm run tune                      # tier recommendation + llama-server command (--bench to measure)
+npm run invite                    # prints a join one-liner for a friend's machine
+
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
@@ -226,15 +293,16 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
   🔄 Dynamic role routing and the popup Node Cluster panel; rootless
   `--network=none` Saboteur sandbox; Observer visual probe; `doctor.mjs` +
   `bump-version.mjs`.
-- **v0.3.1** *(current)* — Popup attribution footer (author + open-source
-  links), Alt+Shift+K halt/resume toggle fallback in the content script and
-  popup, and a fixed ▶ Start Runner clipboard command
-  (`cd ~/truncador && npm run runner`). Next: mismatched multi-GPU rigs —
-  port/role pinning via `CUDA_VISIBLE_DEVICES`, <10 KB JSON diffs, zero PCIe
-  tensor splitting.
-- **v0.4.0** — Squads: hierarchical 4–6 node federation, role
-  promotion/rebalancing, conditional `[!RACE: n=2]`, `DRAINING_NODE` ⏸
-  Finish & Leave with live countdown ETA.
+- **v0.3.1** — Popup attribution footer (author + open-source links),
+  Alt+Shift+K halt/resume toggle fallback in the content script and popup,
+  and a fixed ▶ Start Runner clipboard command.
+- **v0.4.0** *(current)* — Hardware tuner (`tune.mjs`), friend-compute
+  invite tokens with ZK join handshake (`invite.mjs`), zero-git project
+  bootstrapper (`POST /project/init`), Game Dev preset + Scene/Meta/GC lint
+  gate (`gamedev-gate.mjs`), and Pass 2C hardening: hash-chained audit log,
+  TOFU node pinning, probe caps, manifest CSP gates. Next: squads — hierarchical
+  4–6 node federation, role promotion/rebalancing, conditional `[!RACE: n=2]`,
+  `DRAINING_NODE` ⏸ Finish & Leave with live countdown ETA.
 - **v0.5.0** — Shadow Architect failover (signed `#shadow=` invites, 30s
   heartbeat leases, encrypted delta sync, STANDBY_ARMED auto-resume), $0 P2P
   signaling, and 2-of-2 ZK receipts. Unified PWA `/deck` + `/arena` with room

@@ -1,23 +1,20 @@
 #!/usr/bin/env node
 /**
  * Truncador — local orchestration daemon (runner/truncador-runner.mjs)
- * v0.3.0-dev Pass 1: HTTP + SSE server bound to 127.0.0.1 only. Zero runtime npm
- * dependencies (node:http, node:crypto, node:fs/promises, node:child_process).
- *   - Multi-node capability registry (runner/node-registry.mjs): GET/POST /nodes
- *     for local + LAN/Tailscale workers, deterministic selectNodeForRole() routing
- *     with role locks, slotsIdle caps and the Pass-4 ZK peer handshake (zk-peer-auth.mjs).
- *   - HMAC-SHA256 X-Truncador-Sig over `${ts}.${method}.${path}.${body}` with a
- *     ≤60s replay window and timingSafeEqual comparison.
- *   - Append-only audit.jsonl (rotates at 5 MB → audit.1.jsonl; last 50 events in RAM).
- *   - Serialized FIFO mutex around Sentinel gate runs; idempotent dispatch via
- *     idempotencyKey; 20s token-stall watchdog (AbortController); process-group
- *     cleanup (detached spawn + process.kill(-pid)) on TRUNCADOR_KILL / shutdown.
+ * v0.4.0-dev Pass 2A: loopback-only HTTP + SSE server, zero runtime npm deps.
+ *   - Node registry with deterministic selectNodeForRole() routing, role locks and
+ *     the Ed25519 ZK peer handshake (zk-peer-auth.mjs); HMAC-SHA256 request sigs
+ *     over `${ts}.${method}.${path}.${body}` with a ≤60s replay window.
+ *   - Anti-DNS-rebinding gate + 1 MB body cap + slowloris idle timeout (http-gate.mjs);
+ *     boot secret rotates to a fresh 0600 file unless TRUNCADOR_SECRET is set in env.
+ *   - Append-only audit.jsonl; FIFO mutex; idempotent dispatch; 20s stall watchdog;
+ *     process-group cleanup on TRUNCADOR_KILL / shutdown.
  */
 
 import { createServer } from "node:http";
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs"; // v0.3.0: persist secret for doctor.mjs
+import { mkdirSync, writeFileSync, chmodSync } from "node:fs"; // v0.4.0: rotate boot secret 0600
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -25,13 +22,15 @@ import { createGate } from "./sentinel-gate.mjs";
 import { createSessionDeck } from "./session-deck.mjs";
 import { createShelveManager } from "./shelve-manager.mjs";
 import { createNodeRegistry, createGpuTempReader } from "./node-registry.mjs";
-import { createZkPeerAuth } from "./zk-peer-auth.mjs"; // v0.3.0 Pass 4: Schnorr/Fiat-Shamir peer handshake
+import { hostGateOk, readBody, SLOWLORIS_TIMEOUT_MS } from "./http-gate.mjs"; // v0.4.0 Pass 2A
+import { createZkPeerAuth } from "./zk-peer-auth.mjs"; // v0.4.0 Pass 2A: Ed25519 peer handshake
 import { createSandboxHandler } from "./sandbox-runner.mjs"; // v0.3.0 Pass 2: rootless podman sandbox
 import { createObserverHandler } from "./observer-probe.mjs"; // v0.3.0 Pass 2: visual assertion probe
-import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS } from "./audit-log.mjs";
+import { createProjectRoutes } from "./project-init.mjs"; // v0.4.0 Pass 1: zero-git bootstrap + Game Dev gate
+import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS }; // v0.3.0: extracted to audit-log.mjs
-export const RUNNER_VERSION = "0.3.1";
+export const RUNNER_VERSION = "0.4.0";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const REPLAY_WINDOW_MS = 60_000;
@@ -54,6 +53,9 @@ export function verifySignature(secret, headers, method, path, body = "") {
   const actual = Buffer.from(sig, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+
+/** Parse a request body as JSON; null on malformed input → routes reply BAD_JSON. */
+function parseJsonBody(raw) { try { return JSON.parse(raw || "{}"); } catch (err) { return null; } }
 
 // --- Serialized FIFO mutex -----------------------------------------------------------
 
@@ -116,20 +118,10 @@ const send = (res, status, obj) => {
   res.end(body);
 };
 
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    let body = "";
-    req.on("data", (c) => { body += c; if (body.length > 1_000_000) reject(new Error("body too large")); });
-    req.on("end", () => resolve(body));
-    req.on("error", reject);
-  });
-}
-
 /**
  * Create the runner. Options: { port, host, secret, auditDir, maxAuditBytes, watchdogMs,
- * spawnImpl, shelveDir, execImpl } — the last three are test seams (fake spawns, temp
- * shelve dir, fake git). port 0 → ephemeral (tests).
- * Returns { server, listen, shutdown, audit, gate, secret, sessions, shelve, port }.
+ * spawnImpl, shelveDir, execImpl } — test seams (fake spawns, temp shelve dir, fake git).
+ * Returns { server, listen, shutdown, audit, gate, secret, sessions, shelve, nodes, port }.
  */
 export function createRunner(opts = {}) {
   const host = opts.host || DEFAULT_HOST;
@@ -137,7 +129,7 @@ export function createRunner(opts = {}) {
   const secret = opts.secret || randomBytes(32).toString("hex");
   const watchdogMs = Number.isFinite(opts.watchdogMs) ? opts.watchdogMs : DEFAULT_WATCHDOG_MS;
   const auditDir = opts.auditDir || join(dirname(fileURLToPath(import.meta.url)), "audit");
-  const audit = new AuditLog({ file: join(auditDir, "audit.jsonl"), maxBytes: opts.maxAuditBytes });
+  const audit = new AuditLog({ file: join(auditDir, "audit.jsonl"), maxBytes: opts.maxAuditBytes, secret: resolveAuditKey(join(auditDir, "audit.key")) });
   const mutex = createMutex();
   const idempotency = new Map(); // idempotencyKey → settled result (bounded)
   const sseClients = new Set();
@@ -147,6 +139,7 @@ export function createRunner(opts = {}) {
   const zkAuth = createZkPeerAuth(); // v0.3.0 Pass 4: ZK peer challenges + session tokens
   const sandboxHandler = createSandboxHandler({ audit, runtime: opts.sandboxRuntime, execImpl: opts.sandboxExec });
   const observerHandler = createObserverHandler({ registry: nodes, audit, secret: opts.secret, fetchImpl: opts.fetchImpl });
+  const projectRoutes = createProjectRoutes({ audit, execImpl: opts.projectExec }); // v0.4.0 Pass 1
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -184,8 +177,13 @@ export function createRunner(opts = {}) {
   }
 
   const server = createServer(async (req, res) => {
+    req.setTimeout(SLOWLORIS_TIMEOUT_MS, () => req.destroy()); // idle cap: slowloris clients die
     let body = "";
     try {
+      const bound = server.address(); if (!hostGateOk(req, host, bound && typeof bound === "object" ? bound.port : port)) {
+        await audit.append({ type: "host-reject", host: String(req.headers.host || "") });
+        return send(res, 403, { error: "HOST_REJECTED" });
+      }
       const url = new URL(req.url || "/", `http://${req.headers.host || host}`);
       if (req.method !== "GET" && req.method !== "HEAD") body = await readBody(req);
       if (!verifySignature(secret, req.headers, req.method, url.pathname, body)) {
@@ -201,8 +199,7 @@ export function createRunner(opts = {}) {
         return send(res, 200, { nodes: fresh ? await nodes.probePeers() : nodes.list() });
       }
       if (req.method === "POST" && url.pathname.startsWith("/nodes")) { // register / heartbeat / zk handshake
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         if (url.pathname !== "/nodes") { const out = await zkAuth.handle(url.pathname, payload); return send(res, out.status, out.body); }
         try {
           const action = String(payload.action || "register");
@@ -220,6 +217,7 @@ export function createRunner(opts = {}) {
         }
       }
       if (req.method === "GET" && url.pathname === "/events") { // SSE stream
+        req.setTimeout(0); // long-lived stream is exempt from the slowloris idle cap
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
         res.write(`event: hello\ndata: ${JSON.stringify({ version: RUNNER_VERSION })}\n\n`);
         sseClients.add(res);
@@ -227,28 +225,16 @@ export function createRunner(opts = {}) {
         return;
       }
       if (req.method === "POST" && url.pathname === "/run") {
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         return await handleRun(payload, res);
       }
-      if (req.method === "POST" && url.pathname === "/session/launch") {
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+      if (req.method === "POST" && (url.pathname === "/session/launch" || url.pathname === "/session/cmd")) { // v0.4.0: shared deck route
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         try {
-          const rec = sessions.launch(payload);
-          await audit.append({ type: "session-launch", sessionId: rec.sessionId, cwd: rec.cwd, pid: rec.pid });
-          sseBroadcast("session", rec);
-          return send(res, 200, rec);
-        } catch (err) {
-          return send(res, 400, { error: String((err && err.message) || err) });
-        }
-      }
-      if (req.method === "POST" && url.pathname === "/session/cmd") {
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
-        try {
-          const rec = sessions.command(payload.sessionId, payload.cmd);
-          await audit.append({ type: "session-cmd", sessionId: rec.sessionId, cmd: rec.cmd });
+          const launching = url.pathname === "/session/launch";
+          const rec = launching ? sessions.launch(payload) : sessions.command(payload.sessionId, payload.cmd);
+          await audit.append(launching ? { type: "session-launch", sessionId: rec.sessionId, cwd: rec.cwd, pid: rec.pid }
+            : { type: "session-cmd", sessionId: rec.sessionId, cmd: rec.cmd });
           sseBroadcast("session", rec);
           return send(res, 200, rec);
         } catch (err) {
@@ -256,8 +242,7 @@ export function createRunner(opts = {}) {
         }
       }
       if (req.method === "POST" && url.pathname === "/run/shelve") { // ⏸ Pause & Shelve
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         try {
           const cwd = String((payload && payload.cwd) || "").trim();
           if (!cwd) return send(res, 400, { error: "CWD_REQUIRED" });
@@ -278,8 +263,7 @@ export function createRunner(opts = {}) {
         return send(res, 200, { runs: shelve.list() });
       }
       if (req.method === "POST" && url.pathname === "/run/resume") { // ▶ Resume Shelved Run
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         try {
           const rec = shelve.load(payload.runId);
           if (payload.cwd && String(payload.cwd).trim() !== rec.cwd) return send(res, 409, { error: "CWD_MISMATCH" });
@@ -299,8 +283,7 @@ export function createRunner(opts = {}) {
         }
       }
       if (req.method === "POST" && (url.pathname === "/sandbox/run" || url.pathname === "/observer/inspect")) { // v0.3.0 Pass 2
-        let payload = {};
-        try { payload = JSON.parse(body || "{}"); } catch (err) { return send(res, 400, { error: "BAD_JSON" }); }
+        const payload = parseJsonBody(body); if (!payload) return send(res, 400, { error: "BAD_JSON" });
         const out = url.pathname === "/sandbox/run" ? await sandboxHandler(payload) : await observerHandler(payload);
         return send(res, out.status, out.body);
       }
@@ -316,8 +299,17 @@ export function createRunner(opts = {}) {
         setTimeout(() => runnerShutdown().catch(() => {}), 50); // let the response flush first
         return;
       }
+      if (req.method === "POST" && (url.pathname === "/project/init" || url.pathname === "/gamedev/check")) { // v0.4.0 Pass 1
+        const out = await projectRoutes(url.pathname, body); return send(res, out.status, out.body);
+      }
       return send(res, 404, { error: "NOT_FOUND" });
     } catch (err) {
+      if (err && err.status === 413) { // body cap exceeded → answer 413, then drop the socket
+        await audit.append({ type: "body-reject" });
+        send(res, 413, { error: "BODY_TOO_LARGE" });
+        res.on("finish", () => req.destroy());
+        return;
+      }
       return send(res, 500, { error: String((err && err.message) || err) });
     }
   });
@@ -332,18 +324,26 @@ export function createRunner(opts = {}) {
 
 // --- CLI entry (guarded so `node --test` never starts a server) --------------------------
 
+/** Boot secret: TRUNCADOR_SECRET env wins; otherwise rotate a fresh 0600 file every boot. */
+export function resolveBootSecret(secretPath = join(homedir(), ".config", "truncador", "runner.secret")) {
+  if (process.env.TRUNCADOR_SECRET) return { secret: process.env.TRUNCADOR_SECRET, rotated: false };
+  mkdirSync(dirname(secretPath), { recursive: true, mode: 0o700 });
+  const secret = randomBytes(32).toString("hex");
+  writeFileSync(secretPath, `${secret}\n`, { mode: 0o600 });
+  chmodSync(secretPath, 0o600); // writeFileSync ignores mode on pre-existing files
+  return { secret, rotated: true };
+}
+
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
-  const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT), gpuTempReader: createGpuTempReader() });
+  let boot = null;
+  try { boot = resolveBootSecret(); } catch (err) { console.warn(`could not rotate secret: ${err.message}`); }
+  const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT), gpuTempReader: createGpuTempReader(),
+    secret: boot ? boot.secret : undefined }); // v0.4.0 Pass 2A: rotated per-boot unless env-pinned
   await runner.listen();
   console.log(`truncador-runner v${RUNNER_VERSION} listening on http://${DEFAULT_HOST}:${runner.port}`);
-  console.log(`TRUNCADOR_SECRET=${runner.secret}`);
+  console.log(boot ? (boot.rotated ? "rotated a fresh 0600 runner secret" : "using TRUNCADOR_SECRET from env") : "secret not persisted");
   const fleet = await runner.nodes.probePeers(); // v0.3.0: probe local + peers once at boot
   for (const n of fleet) console.log(`node ${n.id} [${n.status}] roles=${n.roles.join(",") || "-"} slots=${n.slotsIdle}/${n.slotsTotal}`);
-  try { // persist secret (0600) so scripts/doctor.mjs can sign requests without a paste
-    const secretFile = join(homedir(), ".config", "truncador", "runner.secret");
-    mkdirSync(dirname(secretFile), { recursive: true, mode: 0o700 });
-    writeFileSync(secretFile, runner.secret + "\n", { mode: 0o600 });
-  } catch (err) { console.warn(`could not persist secret: ${err.message}`); }
   for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await runner.shutdown(); process.exit(0); });
 }

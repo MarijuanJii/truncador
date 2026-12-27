@@ -144,6 +144,7 @@
   "hardware.off": "끄기",
   "hardware.rtx4070ti": "RTX 4070 Ti — 4,096토큰",
   "hardware.pascal6gb": "Pascal 6GB — 1,800토큰",
+  "hardware.gamedev": "🎮 게임 개발(Godot/Unity/Bevy) — 4,096토큰",
   "hardware.custom": "사용자 지정…",
   "hardware.customTokens": "최대 토큰",
   "hardware.customTokensPlaceholder": "예: 2048",

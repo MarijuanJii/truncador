@@ -1,96 +1,52 @@
 /**
- * Truncador — Schnorr / Fiat-Shamir ZK peer handshake (runner/zk-peer-auth.mjs)
- * v0.3.0-dev Pass 4: peers prove possession of a private key without sending it.
- * MODP Group 14 (RFC 3526): p 2048-bit safe prime, g = 2, q = (p-1)/2 ⇒ ord(g) = q.
- * Zero runtime npm deps — node:crypto + BigInt only.
+ * Truncador — Ed25519 ZK peer handshake (runner/zk-peer-auth.mjs)
+ * v0.4.0-dev Pass 2A: peers prove possession of a private key without sending it,
+ * via native OpenSSL Ed25519 (node:crypto generateKeyPairSync / sign / verify);
+ * the bespoke BigInt Schnorr math from v0.3.0 Pass 4 is gone. Zero runtime npm deps.
  *   POST /nodes/zk-challenge { id }                                 → { nonce, timestamp }
  *   POST /nodes/zk-verify    { id, publicKey, nonce, R, s, ts }     → { ok, token, expiresAt }
+ * Keys are DER hex: publicKey = SPKI (44 B), secretKey = PKCS8 (48 B); a proof splits
+ * the 64-byte signature into R (first 32 B) + s (last 32 B) so the wire shape holds.
  * Challenges expire after 60s; nonces are single-use (replay set pruned on demand);
  * verified peers receive a short-lived session token (5 min) for role-lock calls.
  */
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes, generateKeyPairSync, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 
-// RFC 3526 §3 — 2048-bit MODP Group (id 14), extracted verbatim from the RFC text.
-const P_HEX = [
-  "ffffffffffffffffc90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74",
-  "020bbea63b139b22514a08798e3404ddef9519b3cd3a431b302b0a6df25f1437",
-  "4fe1356d6d51c245e485b576625e7ec6f44c42e9a637ed6b0bff5cb6f406b7ed",
-  "ee386bfb5a899fa5ae9f24117c4b1fe649286651ece45b3dc2007cb8a163bf05",
-  "98da48361c55d39a69163fa8fd24cf5f83655d23dca3ad961c62f356208552bb",
-  "9ed529077096966d670c354e4abc9804f1746c08ca18217c32905e462e36ce3b",
-  "e39e772c180e86039b2783a2ec07a28fb5c55df06f4c52c9de2bcbf695581718",
-  "3995497cea956ae515d2261898fa051015728e5a8aacaa68ffffffffffffffff",
-].join("");
-const P = BigInt("0x" + P_HEX); // 2048-bit safe prime p = 2q + 1
-const G = 2n; // generator (quadratic residue ⇒ order q)
-const Q = (P - 1n) / 2n;
+const PUB_HEX_RE = /^[0-9a-f]{88}$/i; // Ed25519 SPKI DER is exactly 44 bytes
+const HALF_HEX_RE = /^[0-9a-f]{64}$/i; // each signature half (R or s) is exactly 32 bytes
 const CHALLENGE_TTL_MS = 60_000;
 const TOKEN_TTL_MS = 300_000;
 
-/** Modular exponentiation by squaring. */
-function modPow(base, exp, mod) {
-  let result = 1n;
-  let b = base % mod;
-  while (exp > 0n) {
-    if (exp & 1n) result = (result * b) % mod;
-    b = (b * b) % mod;
-    exp >>= 1n;
-  }
-  return result;
+/** Domain-separated message bound to the claimed public key, nonce and challenge timestamp. */
+function challengeMessage(publicKeyHex, nonce, timestamp) {
+  return Buffer.from(`truncador-zk-v1.${publicKeyHex}.${nonce}.${timestamp}`, "utf8");
 }
 
-/** Fixed-width big-endian buffer for a BigInt (width in bytes). */
-function beBuf(value, width) {
-  const out = Buffer.alloc(width);
-  let v = value;
-  for (let i = width - 1; i >= 0 && v > 0n; i--) { out[i] = Number(v & 0xffn); v >>= 8n; }
-  return out;
-}
-
-/** Generate a peer keypair: { publicKey, secretKey } as zero-padded hex strings. */
+/** Generate a peer keypair: { publicKey, secretKey } as DER hex strings (SPKI / PKCS8). */
 export function generatePeerKeyPair() {
-  for (;;) {
-    // 256-bit draw reduced into [1, q-1]; modulo bias ≈ 2^-1991 — negligible.
-    const x = (BigInt("0x" + randomBytes(32).toString("hex")) % (Q - 1n)) + 1n;
-    if (x > 0n && x < Q) {
-      return { publicKey: modPow(G, x, P).toString(16).padStart(512, "0"), secretKey: x.toString(16).padStart(512, "0") };
-    }
-  }
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  return {
+    publicKey: publicKey.export({ format: "der", type: "spki" }).toString("hex"),
+    secretKey: privateKey.export({ format: "der", type: "pkcs8" }).toString("hex"),
+  };
 }
 
-/** Fiat-Shamir challenge c = SHA-256(g‖Y‖R‖nonce‖timestamp) over fixed-width BE bytes. */
-function challengeHash(Y, R, nonce, timestamp) {
-  const h = createHash("sha256");
-  h.update(beBuf(G, 32)); // domain separator: the generator itself
-  h.update(beBuf(Y, 256));
-  h.update(beBuf(R, 256));
-  h.update(Buffer.from(String(nonce), "utf8"));
-  h.update(Buffer.from(String(timestamp), "utf8"));
-  return BigInt("0x" + h.digest("hex")); // unreduced is fine: ord(g) = q ⇒ g^c well-defined
-}
-
-/** Sign a challenge with secretKey x: returns { R, s } hex (s = k + c·x mod q). */
+/** Sign a challenge with the PKCS8 private key: { R, s } = the 64-byte signature split in half. */
 export function signChallenge(secretKeyHex, publicKeyHex, nonce, timestamp) {
-  const x = BigInt("0x" + secretKeyHex);
-  const Y = BigInt("0x" + publicKeyHex);
-  const k = (BigInt("0x" + randomBytes(32).toString("hex")) % (Q - 1n)) + 1n; // fresh blinding per proof
-  const R = modPow(G, k, P);
-  const c = challengeHash(Y, R, nonce, timestamp);
-  const s = (k + c * x) % Q;
-  return { R: R.toString(16).padStart(512, "0"), s: s.toString(16).padStart(512, "0") }; // s < q ⇒ ≤512 hex
+  const key = createPrivateKey({ key: Buffer.from(String(secretKeyHex), "hex"), format: "der", type: "pkcs8" });
+  const sig = sign(null, challengeMessage(publicKeyHex, nonce, timestamp), key);
+  return { R: sig.subarray(0, 32).toString("hex"), s: sig.subarray(32).toString("hex") };
 }
 
-/** Verify g^s ≡ R·Y^c (mod p) for the claimed public key Y. */
+/** Verify the Ed25519 signature over the domain-separated message; false on any malformed input. */
 export function verifyChallengeProof(publicKeyHex, nonce, timestamp, RHex, sHex) {
   try {
-    const Y = BigInt("0x" + publicKeyHex);
-    const R = BigInt("0x" + RHex);
-    const s = BigInt("0x" + sHex);
-    if (Y <= 1n || Y >= P - 1n || R <= 0n || R >= P || s < 0n || s >= Q) return false;
-    const c = challengeHash(Y, R, nonce, timestamp);
-    return modPow(G, s, P) === (modPow(Y, c, P) * R) % P;
-  } catch (err) { return false; } // malformed hex / overflow → reject
+    if (!PUB_HEX_RE.test(String(publicKeyHex)) || !HALF_HEX_RE.test(String(RHex)) || !HALF_HEX_RE.test(String(sHex))) return false;
+    const key = createPublicKey({ key: Buffer.from(String(publicKeyHex), "hex"), format: "der", type: "spki" });
+    const sig = Buffer.concat([Buffer.from(String(RHex), "hex"), Buffer.from(String(sHex), "hex")]);
+    return verify(null, challengeMessage(publicKeyHex, nonce, timestamp), key, sig);
+  } catch (err) { return false; } // malformed DER / hex → reject
 }
 
 /**
@@ -121,10 +77,10 @@ export function createZkPeerAuth({ now = () => Date.now() } = {}) {
     prune(t);
     const p = payload || {};
     const bad = (error) => ({ ok: false, error });
-    if (!p.id || typeof p.publicKey !== "string" || !/^[0-9a-f]{1,512}$/i.test(p.publicKey)
+    if (!p.id || typeof p.publicKey !== "string" || !PUB_HEX_RE.test(p.publicKey)
       || typeof p.nonce !== "string" || !/^[0-9a-f]{32}$/.test(p.nonce)
-      || typeof p.R !== "string" || !/^[0-9a-f]{1,512}$/i.test(p.R)
-      || typeof p.s !== "string" || !/^[0-9a-f]{1,512}$/i.test(p.s)) return bad("BAD_PAYLOAD");
+      || typeof p.R !== "string" || !HALF_HEX_RE.test(p.R)
+      || typeof p.s !== "string" || !HALF_HEX_RE.test(p.s)) return bad("BAD_PAYLOAD");
     if (usedNonces.has(p.nonce)) return bad("NONCE_REPLAYED");
     const ch = challenges.get(p.nonce);
     if (!ch) return bad("UNKNOWN_CHALLENGE");

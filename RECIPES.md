@@ -1,9 +1,7 @@
 # Truncador — Recipes
 
-Hands-on setups from a solo desk to a friend-group compute squad. Recipes 1–2
-and the build/test workflow are **live v0.3.0-dev** (node cluster, role
-routing, sandbox included); Recipes 3–5 mix live pieces with clearly-marked
-roadmap blueprints (v0.4.0 → v0.5.0, see [ARCHITECTURE.md](ARCHITECTURE.md)).
+Hands-on setups from a solo desk to a friend-group compute squad — live pieces
+marked as such, roadmap tails pointing at [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -37,15 +35,13 @@ llama-server -m Qwen4-35B-A3B-UD-Q4_K_XL.gguf \
 # serving split queues or conditional [!RACE: n=2] dispatch:
 CUDA_VISIBLE_DEVICES=0 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --port 4821
 CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --port 4822
-# Swap A↔B with ⏸ Pause & Shelve + VRAM Yield (v0.2.3-dev): checkpoint, unload,
-# reload — or keep Mode A here and run Mode B on a second rig.
 ```
 
 ### Host / Sidecar tiers & thermal failover (v0.3.0 Pass 4)
 
 Three scaling tiers, one fleet view — 👑 **Host** is the machine running the
 runner (127.0.0.1:4815); 🛰️ **Sidecars** are peer boxes on your LAN/Tailscale
-mesh that register over a Schnorr/Fiat-Shamir ZK handshake (RFC 3526 Grp 14:
+mesh that register over an Ed25519 ZK handshake (native node:crypto;
 `POST /nodes/zk-challenge` → sign → `POST /nodes/zk-verify` → 5-min token).
 
 | Tier | Rig | What runs there |
@@ -55,8 +51,7 @@ mesh that register over a Schnorr/Fiat-Shamir ZK handshake (RFC 3526 Grp 14:
 | 🛰️ Fleet | 2+ sidecars | `selectNodeForRole()` fans out; single-slot boxes stay sequential |
 
 - **Thermal watchdog**: any node reporting `gpuTempC` above 82 °C is routed
-  around automatically (`fallbackReason: "thermal_throttle"`); doctor and the
-  popup flag hot nodes with ⚠️ instead of cooking them.
+  around automatically (`fallbackReason: "thermal_throttle"`); doctor/popup flag hot nodes ⚠️.
 
 ---
 
@@ -77,10 +72,7 @@ RTX 4070 Ti, a frontier cloud model as Architect, Truncador gluing them.
 ```sh
 # 1. Clone and verify the repo is green before touching anything
 cd truncador
-node --test tests/          # 19 test files: redactor+tiers, protocol v0.2.1/v0.2.2,
-                            # fence-sanitizer, dock, chunker, checkpoints, hints, i18n,
-                            # override-hud, runner, bridge-session, node-registry-doctor,
-                            # sandbox-observer-bump, popup-nodes, cartographer-shelve, …
+node --test tests/          # full suite: redactor, protocol, chunker, i18n, runner, nodes, sandbox…
 node scripts/audit.mjs      # LOC ceiling, no dynamic HTML sinks, locale parity, icon wiring
 
 # 2. Build both browser targets
@@ -106,15 +98,12 @@ node runner/truncador-runner.mjs
    1.5s delay; 🛑 or `Alt+Shift+K` cancels mid-stream).
 3. Every QA step goes through the Sentinel gate on the runner: PASS is silent,
    FAIL yields a ≤180-token redacted receipt. Two consecutive failures on the
-   same `stepId+diffSignature` → `ESCALATION_REQUIRED`: stop patching, re-read
-   the error (the 3-Strike rule from your Global Profile).
+   same `stepId+diffSignature` → `ESCALATION_REQUIRED` (the 3-Strike rule).
 4. Before closing the session: **Deep Save** (≤1,200-token structured schema)
-   or **Compact Send** (≤180 tokens) if the window is nearly full. Next day,
-   paste the handoff into a fresh context — `[!STATELESS]` makes the model
-   re-read instead of trusting memory.
-5. If an AI handoff tries to override your saved defaults, the top-docked
-   **AI Override HUD** appears; locked axes are protected and everything
-   auto-reverts when you're done.
+   or **Compact Send** (≤180 tokens). Next day, paste the handoff into a fresh
+   context — `[!STATELESS]` makes the model re-read instead of trusting memory.
+5. If an AI handoff overrides your saved defaults, the top-docked **AI Override
+   HUD** appears; locked axes are protected and everything auto-reverts.
 
 ---
 
@@ -137,10 +126,9 @@ llama-server `/props`), and are served by the runner on `GET /nodes`:
 
 ```json
 [
-  { "id": "rig-main", "url": "http://127.0.0.1:4815",
-    "roles": ["workhorse"], "roleMode": "locked" },
-  { "id": "rig-3060", "url": "http://192.168.1.40:4815",
-    "roles": ["verifier", "observer"], "roleMode": "dynamic", "sandbox": "podman" }
+  { "id": "rig-main", "url": "http://127.0.0.1:4815", "roles": ["workhorse"], "roleMode": "locked" },
+  { "id": "rig-3060", "url": "http://192.168.1.40:4815", "roles": ["verifier", "observer"],
+    "roleMode": "dynamic", "sandbox": "podman" }
 ]
 ```
 
@@ -148,8 +136,7 @@ llama-server `/props`), and are served by the runner on `GET /nodes`:
 role with idle slots, locked specialists before dynamic fallbacks, ties broken
 on more idle slots then id. Flip any node between 🔒 Locked and 🔄 Dynamic in
 the popup's **Node Cluster** panel (Pro → Bridge), register/remove peers via
-HMAC-signed `POST /nodes`, and sanity-check the whole stack with
-`node scripts/doctor.mjs`.
+HMAC-signed `POST /nodes`, and sanity-check the stack with `node scripts/doctor.mjs`.
 
 ### Role pinning via `CUDA_VISIBLE_DEVICES`
 
@@ -171,13 +158,8 @@ Rules that make mismatched hardware work:
 - **Verifier on the weakest card is fine** — QA steps are command runs, not
   generation. Keep the Saboteur (`--network=none` chaos replays) on the 1060:
   it only needs to prove offline degradation, nothing more.
-
-### Why not pipeline parallelism?
-
-Because a 4,096-token checkpoint diff costs kilobytes to send, while a KV-cache
-shard across x1 lanes costs milliseconds per token, forever. Truncador's whole
-thesis is that *bounded JSON handoffs* beat *invisible tensor plumbing* on
-heterogeneous rigs.
+- **No pipeline parallelism.** A 4,096-token checkpoint diff costs kilobytes;
+  a KV-cache shard across x1 lanes costs milliseconds per token, forever.
 
 ---
 
@@ -200,11 +182,10 @@ phones you only when it needs a decision.
   crash overnight costs at most one step.
 - **⏸ Pause & Shelve → ▶ Resume**: shelve the whole queue to disk; resume from
   the last checkpoint in the morning.
-- **VRAM Yield + Anti-Cheat Safe-Mode**: before yielding VRAM to another local
-  process, the node checkpoints and verifies its own state hash first. The
-  `yieldOnApps` list (game launchers, render jobs) auto-suspends Truncador's
-  synthetic input and screenshot capture while those apps run — zero handles on
-  game processes, so anti-cheat sees nothing but an idle browser.
+- **VRAM Yield + Anti-Cheat Safe-Mode**: before yielding VRAM the node
+  checkpoints and verifies its own state hash; `yieldOnApps` (game launchers,
+  render jobs) auto-suspends synthetic input + capture — anti-cheat sees an
+  idle browser.
 
 ### Approval flow while you're away
 
@@ -214,8 +195,7 @@ msmtp -t <<< "$APPROVAL_REQUEST"        # email via local msmtp relay
 curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matrix, etc.)
 ```
 
-Nothing executes until approved; the queue freezes (Freeze Dispatch semantics)
-rather than guessing.
+Nothing executes until approved; the queue freezes (Freeze Dispatch) rather than guessing.
 
 ### The Saboteur → Audit → Modularize loop
 
@@ -229,23 +209,31 @@ rather than guessing.
 
 ### Disposable sandboxes for hostile experiments
 
-Two isolation modes keep risky work away from your working tree:
-
 - **Saboteur replays** run in a `--network=none` container *and* a disposable
   `git worktree` (`git worktree add --detach /tmp/sab-replay HEAD`): the replay
   gets its own checkout, and `git worktree remove --force` destroys it — a
   sabotaged tree never touches your working copy.
 - **`[!LANG_ADVISOR]` PoC benchmarks**: language/library decisions are settled
-  by throwaway proofs-of-concept drafted in an isolated `/tmp/truncador-poc-*`
-  directory and benchmarked there; only the numbers return to the queue, and
-  the repo is never written to.
+  by throwaway proofs-of-concept in an isolated `/tmp/truncador-poc-*` directory;
+  only the numbers return to the queue, and the repo is never written to.
 
 ---
 
 ## Recipe 4 — Friend-group compute squad & spot-rental pooling
 
-**Blueprint v0.4.0–v0.5.0.** Four friends, four rigs (plus occasionally
-rented spot GPUs), one Squad with fair accounting.
+**Live invite flow (v0.4.0) + blueprint v0.5.0.** Four friends, four rigs
+(plus occasionally rented spot GPUs), one Squad with fair accounting.
+
+### Live today: mint an invite, friend joins in one command
+
+```sh
+# Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
+# expiry) and prints the exact join line to send your friend.
+npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
+# Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
+# (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.
+node scripts/invite.mjs --join=<TOKEN> --self-url=http://friend-box:4815
+```
 
 ### Squad formation
 
@@ -260,9 +248,8 @@ rented spot GPUs), one Squad with fair accounting.
 Rented spot GPUs are untrusted by default. Two mechanisms contain them:
 
 - **Blind Receipt**: the renter node executes a step and returns only a
-  redacted receipt (≤180 tokens, cloud-tier) plus a diff hash. The Squad never
-  sends raw secrets to a rented box — cloud-tier redaction strips keys, PII,
-  and network identifiers before anything crosses the wire.
+  redacted receipt (≤180 tokens, cloud-tier) plus a diff hash — redaction strips
+  keys, PII, and network identifiers before anything crosses the wire.
 - **`idleShutdownMinutes`**: every pooled node auto-releases after N minutes of
   queue silence, so a forgotten spot instance bills for minutes, not nights.
   The release is a `DRAINING_NODE` ⏳ Finish & Leave: in-flight step completes,
@@ -273,8 +260,8 @@ Rented spot GPUs are untrusted by default. Two mechanisms contain them:
 Mid-session, the Architect's machine dies. The standby takes over with zero
 re-typing (ARCHITECTURE.md §13):
 
-1. Standby holds a signed `#shadow=` invite and has been syncing <10 KB
-   encrypted JSON deltas on a 30s heartbeat lease.
+1. Standby holds a signed `#shadow=` invite, syncing <10 KB encrypted JSON
+   deltas on a 30s heartbeat lease.
 2. Primary goes quiet past its lease → standby promotes itself
    (**STANDBY_ARMED** auto-resume) from the last synced checkpoint.
 3. When the primary returns, **PRIMARY_ONLINE_RECLAIM** hands control back with
@@ -283,28 +270,51 @@ re-typing (ARCHITECTURE.md §13):
    the Squad can prove what ran — and on which hardware — without trusting any
    single member's word.
 
-### Moderation for friend groups
+### Hot-Swap Cluster Playbook (v0.4.0 Pass 2C)
 
-Even friends need guardrails: Room Policy Manifest (`minContextTokens`,
-`localOnly`), Rookie Probation for new rigs, Ed25519 + fingerprint bans for the
-one laptop that keeps corrupting diffs, and opt-in INPUT_LEASE if you ever let
-someone drive your keyboard remotely (PID focus lock, ghost cursor,
-HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder: ARCHITECTURE.md §15.
+Swap a peer rig mid-session — hardware failure, spot reclaim, upgrade — without
+losing role coverage:
+
+1. **Drain the leaver.** HMAC-signed `POST /nodes` with
+   `{"action":"remove","id":"rig-3060"}` (signing helper: `scripts/invite.mjs`).
+   `selectNodeForRole()` re-scores at once — dynamic fallbacks cover the role;
+   in-flight steps finish or reroute.
+2. **Stand up the replacement.** Start its runner, then join with a minted
+   invite: `node scripts/invite.mjs --join=<TOKEN> --self-url=http://new-box:4815`
+   (zk handshake → register). SSE `event: nodes` confirms on every observer.
+3. **Identity swap = TOFU rejection.** Reusing a known id with a different
+   Ed25519 key fails `POST /nodes` → `400 … Ed25519 key mismatch (TOFU pin)`.
+   Verify the new fingerprint out-of-band, then `unpin(id)` via the registry API
+   or restart the runner for fresh pins — no HTTP unpin route exists by design.
+4. **Verify & prove.** `node scripts/doctor.mjs` + signed `GET /nodes?probe=0`
+   (roles/slots, no re-probe); `npm run audit:logs` verifies the chained trail of
+   every register/remove/reject — record the head mac off-box (SECURITY.md).
 
 ---
 
 ## Recipe 5 — AI Game Dev + Local Audio/SFX Worker & Co-op `$5` Server
 
-**Blueprint v0.3.0 (game-dev lane).** Ship a small co-op game with the Squad:
-code stays modular, every asset passes a deterministic gate, and the only
-rented hardware is a $5/mo VPS hosting authoritative matches.
+**Live tooling (v0.4.0) + blueprint v0.3.0.** Ship a small co-op game with
+the Squad: code stays modular, every asset passes a deterministic gate, and the
+only rented hardware is a $5/mo VPS hosting authoritative matches.
+
+### Live today: tune, bootstrap, and the Game Dev lint gate
+
+```sh
+npm run tune --json        # nvidia-smi → VRAM tier → exact llama-server command (--bench measures tok/s)
+curl -X POST localhost:4815/project/init -d '{"dir":"~/my-game","engine":"auto"}'   # .gitignore + GDD template + truncador-ai branch
+node runner/gamedev-gate.mjs ~/my-game   # modularity / orphan-meta / res-refs / hot-loop GC — also POST /gamedev/check
+```
+
+The 🎮 **Game Dev** popup preset (Pro → Hardware Auto-Configure) injects the same
+rules into `[!CONSTRAINTS]`: `gamedev=strict no_per_frame_alloc one_system_per_file`.
 
 ### Modular entity scripts (≤350 LOC each)
 
 Game logic lives one file per entity/system — `player.gd`, `enemy_spawner.gd`,
 `net_sync.gd` — each under the repo-wide 350 LOC ceiling, so the Cartographer
-(`node scripts/map-repo.mjs`) never flags a monolith and every Saboteur replay
-stays cheap. Godot `.gd` files are scanned like everything else.
+never flags a monolith and every Saboteur replay stays cheap. Godot `.gd` files
+are scanned like everything else.
 
 ### Observer frame QA + Saboteur fuzzing
 
@@ -328,13 +338,6 @@ pure math — no model calls, byte-stable inputs:
 
 A re-render that shifts RMS by 0.1 dB fails the gate — meaning the *generator*
 is non-deterministic. Fix the seed, not the asset.
-
-### VRAM Yield time-slicing on 12 GB
-
-One RTX 4070 Ti runs Workhorse *and* the game: before the game window launches,
-Truncador Deep Saves, unloads the model (VRAM Yield), and reloads after —
-`yieldOnApps` covers the engine binary so synthetic input and capture suspend
-while it's focused. Time-slice; never co-reside.
 
 ### Co-op server: $5/mo VPS or ephemeral per match
 

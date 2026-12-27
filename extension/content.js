@@ -5,7 +5,9 @@
  * stream-completion detector, beforeunload crash-capture draft save. Message handlers: copy, capture
  * checkpoint/summary (Alt+Shift+C), insert/send [!CHECKPOINT] prompt (Alt+Shift+S), ⚡ auto-decide
  * chip, TRUNCADOR_KILL emergency halt (stops loops + red HALTED badge). All dynamic DOM uses
- * createElement/textContent — never innerHTML.
+ * createElement/textContent — never innerHTML. Pass 2B: the HALTED badge renders inside a CLOSED
+ * shadow root and window.postMessage is honored only for same-window events carrying this tab's
+ * private crypto.getRandomValues session nonce — forged page/iframe messages are ignored.
  */
 
 "use strict";
@@ -83,15 +85,27 @@
   // --- Emergency kill state (TRUNCADOR_KILL broadcast from worker/popup) ----------------
 
   let halted = false;
+  let haltedHost = null; // retained HALTED host — a closed shadow root is invisible to getElementById
 
-  /** Red HALTED badge so the user sees why injections stopped. */
+  /** Per-tab session nonce: only same-window postMessage events carrying it are honored. */
+  const SESSION_NONCE = (() => {
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  })();
+
+  /** Red HALTED badge so the user sees why injections stopped (closed shadow: page scripts cannot tamper). */
   function showHaltedBadge() {
-    if (document.getElementById("truncador-halted")) return;
+    if (haltedHost) return;
+    const host = document.createElement("div");
+    host.id = "truncador-halted";
+    const shadow = typeof host.attachShadow === "function" ? host.attachShadow({ mode: "closed" }) : null;
     const b = document.createElement("div");
-    b.id = "truncador-halted";
     b.textContent = "🛑 TRUNCADOR HALTED";
     b.style.cssText = "position:fixed;top:8px;right:8px;z-index:2147483647;background:#b00020;color:#fff;padding:4px 10px;border-radius:6px;font:600 12px sans-serif;pointer-events:none";
-    document.body.appendChild(b);
+    (shadow || host).appendChild(b); // badge text lives inside the closed shadow when available
+    haltedHost = host;
+    document.body.appendChild(host);
   }
 
   // --- Alt+Shift+K emergency toggle (fallback when the command shortcut is unbound) ------
@@ -137,6 +151,26 @@
     wasStreaming = streaming;
   });
   observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+
+  // --- Same-window postMessage channel (Pass 2B nonce gate) ---------------------------
+  // Pages and iframes share window.postMessage but NOT this isolated-world nonce, so
+  // events from other sources or lacking SESSION_NONCE are dropped before any state change.
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window) return; // only same-window events — never pages/iframes
+    const data = event.data;
+    if (!data || typeof data !== "object" || data.nonce !== SESSION_NONCE) return;
+    if (data.type === "truncador:halt") {
+      halted = true;
+      try { observer.disconnect(); } catch (err) {}
+      showHaltedBadge();
+    } else if (data.type === "truncador:resume") {
+      halted = false;
+      const badge = haltedHost; // closed-shadow host — getElementById can never see it
+      haltedHost = null;
+      if (badge) badge.remove();
+    }
+  });
 
   // --- Crash-capture draft save -----------------------------------------------------
 
@@ -200,7 +234,8 @@
 
     if (msg.type === "truncador:resume") { // ▶ Resume broadcast — lift this tab's halt again
       halted = false;
-      const badge = document.getElementById("truncador-halted");
+      const badge = haltedHost; // closed-shadow host — getElementById can never see it
+      haltedHost = null;
       if (badge) badge.remove();
       sendResponse({ ok: true });
       return false;

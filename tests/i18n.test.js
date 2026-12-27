@@ -57,11 +57,11 @@ test("SUPPORTED_LANGS lists exactly the ten shipped languages", () => {
   for (const l of LANGS) assert.ok(existsSync(join(LOCALES, `${l}.json`)), `locales/${l}.json missing`);
 });
 
-test("every bundle has the exact 375-key English key set", () => {
-  assert.equal(enKeys.length, 375); // 363 pre-v0.3.1 + 10 placeholder + 2 footer attribution keys
+test("every bundle has the exact 376-key English key set", () => {
+  assert.equal(enKeys.length, 376); // 363 pre-v0.3.1 + 10 placeholder + 2 footer attribution + 1 Game Dev preset
   for (const l of LANGS) {
     const keys = Object.keys(load(l));
-    assert.equal(keys.length, 375, `${l} has ${keys.length} keys`);
+    assert.equal(keys.length, 376, `${l} has ${keys.length} keys`);
     assert.deepEqual([...keys].sort(), [...enKeys].sort(), `${l} key set differs from en`);
   }
 });

@@ -17,7 +17,7 @@
 
 "use strict";
 
-importScripts("redactor.js", "protocol.js");
+importScripts("redactor.js", "protocol.js", "fence.js");
 
 const BADGE_THRESHOLDS = [
   { min: 65000, text: "65k+", color: "#d93025" }, // red   — context critical
@@ -148,8 +148,12 @@ async function snapActiveTab() {
     });
     const snap = results && results[0] ? results[0].result : null;
     if (!snap) return { ok: false, error: "no-result" };
-    // Redact at the worker boundary; the popup sanitizes the URL query + redacts again.
-    const safe = TruncadorRedactor.redactDeep({ title: snap.title, url: snap.url, selection: snap.selection }).value;
+    // Pass 2B: neutralize directive look-alikes in scraped page text BEFORE redacting, so a
+    // hostile page cannot smuggle [!STEP_CONFIG] / ::CONSTRAINTS / @trunc: tokens downstream.
+    const inert = (s) => TruncadorFence.neutralizeUntrustedDirectives(String(s == null ? "" : s));
+    const safe = TruncadorRedactor.redactDeep({
+      title: inert(snap.title), url: snap.url, selection: inert(snap.selection),
+    }).value;
     return { ok: true, title: safe.title, url: safe.url, selection: safe.selection };
   } catch (err) {
     return { ok: false, error: "snap-failed" };

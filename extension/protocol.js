@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  const VERSION = "0.3.1";
+  const VERSION = "0.4.0";
 
   // Configurable command prefix. "[!" is canonical; "::" and "@trunc:" also accepted.
   const DEFAULT_PREFIX = "[!";
@@ -223,13 +223,14 @@
     return `${currentPrefix}STATELESS: ${STATELESS_DIRECTIVE}${extra ? `; ${extra}` : ""}]`;
   }
 
-  /** `[!CONSTRAINTS: ... modular=strict style=extract_not_golf]`, or "" if no budget. */
+  /** `[!CONSTRAINTS: ... modular=strict style=extract_not_golf]` (+ gamedev=strict for the Game Dev preset), or "" if no budget. */
   function formatConstraints(constraints) {
     const c = constraints || {};
     const maxTokens = Math.floor(Number(c.maxTokens));
     if (!Number.isFinite(maxTokens) || maxTokens < 1) return "";
     const maxLoc = Math.floor(Number(c.maxFileLoc)) || 350;
-    return `${currentPrefix}CONSTRAINTS: max_tokens=${maxTokens} max_file_loc=${maxLoc} modular=strict style=extract_not_golf]`;
+    const gd = c.gamedev ? " gamedev=strict no_per_frame_alloc one_system_per_file" : ""; // mirrors runner/gamedev-gate.mjs
+    return `${currentPrefix}CONSTRAINTS: max_tokens=${maxTokens} max_file_loc=${maxLoc} modular=strict style=extract_not_golf${gd}]`;
   }
 
   /** `[!AUTO_DECIDE: ...]` — opt-in "emit Pass 1 now, no scoping pause". */

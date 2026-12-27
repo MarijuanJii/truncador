@@ -24,6 +24,13 @@
  *   7. Version lockstep: package.json, extension/manifest.json, popup.js,
  *      protocol.js and runner/truncador-runner.mjs all carry the identical
  *      version string (checked via scripts/bump-version.mjs findVersionDrift).
+ *   8. No shell escape hatches in runner/ or scripts/: zero spawn options that
+ *      turn on a shell interpreter, zero direct child-process exec sinks
+ *      (sink names assembled from fragments so this file never self-trips).
+ *   9. Manifest CSP: extension_pages policy exists with 'self' defaults, no
+ *      unsafe-inline/eval/hashes, and connect-src keeps the loopback runner reachable.
+ *  10. Host permissions: required host_permissions are exact sites — host-part
+ *      wildcards (<all_urls>, scheme://host-star) only allowed under optional_host_permissions.
  * Exits non-zero on any violation.
  */
 
@@ -40,6 +47,10 @@ const LOCALE_CEILING = 450; // wrapped CJK/Cyrillic JSON may exceed the general 
 const DYNAMIC_HTML = new RegExp(
   ["inner" + "HTML", "outer" + "HTML", "insertAdjacent" + "HTML",
     "\\beval\\s*\\(", "new Func" + "tion"].join("|"),
+);
+// Same trick for the v0.4.0 shell-escape rule: fragments keep this file self-clean.
+const SHELL_SINK = new RegExp(
+  ["shell:" + "\\s*true", "child_process" + "\\.exec\\s*\\("].join("|"),
 );
 
 let failures = 0;
@@ -189,6 +200,54 @@ if (!drifts.length) {
   ok(`version lockstep: all 5 versioned files carry v${pkgVer}`);
 }
 
+// --- 8. No shell escape hatches in runner/ or scripts/ ---------------------------------
+let shellViolations = 0;
+for (const dir of ["runner", "scripts"]) {
+  for (const file of walk(join(ROOT, dir)).filter((f) => /\.(js|mjs)$/.test(f))) {
+    const text = stripComments(readFileSync(file, "utf8"));
+    text.split("\n").forEach((line, i) => {
+      if (SHELL_SINK.test(line)) {
+        shellViolations++;
+        fail(`${relative(ROOT, file)} (post-comment-strip line ${i + 1}): forbidden spawn/exec sink`);
+      }
+    });
+  }
+}
+if (!shellViolations) ok("no shell-interpreter spawns or direct exec sinks in runner/ or scripts/");
+
+// --- 9. Manifest CSP: extension pages lock down scripts, objects and forms ----------
+const csp = String(manifest.content_security_policy?.extension_pages || "");
+if (!csp) fail("manifest: content_security_policy.extension_pages is missing");
+else {
+  for (const directive of ["default-src 'self'", "script-src 'self'", "object-src",
+    "base-uri 'self'", "form-action 'none'", "frame-ancestors 'none'"]) {
+    if (!csp.includes(directive)) fail(`manifest CSP is missing "${directive}"`);
+  }
+  for (const unsafe of ["'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'"]) {
+    if (csp.includes(unsafe)) fail(`manifest CSP contains ${unsafe} — extension pages must not weaken it`);
+  }
+  const connect = /connect-src([^;]*)/.exec(csp); // loopback runner stays reachable
+  if (!connect || !connect[1].includes("127.0.0.1") || !connect[1].includes("localhost")) {
+    fail("manifest CSP connect-src must allow the loopback runner (127.0.0.1 + localhost)");
+  }
+}
+if (csp) ok("manifest CSP: 'self' scripts, no object/inline/eval, loopback connect-src");
+
+// --- 10. Host permissions: required hosts exact; wildcards only in optional ---------
+const hostWildcard = (p) => {
+  if (p === "<all_urls>" || String(p).startsWith("*://")) return true;
+  const host = /^[a-z][a-z0-9+.-]*:\/\/([^/]*)/i.exec(String(p)); // host part before first /
+  return Boolean(host) && host[1].includes("*");
+};
+let hostViolations = 0;
+for (const p of manifest.host_permissions || []) {
+  if (hostWildcard(p)) {
+    hostViolations++;
+    fail(`manifest host_permissions "${p}" carries a host wildcard — move it to optional_host_permissions`);
+  }
+}
+if (!hostViolations) ok("required host_permissions are exact sites; wildcards live in optional_host_permissions only");
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icon wiring, hint keys, anti-golf, version lockstep.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks.");

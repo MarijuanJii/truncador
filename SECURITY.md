@@ -1,4 +1,4 @@
-# Truncador — Security Model (v0.4.0-dev)
+# Truncador — Security Model (v0.4.0)
 
 Truncador is a local-first, zero-dependency browser extension for AI context
 compression, plus an optional local runner daemon and multi-node cluster. This
@@ -15,7 +15,7 @@ document is the audit-ready summary of its security posture.
 | Supply-chain / tampered release | Builds are dependency-free scripts; releases are packaged deterministically and every artifact is hashed into `dist-releases/SHA256SUMS.txt` (SHA-256) for verification. |
 | Data exfiltration | The extension makes no network calls of its own. All state lives in `chrome.storage.local` / `sessionStorage`; backups are user-initiated file downloads only. |
 
-## Threat model — runner & node cluster (v0.3.0 → v0.4.0-dev Pass 2C)
+## Threat model — runner & node cluster (v0.3.0 → v0.4.0 Pass 2C)
 
 The optional local runner (`runner/truncador-runner.mjs`, default
 `127.0.0.1:4815`) exposes the audit log, node registry and session routes. It

@@ -6,7 +6,7 @@
 
 # Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-**v0.4.0-dev** — local-first context compression, secret redaction, and QA
+**v0.4.0** — local-first context compression, secret redaction, and QA
 gating for long AI coding sessions — now with a hardware tuner (`npm run
 tune`), friend-compute invites (`npm run invite`), zero-git project
 bootstrapping, and a Game Dev lint gate (Godot/Unity/Bevy). Zero runtime npm
@@ -209,7 +209,7 @@ machines joined by invite tokens to one host's registry:
 Hot-swap playbook (swap a friend's box in/out mid-session without losing role
 coverage): [RECIPES.md](RECIPES.md) § Hot-Swap Cluster.
 
-### Hardening & Tamper Evidence (v0.4.0-dev Pass 2C)
+### Hardening & Tamper Evidence (v0.4.0 Pass 2C)
 
 - **HMAC hash-chained audit log** (`runner/audit-chain.mjs`) — every
   `audit.jsonl` line carries `{ chain: { prev, mac } }`; editing, deleting,
@@ -230,7 +230,7 @@ coverage): [RECIPES.md](RECIPES.md) § Hot-Swap Cluster.
   (byte flip / line delete / duplicate / reorder / garbage insert), probe-body
   overflow, ANSI injection and TOFU key-swap sequences.
 
-### Game Dev & Community Compute Pooling (v0.4.0-dev)
+### Game Dev & Community Compute Pooling (v0.4.0)
 
 - **`node scripts/tune.mjs`** (`npm run tune`) — reads `nvidia-smi`, maps VRAM
   to a tier (scout / workhorse / architect), prints the exact
@@ -275,7 +275,7 @@ node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
 # Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
 node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 
-# v0.4.0-dev: hardware tuner + friend invite minting
+# v0.4.0: hardware tuner + friend invite minting
 npm run tune                      # tier recommendation + llama-server command (--bench to measure)
 npm run invite                    # prints a join one-liner for a friend's machine
 
@@ -296,7 +296,7 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.3.1** — Popup attribution footer (author + open-source links),
   Alt+Shift+K halt/resume toggle fallback in the content script and popup,
   and a fixed ▶ Start Runner clipboard command.
-- **v0.4.0-dev** *(current)* — Hardware tuner (`tune.mjs`), friend-compute
+- **v0.4.0** *(current)* — Hardware tuner (`tune.mjs`), friend-compute
   invite tokens with ZK join handshake (`invite.mjs`), zero-git project
   bootstrapper (`POST /project/init`), Game Dev preset + Scene/Meta/GC lint
   gate (`gamedev-gate.mjs`), and Pass 2C hardening: hash-chained audit log,

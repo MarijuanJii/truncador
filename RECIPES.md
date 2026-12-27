@@ -221,7 +221,7 @@ Nothing executes until approved; the queue freezes (Freeze Dispatch) rather than
 
 ## Recipe 4 — Friend-group compute squad & spot-rental pooling
 
-**Live invite flow (v0.4.0-dev) + blueprint v0.5.0.** Four friends, four rigs
+**Live invite flow (v0.4.0) + blueprint v0.5.0.** Four friends, four rigs
 (plus occasionally rented spot GPUs), one Squad with fair accounting.
 
 ### Live today: mint an invite, friend joins in one command
@@ -270,7 +270,7 @@ re-typing (ARCHITECTURE.md §13):
    the Squad can prove what ran — and on which hardware — without trusting any
    single member's word.
 
-### Hot-Swap Cluster Playbook (v0.4.0-dev Pass 2C)
+### Hot-Swap Cluster Playbook (v0.4.0 Pass 2C)
 
 Swap a peer rig mid-session — hardware failure, spot reclaim, upgrade — without
 losing role coverage:
@@ -294,7 +294,7 @@ losing role coverage:
 
 ## Recipe 5 — AI Game Dev + Local Audio/SFX Worker & Co-op `$5` Server
 
-**Live tooling (v0.4.0-dev) + blueprint v0.3.0.** Ship a small co-op game with
+**Live tooling (v0.4.0) + blueprint v0.3.0.** Ship a small co-op game with
 the Squad: code stays modular, every asset passes a deterministic gate, and the
 only rented hardware is a $5/mo VPS hosting authoritative matches.
 

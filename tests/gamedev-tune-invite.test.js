@@ -189,7 +189,10 @@ test("initProject bootstraps git + engine files without overwriting anything", (
   assert.ok(existsSync(join(dir, "GDD.md")));
   assert.match(readFileSync(join(dir, "GDD.md"), "utf8"), /Game Design Document — godot/);
   assert.equal(readFileSync(join(dir, ".gitignore"), "utf8"), "# mine\n"); // never overwritten
-  assert.deepEqual(gitCalls, ["init", "checkout -q -b truncador-ai"]);
+  assert.deepEqual(gitCalls, [
+    "-c core.hooksPath=/dev/null init", // pass 2B: repo hooks must never run
+    "-c core.hooksPath=/dev/null checkout -q -b truncador-ai",
+  ]);
   assert.equal(rec.git.initialized, true);
   assert.equal(rec.git.branch, DEFAULT_BRANCH);
 });

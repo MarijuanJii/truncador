@@ -8,12 +8,19 @@
  * Zero runtime npm dependencies (node:fs + node:path + node:child_process);
  * execImpl is injectable for tests, audit is optional. Both routes inherit
  * the runner's HMAC auth — they are only reachable by secret holders.
+ * Pass 2B hardening: every bootstrap target passes through fs-guard.mjs
+ * (canonical realpath containment + sensitive denylist) and all automated git
+ * calls run with -c core.hooksPath=/dev/null so repo hooks never execute.
  */
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { checkProject, detectEngine } from "./gamedev-gate.mjs";
+import { assertSafeWorkspacePath, canonicalizePath, forbiddenPathError, isSensitivePath } from "./fs-guard.mjs";
+
+/** Automated git must never run repository hooks (supply-chain hardening). */
+const GIT_NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 
 export const PROJECT_INIT_VERSION = "0.4.0-dev";
 export const DEFAULT_BRANCH = "truncador-ai"; // AI-assisted work lands here, never on main
@@ -67,7 +74,12 @@ export function gddTemplate(engine) {
 export function initProject({ dir, engine = "auto", branch = DEFAULT_BRANCH, execImpl = execFileSync } = {}) {
   const target = resolve(String(dir || "").trim());
   if (!target) throw new Error("project-init: dir is required");
+  // fs-guard (pass 2B): canonicalize BEFORE mkdir so a symlinked folder can never
+  // create files inside a sensitive tree; re-assert full containment once it exists.
+  const canonTarget = canonicalizePath(target);
+  if (isSensitivePath(canonTarget)) throw forbiddenPathError(`"${canonTarget}"`);
   mkdirSync(target, { recursive: true });
+  assertSafeWorkspacePath(target, target);
   const detected = engine === "auto" || !engine ? detectEngine(target) : String(engine);
   const eng = ENGINES.includes(detected) ? detected : "web"; // unknown engine → web default
   const created = [];
@@ -84,14 +96,14 @@ export function initProject({ dir, engine = "auto", branch = DEFAULT_BRANCH, exe
   const git = { initialized: false, branch: null, error: null };
   try {
     if (!existsSync(join(target, ".git"))) {
-      execImpl("git", ["init"], { cwd: target });
+      execImpl("git", [...GIT_NO_HOOKS, "init"], { cwd: target });
       git.initialized = true;
     }
     try {
-      execImpl("git", ["checkout", "-q", "-b", String(branch)], { cwd: target }); // unborn branch is fine
+      execImpl("git", [...GIT_NO_HOOKS, "checkout", "-q", "-b", String(branch)], { cwd: target }); // unborn branch is fine
       git.branch = String(branch);
     } catch (err2) {
-      git.branch = String(execImpl("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: target })).trim(); // branch exists — stay put
+      git.branch = String(execImpl("git", [...GIT_NO_HOOKS, "rev-parse", "--abbrev-ref", "HEAD"], { cwd: target })).trim(); // branch exists — stay put
     }
   } catch (err) {
     git.error = String((err && err.message) || err); // files still bootstrapped — degrade, don't fail

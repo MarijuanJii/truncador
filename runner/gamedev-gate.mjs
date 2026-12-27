@@ -10,11 +10,14 @@
  *                     load(, Instantiate) inside _process / _physics_process /
  *                     Update / FixedUpdate / Tick bodies
  * Findings are deterministic: files walked in sorted order, findings sorted by
- * rule → file → line. execImpl-free: pure filesystem reads only.
+ * rule → file → line. execImpl-free: pure filesystem reads only. Pass 2B:
+ * roots are canonicalized through fs-guard.mjs (symlink escapes and sensitive
+ * trees rejected) and the walk skips every denylisted file/dir.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
+import { assertSafeWorkspacePath, isSensitivePath } from "./fs-guard.mjs";
 
 export const MAX_SCRIPT_LOC = 350; // same ceiling as every Truncador source file
 export const GAMEDEV_GATE_VERSION = "0.4.0-dev";
@@ -35,7 +38,13 @@ const isHotLoopFn = (line) => GD_LOOP_RE.test(line) || RS_LOOP_RE.test(line) || 
 const GC_ALLOC_RE = /(\bnew\s+[A-Z]\w*|GetComponent\s*[<(]|GameObject\.Find\b|\bload\s*\(|\bInstantiate\s*\(|\.instantiate\s*\()/;
 const COMMENT_LINE_RE = /^\s*(?:\/\/|#|--|\/\*|\*)/;
 
-/** Recursively list files under root, skipping engine build dirs; sorted + capped. */
+/**
+ * Recursively list files under root, skipping engine build dirs and every
+ * fs-guard sensitive entry (.ssh/.gnupg/.aws/.kube, .config/truncador, .env*,
+ * *.pem, *.key, id_rsa*, id_ed25519*); sorted + capped. Dirent entries that are
+ * symlinks are neither directory nor file, so links are never followed — a
+ * symlinked folder can never pull an outside tree (or escape) into the walk.
+ */
 export function walkFiles(root, { maxFiles = MAX_WALK_FILES, maxDepth = 8 } = {}) {
   const out = [];
   (function rec(dir, depth) {
@@ -45,6 +54,7 @@ export function walkFiles(root, { maxFiles = MAX_WALK_FILES, maxDepth = 8 } = {}
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const e of entries) {
       if (out.length >= maxFiles) return;
+      if (isSensitivePath(e.name)) continue; // denylist: never scan sensitive files/dirs
       const full = join(dir, e.name);
       if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) rec(full, depth + 1); }
       else if (e.isFile()) out.push(full);
@@ -137,8 +147,17 @@ export function checkProject(rootDir, { engine = null } = {}) {
   if (!root || !existsSync(root) || !statSync(root).isDirectory()) {
     return { ok: false, error: "NOT_A_DIRECTORY", engine: null, filesScanned: 0, findings: [] };
   }
-  const detected = detectEngine(root);
-  const files = walkFiles(root).sort();
+  // fs-guard (pass 2B): canonicalize the root through symlinks and reject any
+  // workspace that resolves onto the sensitive denylist (FORBIDDEN_PATH/PATH_ESCAPE).
+  let canonRoot = root;
+  try {
+    canonRoot = assertSafeWorkspacePath(root, root);
+  } catch (err) {
+    const code = String((err && err.code) || "FORBIDDEN_PATH");
+    return { ok: false, error: code, engine: null, filesScanned: 0, findings: [] };
+  }
+  const detected = detectEngine(canonRoot);
+  const files = walkFiles(canonRoot).sort();
   const findings = [];
   for (const full of files) {
     const relPath = relative(root, full);

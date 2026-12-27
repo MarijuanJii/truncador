@@ -53,6 +53,7 @@
     "scripts": [
       "redactor.js",
       "protocol.js",
+      "fence.js",
       "i18n.js",
       "selectors.js",
       "background.js"

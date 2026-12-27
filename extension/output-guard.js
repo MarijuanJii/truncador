@@ -131,11 +131,17 @@
    * Non-intrusive badge: a small ⚠ chip appended after the offending node,
    * plus a "Copy Repaired Command" button when the finding is repairable.
    * Built with createElement + textContent only — never innerHTML.
+   * Pass 2B: the chip lives inside a CLOSED shadow root (host.shadowRoot stays
+   * null), so page scripts can neither read nor spoof the guard UI; the host
+   * keeps zero light-DOM content. Environments without attachShadow (test
+   * stubs) fall back to a plain light-DOM append with identical behavior.
    */
   function renderGuardBadge(finding, doc = global.document) {
     if (!doc || !finding || !finding.node) return null;
-    const chip = doc.createElement("span");
-    chip.className = "tg-guard-badge";
+    const host = doc.createElement("span");
+    host.className = "tg-guard-badge";
+    const shadow = typeof host.attachShadow === "function" ? host.attachShadow({ mode: "closed" }) : null;
+    const chip = shadow || host; // badge content stays private inside the shadow when available
     chip.textContent = `⚠ Truncador: ${finding.kind.replace(/-/g, " ")}`;
     if (finding.repair != null && typeof finding.node.after === "function") {
       const btn = doc.createElement("button");
@@ -149,8 +155,8 @@
       });
       chip.appendChild(btn);
     }
-    finding.node.after(chip);
-    return chip;
+    finding.node.after(host); // only the empty host lands in the page; its shadow stays closed
+    return host;
   }
 
   /** Scan the whole page once and badge every deterministic finding. */

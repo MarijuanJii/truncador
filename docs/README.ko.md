@@ -6,7 +6,7 @@
 
 # Truncador — 자율 AI 워크플로 오케스트레이터 & 컨텍스트 압축기
 
-**v0.2.3-dev** — 긴 AI 코딩 세션을 위한 로컬 우선 컨텍스트 압축, 시크릿 마스킹, QA 게이팅. 런타임 npm 의존성 0: 러너에는 Node 내장 모듈, 확장에는 브라우저 Web API만 사용합니다.
+**v0.4.0** — 긴 AI 코딩 세션을 위한 로컬 우선 컨텍스트 압축, 시크릿 마스킹, QA 게이팅 — 이제 하드웨어 튜너(`npm run tune`), 친구 컴퓨팅 초대(`npm run invite`), git 없는 프로젝트 부트스트랩, Game Dev lint 게이트(Godot/Unity/Bevy)가 추가되었습니다. 런타임 npm 의존성 0: 러너에는 Node 내장 모듈, 확장에는 브라우저 Web API만 사용합니다.
 
 Truncador는 컨텍스트 창의 죽음을 살아남습니다. 진행 중인 프로젝트 상태를 마스킹된 체크포인트로 압축하고, **Cloud Architect**(작업을 계획하는 AI)와 **Local Workhorse**(그것을 실행하는 모델) 사이의 원클릭 핸드오프를 만들며, 실패 영수증이 또 한 턴을 태우기 전에 모든 QA 단계를 로컬 Sentinel 심판에게 통과시킵니다.
 
@@ -66,7 +66,7 @@ Simple 모드는 하나의 화면입니다: **Target AI**, **Checkpoint Depth**,
 | **Deep Save** | Pro → Checkpoints | 완전한 구조화 Deep Save 스키마(≤1,200 토큰, 마스킹됨): 변경된 파일, 마지막 명령, 미커밋 diff, 테스트 상태, 다음 단계. |
 | **Chunk & Send** | Pro → Bridge / chunker | 예산 초과 페이로드를 라벨 붙은 `[CHUNK i/N]` 조각으로 분할 — `manual`(한 단계씩) 또는 `auto`(지연 + 킬 스위치 취소 훅이 있는 순차 전송). |
 
-## v0.2.3-dev 치트시트
+## 치트시트
 
 ### 와이어 디렉티브(항상 영어, UI는 모든 언어 가능)
 
@@ -95,6 +95,7 @@ Simple 모드는 하나의 화면입니다: **Target AI**, **Checkpoint Depth**,
 |---|---|---|
 | RTX 4070 Ti | 4,096 토큰 | 로컬 12GB 워크호스 + 최전선 클라우드 아키텍트. |
 | Pascal 6GB | 1,800 토큰 | 구형 GPU; 공격적인 압축을 강제합니다. |
+| 🎮 Game Dev | 4,096 토큰 | Godot/Unity/Bevy — `gamedev=strict` GC + 모듈러 규칙을 `[!CONSTRAINTS]`에 주입. |
 | Custom… | 256+(증분 256) | 모든 사양; 청커에 직접 공급. |
 
 ### 세션 도구
@@ -113,6 +114,47 @@ Simple 모드는 하나의 화면입니다: **Target AI**, **Checkpoint Depth**,
 - Append-only `audit.jsonl`(5 MB에서 로테이션; 최근 50개 이벤트는 RAM에).
 - 직렬화된 FIFO 뮤텍스, `idempotencyKey`를 통한 멱등 디스패치, 20초 토큰 정체 워치독, kill/shutdown 시 프로세스 그룹 정리.
 - **Sentinel 게이트**(`sentinel-gate.mjs`): 모든 QA 단계에서 Verifier → Sentinel → Architect. 실패는 ≤180토큰의 정밀한 FAIL 영수증을 만들며 TruncadorRedactor로 마스킹됩니다. 같은 `stepId+diffSignature`가 두 번 연속 실패하면 **2-Turn Escalation**이 발동: 실행은 세 번째 턴을 태우는 대신 `ESCALATION_REQUIRED`로 멈춥니다.
+
+### 노드 클러스터(v0.3.0-dev)
+
+`runner/node-registry.mjs`가 한 대의 머신을 플릿 뷰로 바꾼다: 피어는 `TRUNCADOR_NODES`(JSON 배열 또는 쉼표 구분 URL)나 `~/.config/truncador/nodes.json`에서 오며, 각 노드는 라이브 프로브된다(`GET /health` + llama-server `/props` → GPU 모델, VRAM MiB, 빈/총 슬롯).
+
+- **`GET /nodes` / `POST /nodes`**(등록 · 하트비트 · 제거)는 러너에 있고 다른 모든 엔드포인트처럼 HMAC 서명된다; 변경은 SSE로 브로드캐스트된다(`event: nodes`).
+- **🔒 Locked 및 🔄 Dynamic 역할 라우팅**: `selectNodeForRole()`는 결정적이다 — 고정된 전문가가 동적 폴백보다 우선하며, 동률은 빈 슬롯 수, 이어서 id로 결정한다. 팝업의 **Node Cluster** 패널(`extension/popup-nodes.js`, Pro → Bridge)에서 클릭 한 번으로 노드를 두 모드 간 전환할 수 있다.
+- **Saboteur 샌드박스**(`runner/sandbox-runner.mjs`): 경계가 있는 테스트 배치는 일회성 rootless Podman 컨테이너(Docker 폴백)에서 실행된다 — 저장소는 읽기 전용 마운트, tmpfs 스테이징, `--network=none --memory=512m --cpus=1`, ≤30초 상한. 런타임이 없으면 → `sandbox_unavailable`; 샌드박스 없는 호스트로 절대 폴백하지 않는다.
+- **Observer 시각 프로브**(`runner/observer-probe.mjs`): 스크린샷 1장(≤4 MB)이 ≤180 토큰의 `{pass, summary, issues[]}` 판정으로 변하며, `observer` 역할을 선언한 노드로 라우팅된다.
+- **`node scripts/doctor.mjs`** — 원클릭 ✅/⚠️/❌ 스택 점검(러너, llama-server 빈 슬롯, GPU, 샌드박스 준비, 프로바이더 타임아웃), 약 1.5초; **`npm run bump -- <semver>`**는 다섯 개의 버전 파일을 동시에 전진시키고, 감사 게이트가 모든 릴리스에서 같은 동기화를 재확인한다.
+
+### 분산 인디 스튜디오 플릿
+
+중앙 서버 없음, 계정 없음, 클라우드 중개자 없음 — "스튜디오"란 초대 토큰으로 호스트 레지스트리에 참여하는 친구들의 머신들일 뿐이다:
+
+```
+   you (host rig)                        peer rigs (invite-joined)
+  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
+  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
+  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
+  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
+  └────────────────────┘  + SSE events  └──────────────────────────┘
+        every request signed · every node Ed25519 TOFU-pinned ·
+        every audit line chained — history is tamper-evident, not trusted
+```
+
+핫스왑 매뉴얼(세션 중 친구 머신을 교체해도 역할 오버라이드 손실 없음): [RECIPES.md](../RECIPES.md) § Hot-Swap Cluster.
+
+### 강화 및 변조 증거(v0.4.0 Pass 2C)
+
+- **HMAC 해시 체인 감사 로그**(`runner/audit-chain.mjs`) — `audit.jsonl`의 모든 줄이 `{ chain: { prev, mac } }`를 운반; 어느 줄이든 편집·삭제·복제·재배열하면 체인이 끊기고 `npm run audit:logs`가 첫 손상 파일 + 줄 번호를 보고한다. 전용 안정 0600 키로 서명(매 실행마다 바뀌는 러너 키 아님); 꼬리 절단은 외부 기록된 헤더 mac 대조로 탐지된다. 전체 시맨틱 + 한계: [SECURITY.md](../SECURITY.md).
+- **노드 레지스트리 강화** — 피어 프로브 응답 본문은 하드 256 KB 상한으로 스트림 읽기(`readCappedJson`); 피어가 제공한 id/url/label/gpu의 ANSI 이스케이프 페이로드는 정규화 전 제거; Ed25519 **TOFU 키 핀**은 고정된 노드 공개키를 바꾸는 재등록을 거부한다(`POST /nodes`가 `400` 반환).
+- **매니페스트 CSP + 감사 게이트 9–10** — 확장 페이지는 `'self'` 기본 CSP를 받는다(`unsafe-inline`/`unsafe-eval` 없음, 루프백 `connect-src`), 필수 호스트 권한은 정확한 사이트여야 하며, 와일드카드는 `optional_host_permissions`에서만 허용된다. 둘 다 모든 릴리스에서 `npm run audit`이 강제한다.
+- **적대적 퍼징 스위트**(`tests/fuzz-hardening.test.js`) — 결정적 500회 반복: 프로토타입 오염 이벤트 페이로드, 체인 변조 조작(비트 뒤집기 / 줄 삭제 / 복제 / 재배열 / 쓰레기 삽입), 프로브 본문 오버플로, ANSI 주입, TOFU 키 교환 시퀀스.
+
+### Game Dev 및 커뮤니티 컴퓨팅 풀링(v0.4.0)
+
+- **`node scripts/tune.mjs`**(`npm run tune`) — `nvidia-smi`를 읽어 VRAM을 티어(scout / workhorse / architect)에 매핑하고, 당신의 GPU에 맞는 정확한 `llama-server` 명령을 출력하며, `--bench`로 실행 중인 서버의 실제 디코드 tok/s도 측정한다. 싱글 슬롯 친화적: `total_slots = 1` 기준으로 계획.
+- **`node scripts/invite.mjs`**(`npm run invite`) — base64url 초대 토큰(호스트 URL, 노드 id, 새 ZK 키 쌍, 러너 키, 만료)을 발행한다. 친구는 출력된 한 줄 명령만 실행하면 되고, 참여 흐름은 zk-challenge → sign → verify → `POST /nodes` 등록이다. 만료되거나 변조된 토큰은 null로 해석된다.
+- **`POST /project/init`**(`runner/project-init.mjs`) — git 없는 프로젝트 디렉터리를 부트스트랩: 엔진 자동 감지(godot/unity/unreal/bevy/web), 엔진별 `.gitignore`, GDD 템플릿, git이 있으면 `truncador-ai` 브랜치. 기존 파일을 절대 덮어쓰지 않는다.
+- **Game Dev lint 게이트**(`runner/gamedev-gate.mjs`, `POST /gamedev/check` 경유도 가능) — 정적 검사: 모듈러(스크립트 >350 LOC), 고아 `.meta` 파일, 미해결 `res://` 참조, 핫 루프 GC 지터(`_process`, `Update(`, `tick()`… 안의 `new`/`GetComponent`/`GameObject.Find`/`load(`/`Instantiate`). 🎮 프리셋이 `[!CONSTRAINTS]`에 주입하는 것과 동일한 규칙.
 
 ## 속도 vs. 엄격함 — 다이얼을 고르세요
 
@@ -136,16 +178,21 @@ node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
 # Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
 node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 
+# v0.4.0: hardware tuner + friend invite minting
+npm run tune                      # tier recommendation + llama-server command (--bench to measure)
+npm run invite                    # prints a join one-liner for a friend's machine
+
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## 스케일링 비전(v0.2.3-dev → v0.5.0)
+## 스케일링 비전(v0.3.0-dev → v0.5.0)
 
 - **v0.2.3-dev** — Away Mode: cwd 고정 stdin 어댑터, Auto-KV Reset, Diff-Hash Loop Breaker, 원자적 WIP 커밋, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook 승인.
-- **v0.3.0** — 이기종 multi-GPU 사양: `CUDA_VISIBLE_DEVICES`를 통한 포트/역할 고정, <10 KB JSON diff, PCIe 텐서 분할 0.
-- **v0.4.0** — 스쿼드: 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave.
+- **v0.3.0-dev** — 🔒 Locked / 🔄 Dynamic 역할 라우팅과 팝업 Node Cluster 패널이 있는 멀티노드 클러스터 레지스트리; rootless `--network=none` Saboteur 샌드박스; Observer 시각 프로브; `doctor.mjs` + `bump-version.mjs`.
+- **v0.3.1** — 팝업 출처 푸터(작성자 + 오픈소스 링크), 콘텐츠 스크립트와 팝업 양쪽의 Alt+Shift+K 일시정지/재개 토글 폴백, 수정된 ▶ Start Runner 클립보드 명령.
+- **v0.4.0** *(현재)* — 하드웨어 튜너(`tune.mjs`), ZK 참가 핸드셰이크가 있는 친구 컴퓨팅 초대 토큰(`invite.mjs`), git 없는 프로젝트 이니셜라이저(`POST /project/init`), Game Dev 프리셋 + Scene/Meta/GC lint 게이트(`gamedev-gate.mjs`), Pass 2C 강화: 해시 체인 감사 로그, TOFU 노드 핀, 프로브 상한, 매니페스트 CSP 게이트. 다음: 스쿼드 — 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave.
 - **v0.5.0** — Shadow Architect 페일오버(서명된 `#shadow=` 초대, 30초 하트비트 리스, 암호화 델타 동기화, STANDBY_ARMED 자동 재개), $0 P2P 시그널링, 2-of-2 ZK 영수증. 룸 정책, 중재, 역할별 리더보드가 있는 통합 PWA `/deck` + `/arena`.
 
 전체 설계: [ARCHITECTURE.md](../ARCHITECTURE.md) · 실습 설정:

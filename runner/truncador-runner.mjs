@@ -12,7 +12,7 @@
  */
 
 import { createServer } from "node:http";
-import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -27,33 +27,18 @@ import { createObserverHandler } from "./observer-probe.mjs"; // v0.3.0 Pass 2: 
 import { createProjectRoutes } from "./project-init.mjs"; // v0.4.0 Pass 1: zero-git bootstrap + Game Dev gate
 import { createAudioBridge } from "./audio-bridge.mjs"; // v0.4.5 Pass 1: Cross-Reality Voice Co-Director bridge
 import { createAntibodyStore } from "./antibody-store.mjs"; // v0.4.5 Pass 1: Self-Healing Antibody immune memory
+import { createBanditRouter } from "./bandit-router.mjs"; // v0.4.5 Pass 2: UCB1 bandit model routing
+import { createLeaseManager } from "./lease-manager.mjs"; // v0.4.5 Pass 2: scoped teammate directory leases
+import { createTimelapseLedger } from "./timelapse-ledger.mjs"; // v0.4.5 Pass 2: Sentinel PASS timelapse ledger
 import { resolveBootSecret } from "./boot-secret.mjs"; // v0.4.5 Pass 1: extracted to keep the daemon under the LOC ceiling
+import { REPLAY_WINDOW_MS, signRequest, verifySignature } from "./http-auth.mjs"; // v0.4.5 Pass 2: HMAC auth extraction
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
-export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveBootSecret }; // v0.3.0: extracted to audit-log.mjs; v0.4.5: boot-secret.mjs
+export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveBootSecret, signRequest, verifySignature, REPLAY_WINDOW_MS }; // extracted modules keep their public surface
 export const RUNNER_VERSION = "0.4.5-dev";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
-export const REPLAY_WINDOW_MS = 60_000;
 export const DEFAULT_WATCHDOG_MS = 20_000; // token-stall watchdog
-
-// --- HMAC auth -------------------------------------------------------------------
-
-/** Sign a request: HMAC-SHA256(secret, `${ts}.${method}.${path}.${body}`) hex. */
-export function signRequest(secret, ts, method, path, body = "") {
-  return createHmac("sha256", String(secret)).update(`${ts}.${method}.${path}.${body}`).digest("hex");
-}
-
-/** Verify X-Truncador-Sig + X-Truncador-Timestamp (≤60s replay window). */
-export function verifySignature(secret, headers, method, path, body = "") {
-  const sig = headers["x-truncador-sig"];
-  const ts = Number(headers["x-truncador-timestamp"]);
-  if (typeof sig !== "string" || !/^[0-9a-f]{64}$/i.test(sig) || !Number.isFinite(ts)) return false;
-  if (Math.abs(Date.now() - ts) > REPLAY_WINDOW_MS) return false; // replay window
-  const expected = Buffer.from(signRequest(secret, ts, method, path, body), "hex");
-  const actual = Buffer.from(sig, "hex");
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
 
 /** Parse a request body as JSON; null on malformed input → routes reply BAD_JSON. */
 function parseJsonBody(raw) { try { return JSON.parse(raw || "{}"); } catch (err) { return null; } }
@@ -143,6 +128,9 @@ export function createRunner(opts = {}) {
   const projectRoutes = createProjectRoutes({ audit, execImpl: opts.projectExec }); // v0.4.0 Pass 1
   const audioBridge = createAudioBridge({ audit, onEvent: (rec) => sseBroadcast("voice", rec) }); // v0.4.5 Pass 1: voice hub
   const antibodies = createAntibodyStore({ dir: opts.antibodyDir || auditDir }); // immune memory survives restarts
+  const banditRouter = createBanditRouter({ audit, dir: opts.banditDir || auditDir }); // v0.4.5 Pass 2: UCB1 role→model routing
+  const leaseManager = createLeaseManager({ audit, onEvent: (rec) => sseBroadcast("leases", rec) }); // scoped workspace leases
+  const timelapseLedger = createTimelapseLedger({ audit, onEvent: (rec) => sseBroadcast("timelapse", rec) }); // Sentinel PASS timeline
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -311,6 +299,9 @@ export function createRunner(opts = {}) {
         const out = await audioBridge(url.pathname, body); return send(res, out.status, out.body);
       }
       if (req.method === "GET" && url.pathname === "/antibodies") return send(res, 200, { antibodies: antibodies.snapshot() }); // immune-memory snapshot
+      if (url.pathname === "/bandit/stats" || url.pathname === "/bandit/record") { const out = await banditRouter(url.pathname, body, req.method); return send(res, out.status, out.body); }
+      if (url.pathname === "/leases") { const out = await leaseManager(url.pathname, body, req.method); return send(res, out.status, out.body); }
+      if (url.pathname === "/timelapse") { const out = await timelapseLedger(url.pathname, body, req.method); return send(res, out.status, out.body); }
       return send(res, 404, { error: "NOT_FOUND" });
     } catch (err) {
       if (err && err.status === 413) { // body cap exceeded → answer 413, then drop the socket
@@ -325,6 +316,7 @@ export function createRunner(opts = {}) {
 
   return {
     server, secret, audit, gate, sessions, shelve, nodes, antibodies,
+    bandit: banditRouter, leases: leaseManager, timelapse: timelapseLedger, // v0.4.5 Pass 2 seams for tests/squads
     get port() { const a = server.address(); return a && typeof a === "object" ? a.port : port; },
     listen() { return new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, () => resolve(server)); }); },
     shutdown: runnerShutdown,

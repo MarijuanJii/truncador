@@ -305,7 +305,11 @@ npm run invite                    # prints a join one-liner for a friend's machi
   `[!ASK_VOICE]` directives with the local `audio-bridge.mjs` TTS/STT seam),
   👑 Grand Ledger hierarchical checkpoint merger (`grand-ledger.js`), and
   Self-Healing Antibody immune memory (sentinel failure signatures recorded
-  in `antibody-store.mjs`). Next: squads — hierarchical
+  in `antibody-store.mjs`). Pass 2 adds UCB1 bandit model routing over a
+  bounded 500-entry telemetry log (`bandit-router.mjs`), scoped teammate
+  directory leases with 15m TTL and `409 LEASE_CONFLICT` (`lease-manager.mjs`),
+  and the bounded 200-frame Sentinel PASS timelapse ledger (`timelapse-ledger.mjs`).
+  Next: squads — hierarchical
   4–6 node federation, role promotion/rebalancing, conditional `[!RACE: n=2]`,
   `DRAINING_NODE` ⏸ Finish & Leave with live countdown ETA.
 - **v0.5.0** — Shadow Architect failover (signed `#shadow=` invites, 30s

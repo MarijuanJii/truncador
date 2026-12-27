@@ -234,7 +234,7 @@ test("all ten locale bundles share one key set including the Pass-4 tier/thermal
   const read = (l) => JSON.parse(readFileSync(fileURLToPath(new URL(`../extension/locales/${l}.json`, import.meta.url)), "utf8"));
   const bundles = LANGS.map(read);
   const baseKeys = Object.keys(bundles[0]).sort();
-  assert.equal(baseKeys.length, 376); // 363 pre-v0.3.1 + 10 placeholder + 2 footer attribution + 1 Game Dev preset
+  assert.equal(baseKeys.length, 395); // 376 through v0.4.4 + 14 voice/ledger UI keys + 5 hint keys (v0.4.5 Pass 1)
   for (const k of ["nodes.tierHost", "nodes.tierSidecar", "nodes.thermalWarn", "hint.nodesTier"]) {
     assert.ok(baseKeys.includes(k), `${k} missing from en.json`);
   }

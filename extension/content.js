@@ -19,6 +19,7 @@
   const redactor = globalThis.TruncadorRedactor || { redactString: (s) => s };
   const protocol = globalThis.TruncadorProtocol || null;
   const selectors = globalThis.TruncadorSelectors || null;
+  const voice = globalThis.TruncadorVoiceDirector || null; // v0.4.5 Pass 1: Cross-Reality Voice Co-Director
 
   // --- Value injection --------------------------------------------------------
 
@@ -272,6 +273,27 @@
       saveDraft();
       sendResponse({ ok: true });
       return false;
+    }
+
+    // --- v0.4.5 Pass 1: Cross-Reality Voice Co-Director -------------------------
+    if (msg.type === "truncador:voice-scan") {
+      if (halted || !voice) { sendResponse({ ok: false, halted: Boolean(halted), reason: halted ? "HALTED" : "UNSUPPORTED" }); return false; }
+      const latest = selectors ? selectors.findLatestAssistantText(document) : "";
+      const report = voice.scanAndVoice(String(latest || ""), { lang: typeof msg.lang === "string" ? msg.lang : "" });
+      sendResponse({ ok: true, sayCount: report.sayCount, askVoiceCount: report.askVoiceCount, spoken: report.spoken });
+      return false;
+    }
+
+    if (msg.type === "truncador:voice-stop") {
+      if (voice) voice.stopSpeaking();
+      sendResponse({ ok: true });
+      return false;
+    }
+
+    if (msg.type === "truncador:voice-listen") { // one-shot STT for [!ASK_VOICE:] answers
+      if (halted || !voice) { sendResponse({ ok: false, halted: Boolean(halted), reason: halted ? "HALTED" : "UNSUPPORTED" }); return false; }
+      voice.listen({ lang: typeof msg.lang === "string" ? msg.lang : "" }).then((r) => sendResponse(r));
+      return true; // async response
     }
   });
 })();

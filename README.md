@@ -6,7 +6,7 @@
 
 # Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-**v0.4.0** — local-first context compression, secret redaction, and QA
+**v0.4.5-dev** — local-first context compression, secret redaction, and QA
 gating for long AI coding sessions — now with a hardware tuner (`npm run
 tune`), friend-compute invites (`npm run invite`), zero-git project
 bootstrapping, and a Game Dev lint gate (Godot/Unity/Bevy). Zero runtime npm
@@ -296,11 +296,16 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.3.1** — Popup attribution footer (author + open-source links),
   Alt+Shift+K halt/resume toggle fallback in the content script and popup,
   and a fixed ▶ Start Runner clipboard command.
-- **v0.4.0** *(current)* — Hardware tuner (`tune.mjs`), friend-compute
+- **v0.4.0** — Hardware tuner (`tune.mjs`), friend-compute
   invite tokens with ZK join handshake (`invite.mjs`), zero-git project
   bootstrapper (`POST /project/init`), Game Dev preset + Scene/Meta/GC lint
   gate (`gamedev-gate.mjs`), and Pass 2C hardening: hash-chained audit log,
-  TOFU node pinning, probe caps, manifest CSP gates. Next: squads — hierarchical
+  TOFU node pinning, probe caps, manifest CSP gates.
+- **v0.4.5-dev** *(current)* — Cross-Reality Voice Co-Director (`[!SAY]` /
+  `[!ASK_VOICE]` directives with the local `audio-bridge.mjs` TTS/STT seam),
+  👑 Grand Ledger hierarchical checkpoint merger (`grand-ledger.js`), and
+  Self-Healing Antibody immune memory (sentinel failure signatures recorded
+  in `antibody-store.mjs`). Next: squads — hierarchical
   4–6 node federation, role promotion/rebalancing, conditional `[!RACE: n=2]`,
   `DRAINING_NODE` ⏸ Finish & Leave with live countdown ETA.
 - **v0.5.0** — Shadow Architect failover (signed `#shadow=` invites, 30s

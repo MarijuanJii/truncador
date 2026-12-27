@@ -14,9 +14,7 @@
 import { createServer } from "node:http";
 import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync, chmodSync } from "node:fs"; // v0.4.0: rotate boot secret 0600
 import { dirname, join } from "node:path";
-import { homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createGate } from "./sentinel-gate.mjs";
 import { createSessionDeck } from "./session-deck.mjs";
@@ -27,10 +25,13 @@ import { createZkPeerAuth } from "./zk-peer-auth.mjs"; // v0.4.0 Pass 2A: Ed2551
 import { createSandboxHandler } from "./sandbox-runner.mjs"; // v0.3.0 Pass 2: rootless podman sandbox
 import { createObserverHandler } from "./observer-probe.mjs"; // v0.3.0 Pass 2: visual assertion probe
 import { createProjectRoutes } from "./project-init.mjs"; // v0.4.0 Pass 1: zero-git bootstrap + Game Dev gate
+import { createAudioBridge } from "./audio-bridge.mjs"; // v0.4.5 Pass 1: Cross-Reality Voice Co-Director bridge
+import { createAntibodyStore } from "./antibody-store.mjs"; // v0.4.5 Pass 1: Self-Healing Antibody immune memory
+import { resolveBootSecret } from "./boot-secret.mjs"; // v0.4.5 Pass 1: extracted to keep the daemon under the LOC ceiling
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
-export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS }; // v0.3.0: extracted to audit-log.mjs
-export const RUNNER_VERSION = "0.4.0";
+export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveBootSecret }; // v0.3.0: extracted to audit-log.mjs; v0.4.5: boot-secret.mjs
+export const RUNNER_VERSION = "0.4.5-dev";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const REPLAY_WINDOW_MS = 60_000;
@@ -140,6 +141,8 @@ export function createRunner(opts = {}) {
   const sandboxHandler = createSandboxHandler({ audit, runtime: opts.sandboxRuntime, execImpl: opts.sandboxExec });
   const observerHandler = createObserverHandler({ registry: nodes, audit, secret: opts.secret, fetchImpl: opts.fetchImpl });
   const projectRoutes = createProjectRoutes({ audit, execImpl: opts.projectExec }); // v0.4.0 Pass 1
+  const audioBridge = createAudioBridge({ audit, onEvent: (rec) => sseBroadcast("voice", rec) }); // v0.4.5 Pass 1: voice hub
+  const antibodies = createAntibodyStore({ dir: opts.antibodyDir || auditDir }); // immune memory survives restarts
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -154,15 +157,17 @@ export function createRunner(opts = {}) {
   async function handleRun(payload, res) {
     const key = payload && payload.idempotencyKey;
     if (key && idempotency.has(key)) return send(res, 200, idempotency.get(key)); // idempotent replay
+    const stepId = String((payload && payload.stepId) || "step");
+    const diffSig = String((payload && payload.diffSignature) || "");
     const result = await mutex(() => gate.runStep({
-      stepId: String((payload && payload.stepId) || "step"),
-      diffSignature: String((payload && payload.diffSignature) || ""),
+      stepId, diffSignature: diffSig,
       command: (payload && payload.command) || [process.execPath, "-e", "process.exit(0)"],
     }));
     if (key) {
       if (idempotency.size >= 500) idempotency.delete(idempotency.keys().next().value);
       idempotency.set(key, result);
     }
+    if (result.status === "PASS") antibodies.recordHeal(stepId, diffSig); else antibodies.recordFail(stepId, diffSig); // gate events lack diffSignature → derive the fail key here
     await audit.append({ type: "run", stepId: result.stepId, status: result.status });
     sseBroadcast("run", result);
     send(res, 200, result);
@@ -302,6 +307,10 @@ export function createRunner(opts = {}) {
       if (req.method === "POST" && (url.pathname === "/project/init" || url.pathname === "/gamedev/check")) { // v0.4.0 Pass 1
         const out = await projectRoutes(url.pathname, body); return send(res, out.status, out.body);
       }
+      if (req.method === "POST" && (url.pathname === "/audio/speak" || url.pathname === "/voice/note")) { // v0.4.5 Pass 1: voice co-director bridge
+        const out = await audioBridge(url.pathname, body); return send(res, out.status, out.body);
+      }
+      if (req.method === "GET" && url.pathname === "/antibodies") return send(res, 200, { antibodies: antibodies.snapshot() }); // immune-memory snapshot
       return send(res, 404, { error: "NOT_FOUND" });
     } catch (err) {
       if (err && err.status === 413) { // body cap exceeded → answer 413, then drop the socket
@@ -315,7 +324,7 @@ export function createRunner(opts = {}) {
   });
 
   return {
-    server, secret, audit, gate, sessions, shelve, nodes,
+    server, secret, audit, gate, sessions, shelve, nodes, antibodies,
     get port() { const a = server.address(); return a && typeof a === "object" ? a.port : port; },
     listen() { return new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, () => resolve(server)); }); },
     shutdown: runnerShutdown,
@@ -323,16 +332,6 @@ export function createRunner(opts = {}) {
 }
 
 // --- CLI entry (guarded so `node --test` never starts a server) --------------------------
-
-/** Boot secret: TRUNCADOR_SECRET env wins; otherwise rotate a fresh 0600 file every boot. */
-export function resolveBootSecret(secretPath = join(homedir(), ".config", "truncador", "runner.secret")) {
-  if (process.env.TRUNCADOR_SECRET) return { secret: process.env.TRUNCADOR_SECRET, rotated: false };
-  mkdirSync(dirname(secretPath), { recursive: true, mode: 0o700 });
-  const secret = randomBytes(32).toString("hex");
-  writeFileSync(secretPath, `${secret}\n`, { mode: 0o600 });
-  chmodSync(secretPath, 0o600); // writeFileSync ignores mode on pre-existing files
-  return { secret, rotated: true };
-}
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {

@@ -1,0 +1,18 @@
+{
+  "name": "Truncador Deck",
+  "short_name": "Deck",
+  "description": "Local Web Cockpit for the Truncador runner — fleet, sentinel feed, leases and StreamSync.",
+  "start_url": "/deck",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "icons": [
+    {
+      "src": "/deck/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

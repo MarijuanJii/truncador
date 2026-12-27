@@ -1,0 +1,174 @@
+/**
+ * Truncador — v0.5.0-dev local Web Cockpit PWA routes (runner/deck-routes.mjs)
+ *
+ * Serves the installable /deck cockpit: static assets, a read-only JSON
+ * snapshot (/deck/state) and a sanitizing SSE stream (/deck/events). These
+ * routes are deliberately NOT HMAC-signed — a browser EventSource cannot
+ * carry signing headers — and rely on the loopback bind + Host-header gate
+ * (http-gate.mjs) that already runs before dispatch. Everything exposed here
+ * is a whitelisted projection: no runner secret, no audit key, no local
+ * filesystem paths, no peer public keys or URLs.
+ *
+ * The StreamSync drawer iframe is hardcoded to the workers.dev origin and
+ * locked down by CSP (frame-src); the multi-stream switcher only ever hands
+ * allowlisted https:// stream URLs to that iframe via postMessage.
+ */
+
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { TIMELAPSE_MAX_ENTRIES } from "./timelapse-ledger.mjs";
+
+const DECK_DIR = join(dirname(fileURLToPath(import.meta.url)), "deck");
+
+/** The one origin the sandboxed StreamSync drawer iframe may load. */
+export const STREAMSYNC_URL = "https://streamsync-web.streamsync-app.workers.dev/";
+const STREAMSYNC_ORIGIN = "https://streamsync-web.streamsync-app.workers.dev";
+
+/** HTTPS-only multi-stream switcher allowlist (deck client mirrors this list). */
+const STREAM_HOSTS = ["twitch.tv", "youtube.com", "youtu.be", "kick.com"];
+
+/** True only for https:// URLs on an allowlisted streaming host (or subdomain). */
+export function isAllowedStreamUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || "")); } catch (err) { return false; }
+  if (u.protocol !== "https:") return false;
+  const host = u.hostname.toLowerCase();
+  return STREAM_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+/** Static route table — user input never touches disk paths, only these keys. */
+const ASSET_TABLE = [
+  ["/deck", "index.html", "text/html; charset=utf-8"],
+  ["/deck/app.js", "app.js", "text/javascript; charset=utf-8"],
+  ["/deck/style.css", "style.css", "text/css; charset=utf-8"],
+  ["/deck/icon.svg", "icon.svg", "image/svg+xml"],
+  ["/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json"],
+];
+
+const CSP = [
+  "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'",
+  "connect-src 'self'", `frame-src ${STREAMSYNC_ORIGIN}`, "manifest-src 'self'",
+  "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+].join("; ");
+
+/** Whitelisted node projection — url/publicKey/shell/sandbox never leave. */
+const NODE_FIELDS = ["id", "label", "os", "tier", "status", "roles", "roleMode", "slotsIdle", "slotsTotal", "gpuTempC"];
+/** Whitelisted audit-feed projection — session/shelve events carry cwd and are dropped upstream. */
+const FEED_FIELDS = ["at", "type", "stepId", "status", "nodeId", "leaseId", "scope", "released", "killed"];
+const LEASE_FIELDS = ["leaseId", "nodeId", "scope", "acquiredAt", "ttlMs", "expiresAt"];
+const FRAME_FIELDS = ["sha", "stepId", "summary", "say", "tokens", "at"]; // thumbnail stripped: may be a path
+
+const NODE_ACTIONS = new Set(["register", "heartbeat", "update"]);
+const LEASE_EVENTS = new Set(["acquire", "renew", "release"]);
+
+/** Shallow-copy only the named fields that are present. */
+function pick(obj, fields) {
+  const out = {};
+  for (const f of fields) if (obj && obj[f] !== undefined) out[f] = obj[f];
+  return out;
+}
+
+/**
+ * Fail-closed SSE sanitizer: only known events pass, each reduced to a
+ * whitelisted projection. Unknown event names are dropped, never forwarded.
+ */
+export function sanitizeDeckEvent(event, data) {
+  if (event === "run") return pick(data, ["status", "stepId"]);
+  if (event === "audit") return pick(data, FEED_FIELDS);
+  if (event === "nodes") {
+    const action = String((data && data.event) || "");
+    if (!NODE_ACTIONS.has(action)) return null;
+    return { event: action, node: pick(data && data.node, NODE_FIELDS) };
+  }
+  if (event === "leases") {
+    const ev = String((data && data.event) || "");
+    if (!LEASE_EVENTS.has(ev)) return null;
+    if (ev === "release") return { event: ev, released: Number(data.released) || 0 };
+    return { event: ev, lease: pick(data.lease, LEASE_FIELDS) };
+  }
+  if (event === "timelapse") return pick(data, FRAME_FIELDS);
+  if (event === "kill") return { killed: Array.isArray(data && data.killed) ? data.killed.map(String) : [] };
+  if (event === "voice") return pick(data, ["id", "kind", "text", "lang", "rate", "source", "createdAt"]);
+  return null;
+}
+
+const FRAME_RE = /^event: ([a-z]+)\ndata: ([\s\S]*)\n\n$/;
+
+/** Re-encode one broadcast frame through sanitizeDeckEvent; null → drop. */
+export function resanitizeFrame(frame) {
+  const m = FRAME_RE.exec(String(frame));
+  if (!m) return null;
+  let data;
+  try { data = JSON.parse(m[2]); } catch (err) { return null; }
+  const safe = sanitizeDeckEvent(m[1], data);
+  return safe == null ? null : `event: ${m[1]}\ndata: ${JSON.stringify(safe)}\n\n`;
+}
+
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "content-length": Buffer.byteLength(body) });
+  res.end(body);
+}
+
+/**
+ * Build the deck route handler. Deps: { version, audit, antibodies, leases,
+ * timelapse, nodes, sseClients } — all read-only seams from createRunner.
+ * Returns async (req, res, pathname) => true when the deck handled the request.
+ */
+export function createDeckRoutes(deps = {}) {
+  const version = String(deps.version || "");
+  const sseClients = deps.sseClients;
+
+  function serveAsset(req, res, [routePath, fileName, type]) {
+    let body;
+    try { body = readFileSync(join(DECK_DIR, fileName)); } catch (err) { return sendJson(res, 500, { error: "ASSET_MISSING" }); }
+    const headers = { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff" };
+    if (type.startsWith("text/html")) headers["content-security-policy"] = CSP;
+    res.writeHead(200, headers);
+    res.end(req.method === "HEAD" ? undefined : body);
+  }
+
+  function openStream(req, res) {
+    req.setTimeout(0); // long-lived stream exempt from the slowloris idle cap, like /events
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+    res.write(`event: hello\ndata: ${JSON.stringify({ version })}\n\n`);
+    // Duck-typed client: the runner broadcasts frames into write(); we only
+    // forward what sanitizeDeckEvent lets through, so unsafe events (session/
+    // shelve/resume carry cwd) can never reach a deck browser.
+    const client = {
+      write(frame) { const out = resanitizeFrame(frame); if (out != null) res.write(out); },
+      end() { try { res.end(); } catch (err) { /* already gone */ } },
+    };
+    sseClients.add(client);
+    req.on("close", () => sseClients.delete(client));
+  }
+
+  function snapshot() {
+    const frames = deps.timelapse.entries().map((e) => pick(e, FRAME_FIELDS));
+    const leases = deps.leases.leases();
+    return {
+      version,
+      nodes: deps.nodes.list().map((n) => pick(n, NODE_FIELDS)),
+      antibodies: deps.antibodies.snapshot(),
+      leases: { leases: leases.map((l) => pick(l, LEASE_FIELDS)), count: leases.length },
+      timelapse: { entries: frames, count: frames.length, cap: TIMELAPSE_MAX_ENTRIES },
+      feed: deps.audit.recent().map((e) => pick(e, FEED_FIELDS)).slice(-50),
+    };
+  }
+
+  return async function deckRoutes(req, res, pathname) {
+    const asset = ASSET_TABLE.find(([p]) => p === pathname);
+    if (!asset && pathname !== "/deck/state" && pathname !== "/deck/events") return false;
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { allow: "GET, HEAD", "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "METHOD_NOT_ALLOWED" }));
+      return true;
+    }
+    if (asset) { serveAsset(req, res, asset); return true; } // explicit true: the writers return undefined
+    if (pathname === "/deck/state") { sendJson(res, 200, snapshot()); return true; }
+    openStream(req, res);
+    return true;
+  };
+}

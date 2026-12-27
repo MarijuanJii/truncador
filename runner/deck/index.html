@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Truncador Deck</title>
+  <meta name="theme-color" content="#0b0e14">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/deck/icon.svg">
+  <link rel="stylesheet" href="/deck/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <img class="logo" src="/deck/icon.svg" alt="" width="28" height="28">
+    <h1>Truncador Deck</h1>
+    <span id="version" class="badge" title="runner version"></span>
+    <span class="spacer"></span>
+    <span id="conn" class="dot off" title="SSE connection state"></span>
+    <button id="refresh" type="button">Refresh</button>
+  </header>
+
+  <main class="grid">
+    <section class="panel" aria-labelledby="h-fleet">
+      <h2 id="h-fleet">Fleet</h2>
+      <ul id="nodes" class="list"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="h-feed">
+      <h2 id="h-feed">Sentinel feed</h2>
+      <ul id="feed" class="list feed"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="h-antibodies">
+      <h2 id="h-antibodies">Antibodies</h2>
+      <ul id="antibodies" class="list"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="h-leases">
+      <h2 id="h-leases">Lease ownership</h2>
+      <ul id="leases" class="list"></ul>
+    </section>
+
+    <section class="panel wide" aria-labelledby="h-timelapse">
+      <h2 id="h-timelapse">Time-Lapse</h2>
+      <input id="scrubber" type="range" min="0" max="0" step="1" value="0"
+             aria-label="Time-Lapse timeline scrubber" disabled>
+      <div id="frame-detail" class="detail">No PASS frames recorded yet.</div>
+    </section>
+  </main>
+
+  <aside id="drawer" class="drawer closed" aria-label="StreamSync drawer">
+    <button id="drawer-toggle" type="button" aria-expanded="false" aria-controls="drawer-body">
+      StreamSync Studio Lounge <span class="caret">▲</span>
+    </button>
+    <div id="drawer-body" class="drawer-body" hidden>
+      <div id="lease-labels" class="chips" title="teammates holding leases"></div>
+      <form id="switcher" class="switcher">
+        <input id="stream-url" name="stream-url" type="url" inputmode="url"
+               placeholder="https://www.twitch.tv/videos/… or youtube.com/watch?v=…"
+               aria-label="stream URL to watch in StreamSync">
+        <button type="submit">Watch</button>
+      </form>
+      <p id="switch-error" class="error" role="alert" hidden></p>
+      <iframe id="stream-frame" title="StreamSync Studio Lounge"
+              sandbox="allow-scripts allow-same-origin allow-popups"
+              referrerpolicy="no-referrer"
+              src="https://streamsync-web.streamsync-app.workers.dev/"></iframe>
+    </div>
+  </aside>
+
+  <script type="module" src="/deck/app.js"></script>
+</body>
+</html>

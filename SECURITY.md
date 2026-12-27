@@ -1,4 +1,4 @@
-# Truncador — Security Model (v0.4.5)
+# Truncador — Security Model (v0.5.0-dev)
 
 Truncador is a local-first, zero-dependency browser extension for AI context
 compression, plus an optional local runner daemon and multi-node cluster. This
@@ -27,7 +27,7 @@ is hardened as if every request were hostile:
 | Unsigned or replayed requests | Every non-GET route requires `X-Truncador-Sig`: HMAC-SHA256 over timestamp + method + path + body, keyed by a **per-boot** ephemeral secret distributed out-of-band (invite handshake). Timestamps outside a ≤60 s window are rejected; comparison is `timingSafeEqual`. Failures return `401 BAD_SIGNATURE` and are audited. |
 | Forged / oversized peer probe responses | `node-registry.mjs` streams probe bodies through `readCappedJson` with a hard 256 KB cap (`MAX_PROBE_BODY_BYTES`) — an unbounded or hostile JSON body aborts the probe (the node degrades gracefully, staying online) instead of exhausting memory. |
 | Terminal escape injection via node metadata | Peer-supplied `id`, `url`, `label` and `gpu` strings pass through `stripAnsi()` (CSI/OSC/lone-ESC removal, fixed-point) before normalization, so ANSI payloads can never re-emerge in `/nodes` output or terminal logs. |
-| Node identity swap (MITM re-registration) | Ed25519 **TOFU key pinning**: the first `publicKey` seen for an id (88 hex chars = SPKI DER) is pinned; a later upsert with a different key throws and surfaces as `400` on `POST /nodes`. Pins are in-memory only — cleared on runner restart, and removable via the registry API (`unpin`) after out-of-band fingerprint verification. |
+| Node identity swap (MITM re-registration) | Ed25519 **TOFU key pinning**: the first `publicKey` seen for an id (88 hex chars = SPKI DER) is pinned; a later upsert with a different key throws and surfaces as `400` on `POST /nodes`. Since v0.5.0 pins persist to `~/.config/truncador/known-peers.json` (mode 0600, path overridable via `TRUNCADOR_KNOWN_PEERS_PATH`) so a restart cannot launder a key swap; removal is an operator action only (`invite.mjs --unpin <nodeId>` after out-of-band fingerprint verification) — there is deliberately **no HTTP unpin route**. |
 | Audit-log tampering (edit / delete / duplicate / reorder) | Every audit line is HMAC hash-chained: `{ chain: { prev, mac } }` where `mac = HMAC-SHA256(auditKey, prev + "." + body)` (`runner/audit-chain.mjs`). Verification follows one rotation generation and reports the first broken line. See limitations below — this is tamper *evidence*, not prevention. |
 | Key-file confusion | The chain key is a dedicated stable secret (default `runner/audit/audit.key`, mode 0600, gitignored; `TRUNCADOR_AUDIT_KEY` env wins) — deliberately **not** the per-boot runner secret, which rotates and cannot anchor a chain. A corrupt existing key file fails closed instead of silently starting a new chain. |
 
@@ -44,6 +44,29 @@ is hardened as if every request were hostile:
   genesis coverage.
 - **Upgrade note**: a legacy unchained `audit.jsonl` (pre-v0.4.0) fails
   verification once chaining is on — delete or rotate it once on upgrade.
+
+## v0.5.0-dev addendum — cockpit, persistent pins & auto-duck
+
+- **Web Cockpit auth story (deliberate)**: `GET /deck`, its static assets,
+  `GET /manifest.webmanifest` and the deck SSE/state feed are **not** HMAC-signed
+  — a browser `EventSource` cannot carry custom headers. They stay protected by
+  the loopback bind + Host-header gate (`403 HOST_REJECTED`) and expose only
+  read-only snapshots (leases, timelapse, antibodies, nodes) that contain no
+  `runner.secret`, no local filesystem paths and no raw peer keys. Every
+  mutating route keeps its HMAC signature; there is no unauthenticated write.
+- **StreamSync drawer isolation**: the cockpit iframe is sandboxed
+  (`allow-scripts allow-same-origin allow-popups`), sends
+  `Referrer-Policy: no-referrer`, and only ever loads the exact
+  `https://streamsync-web.streamsync-app.workers.dev` origin; multi-stream URLs
+  are validated against an HTTPS host allowlist (twitch.tv, youtube.com,
+  youtu.be, kick.com) before they can be rendered as links.
+- **Persistent TOFU pins**: `known-peers.json` is written atomically with mode
+  0600 next to the runner config; a corrupt file fails closed to empty pins and
+  is audited rather than trusted.
+- **Discord auto-ducking** (`runner/audio-bridge.mjs`) is opt-in and spawns
+  `pactl` / `wpctl` with argument arrays and `shell: false` only — no shell
+  interpreter, no string commands; Windows/macOS return a clean native status
+  instead of shelling out to anything.
 
 ## v0.4.5 addendum — voice, leases & immune memory
 
@@ -118,9 +141,9 @@ Ten automated gates enforce the hard constraints; the security-relevant ones:
    can read both and re-sign a forged history. The chain raises the bar for
    casual tampering and gives forensic evidence; it is not a remote-attestation
    system.
-3. **TOFU pins are volatile.** They clear on runner restart, so a key swap that
-   happens entirely within one uptime window after a restart is accepted as
-   first-seen. Pair with out-of-band fingerprint checks for high-assurance
-   fleets.
+3. **TOFU pins share the host's trust domain.** Pins persist across restarts
+   (v0.5.0), but the pin file lives on the same machine: a root-level attacker
+   with write access can rewrite `known-peers.json` to bless a swapped key.
+   Pair with out-of-band fingerprint checks for high-assurance fleets.
 4. **Legacy logs fail once.** Upgrading from pre-v0.4.0: delete or rotate the
    existing unchained `audit.jsonl` before trusting verification results.

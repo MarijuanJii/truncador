@@ -1,10 +1,10 @@
 # Truncador — Architecture
 
-**v0.4.5** design reference. Every component below obeys the two hard
+**v0.5.0-dev** design reference. Every component below obeys the two hard
 constraints of this codebase: **≤350 LOC per file** (enforced by
 `scripts/audit.mjs`) and **zero runtime npm dependencies** (Node built-ins +
 browser Web APIs only). Roadmap sections are forward-looking blueprints; the
-v0.4.5 core is fully implemented and tested in `tests/`.
+v0.5.0-dev core is fully implemented and tested in `tests/`.
 
 ## 1. The 6-role autonomous stack
 
@@ -314,7 +314,7 @@ Per-role leaderboards (Architect / Scout / Workhorse / Verifier / Observer) with
 **Apex badge caps at 250 / 500 / 2,500** wins per role, plus an **MVP & Clutch Save
 ticker**. Sentinels are excluded from MVP scoring by design: the referee doesn't compete.
 
-## 16. v0.4.5 core — director, ledger, antibody, bandit, lease, timelapse
+## 16. v0.4.5 → v0.5.0-dev core — director, ledger, leases, cockpit, pins, duck
 
 All six modules are implemented and tested (`tests/v045-*.test.js`):
 
@@ -331,19 +331,18 @@ All six modules are implemented and tested (`tests/v045-*.test.js`):
   conflicts answer `409 LEASE_CONFLICT`; default TTL 15m.
 - **Time-Lapse Ledger** (`extension/timelapse-ledger.js`) — bounded visual replay
   of Sentinel PASS verdicts.
+- **v0.5.0-dev adds**: persistent TOFU pins (`runner/tofu-pins.mjs` →
+  `known-peers.json`, mode 0600, CLI-only `--unpin`), Cross-OS Discord
+  auto-ducking (`audio-bridge.mjs`, argument arrays + shell off) and the Web
+  Cockpit PWA (`runner/deck-routes.mjs` + `deck/` assets at `/deck`,
+  loopback-gated, read-only — no secrets or local paths leave the daemon).
 
-## 17. File map (v0.4.5)
+## 17. File map (v0.5.0-dev)
 
 ```
-extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
-                      grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
+extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director, grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
-runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
-                      + node-registry.mjs + zk-peer-auth.mjs + sandbox-runner.mjs
-                      + lease-manager.mjs + observer-probe.mjs (127.0.0.1:4815)
-scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs
-tests/                26 test files — node --test tests/
-README.md             user guide + cheat-sheet (this doc set)
-ARCHITECTURE.md       this file
-RECIPES.md            hands-on rig recipes
+runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs · tests/ 27 test files (node --test tests/)
+README.md             user guide + cheat-sheet · ARCHITECTURE.md this file · RECIPES.md hands-on rig recipes
 ```

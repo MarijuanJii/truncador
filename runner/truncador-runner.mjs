@@ -20,6 +20,7 @@ import { createGate } from "./sentinel-gate.mjs";
 import { createSessionDeck } from "./session-deck.mjs";
 import { createShelveManager } from "./shelve-manager.mjs";
 import { createNodeRegistry, createGpuTempReader } from "./node-registry.mjs";
+import { KNOWN_PEERS_FILE_DEFAULT } from "./tofu-pins.mjs"; // v0.5.0: persistent TOFU pins (CLI default)
 import { hostGateOk, readBody, SLOWLORIS_TIMEOUT_MS } from "./http-gate.mjs"; // v0.4.0 Pass 2A
 import { createZkPeerAuth } from "./zk-peer-auth.mjs"; // v0.4.0 Pass 2A: Ed25519 peer handshake
 import { createSandboxHandler } from "./sandbox-runner.mjs"; // v0.3.0 Pass 2: rootless podman sandbox
@@ -30,12 +31,13 @@ import { createAntibodyStore } from "./antibody-store.mjs"; // v0.4.5 Pass 1: Se
 import { createBanditRouter } from "./bandit-router.mjs"; // v0.4.5 Pass 2: UCB1 bandit model routing
 import { createLeaseManager } from "./lease-manager.mjs"; // v0.4.5 Pass 2: scoped teammate directory leases
 import { createTimelapseLedger } from "./timelapse-ledger.mjs"; // v0.4.5 Pass 2: Sentinel PASS timelapse ledger
+import { createDeckRoutes } from "./deck-routes.mjs"; // v0.5.0-dev: local Web Cockpit PWA (/deck)
 import { resolveBootSecret } from "./boot-secret.mjs"; // v0.4.5 Pass 1: extracted to keep the daemon under the LOC ceiling
 import { REPLAY_WINDOW_MS, signRequest, verifySignature } from "./http-auth.mjs"; // v0.4.5 Pass 2: HMAC auth extraction
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveBootSecret, signRequest, verifySignature, REPLAY_WINDOW_MS }; // extracted modules keep their public surface
-export const RUNNER_VERSION = "0.4.5";
+export const RUNNER_VERSION = "0.5.0-dev";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const DEFAULT_WATCHDOG_MS = 20_000; // token-stall watchdog
@@ -131,6 +133,8 @@ export function createRunner(opts = {}) {
   const banditRouter = createBanditRouter({ audit, dir: opts.banditDir || auditDir }); // v0.4.5 Pass 2: UCB1 role→model routing
   const leaseManager = createLeaseManager({ audit, onEvent: (rec) => sseBroadcast("leases", rec) }); // scoped workspace leases
   const timelapseLedger = createTimelapseLedger({ audit, onEvent: (rec) => sseBroadcast("timelapse", rec) }); // Sentinel PASS timeline
+  const deckRoutes = createDeckRoutes({ version: RUNNER_VERSION, audit, antibodies, leases: leaseManager, // v0.5.0-dev Web Cockpit
+    timelapse: timelapseLedger, nodes, sseClients });
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -178,6 +182,7 @@ export function createRunner(opts = {}) {
         return send(res, 403, { error: "HOST_REJECTED" });
       }
       const url = new URL(req.url || "/", `http://${req.headers.host || host}`);
+      if (await deckRoutes(req, res, url.pathname)) return; // v0.5.0-dev: unsigned cockpit routes (loopback + Host gate)
       if (req.method !== "GET" && req.method !== "HEAD") body = await readBody(req);
       if (!verifySignature(secret, req.headers, req.method, url.pathname, body)) {
         await audit.append({ type: "auth-reject", method: req.method, path: url.pathname });
@@ -330,7 +335,8 @@ if (isMain) {
   let boot = null;
   try { boot = resolveBootSecret(); } catch (err) { console.warn(`could not rotate secret: ${err.message}`); }
   const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT), gpuTempReader: createGpuTempReader(),
-    secret: boot ? boot.secret : undefined }); // v0.4.0 Pass 2A: rotated per-boot unless env-pinned
+    secret: boot ? boot.secret : undefined, // v0.4.0 Pass 2A: rotated per-boot unless env-pinned
+    nodeRegistry: { pinsFile: KNOWN_PEERS_FILE_DEFAULT } }); // v0.5.0: TOFU pins survive restarts (env can override)
   await runner.listen();
   console.log(`truncador-runner v${RUNNER_VERSION} listening on http://${DEFAULT_HOST}:${runner.port}`);
   console.log(boot ? (boot.rotated ? "rotated a fresh 0600 runner secret" : "using TRUNCADOR_SECRET from env") : "secret not persisted");

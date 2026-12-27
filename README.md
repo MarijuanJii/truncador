@@ -6,12 +6,12 @@
 
 # Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
 
-**v0.4.5** — local-first context compression, secret redaction, and QA gating for
-long AI coding sessions — now with a Cross-Reality Voice Co-Director (`[!SAY]` /
-`[!ASK_VOICE]`), the 👑 Grand Ledger checkpoint merger, self-healing Antibody
-immune memory, UCB1 bandit model routing, multiplayer file leases (`[!LEASE]`),
-and a visual Time-Lapse ledger. Zero runtime npm dependencies: Node built-ins in
-the runner, browser Web APIs in the extension, nothing else.
+**v0.5.0-dev** — local-first context compression, secret redaction, and QA gating for
+long AI coding sessions — now with a local **Web Cockpit PWA** (`/deck`), persistent
+Ed25519 TOFU key pinning and Cross-OS Discord voice auto-ducking, on top of the
+v0.4.5 Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`), Grand Ledger, Antibody immune
+memory, UCB1 bandit routing, `[!LEASE]` file leases and the Time-Lapse ledger.
+Zero runtime npm dependencies: Node built-ins in the runner, browser Web APIs only.
 
 Truncador survives the death of context windows. It compresses rolling project
 state into redacted checkpoints, produces one-click handoffs between a **Cloud
@@ -23,20 +23,19 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no
 telemetry, no dependencies — not even at build time. Available on the **Chrome
 Web Store**, or load the repo build unpacked (see *Verify & load* below).
 
-## What's new in v0.4.5
+## What's new in v0.5.0-dev
 
-- 🎙️ **Cross-Reality Voice Co-Director** — `[!SAY:]` / `[!ASK_VOICE:]` directives
-  parsed from AI replies, redacted first, then spoken via the browser Web Speech
-  APIs; the runner exposes signed `/audio/speak` + `/voice/note` seams.
-- 👑 **Grand Ledger** — hierarchical checkpoint merger: folds every checkpoint
-  into a project → pinned-first tree with de-duplicated roll-ups per project.
-- 🧬 **Self-Healing Antibody immune memory** — Sentinel failure signatures survive
-  restarts: ≥2 fails suggests a heal, ≥4 quarantines the step before it burns tokens.
-- 🎰 **UCB1 bandit router** — self-calibrating model routing over a bounded 500-entry telemetry log.
-- 🤝 **File-ownership leases** (`[!LEASE]`) — scoped teammate leases with a 15m
-  TTL; a conflicting edit gets `409 LEASE_CONFLICT` instead of a clobbered file.
-- ⏱️ **Time-Lapse ledger** — a bounded 200-frame visual replay of Sentinel PASS
-  verdicts, so you can watch the queue heal itself.
+- 🖥️ **Web Cockpit PWA** — installable `GET /deck` studio dashboard: live SSE
+  Sentinel PASS/FAIL + Antibody feed, `[!LEASE]` ownership board, Time-Lapse
+  scrubber and a sandboxed StreamSync drawer (loopback-gated, zero secrets).
+- 🔐 **Persistent TOFU pinning** — peer Ed25519 keys survive restarts via
+  `~/.config/truncador/known-peers.json` (0600); `invite.mjs --unpin <nodeId>`
+  accepts a rotated key. There is still no HTTP unpin route, by design.
+- 🎙️ **Discord voice auto-ducking** — opt-in runner ducking lowers music/browser
+  sink-inputs 35% while Discord voice is active and restores them smoothly;
+  `shell: false` everywhere, clean native no-op on Windows/macOS.
+- Carried over from v0.4.5: Voice Co-Director (`[!SAY]`), Grand Ledger, Antibody
+  immune memory, UCB1 bandit routing, `[!LEASE]` leases, Time-Lapse ledger.
 
 ## Why Most AI Tools Fail on 8GB–16GB Consumer GPUs
 
@@ -320,21 +319,17 @@ npm run invite                    # prints a join one-liner for a friend's machi
   bootstrapper (`POST /project/init`), Game Dev preset + Scene/Meta/GC lint
   gate (`gamedev-gate.mjs`), and Pass 2C hardening: hash-chained audit log,
   TOFU node pinning, probe caps, manifest CSP gates.
-- **v0.4.5** *(current)* — Cross-Reality Voice Co-Director (`[!SAY]` /
-  `[!ASK_VOICE]` directives with the local `audio-bridge.mjs` TTS/STT seam),
-  👑 Grand Ledger hierarchical checkpoint merger (`grand-ledger.js`), and
-  Self-Healing Antibody immune memory (sentinel failure signatures recorded
-  in `antibody-store.mjs`). Pass 2 adds UCB1 bandit model routing over a
-  bounded 500-entry telemetry log (`bandit-router.mjs`), scoped teammate
-  directory leases with 15m TTL and `409 LEASE_CONFLICT` (`lease-manager.mjs`),
-  and the bounded 200-frame Sentinel PASS timelapse ledger (`timelapse-ledger.mjs`).
-  Next: squads — hierarchical
-  4–6 node federation, role promotion/rebalancing, conditional `[!RACE: n=2]`,
-  `DRAINING_NODE` ⏸ Finish & Leave with live countdown ETA.
-- **v0.5.0** — Shadow Architect failover (signed `#shadow=` invites, 30s
-  heartbeat leases, encrypted delta sync, STANDBY_ARMED auto-resume), $0 P2P
-  signaling, and 2-of-2 ZK receipts. Unified PWA `/deck` + `/arena` with room
-  policies, moderation, and per-role leaderboards.
+- **v0.4.5** — Cross-Reality Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`
+  directives with the local `audio-bridge.mjs` TTS/STT seam), 👑 Grand Ledger
+  hierarchical checkpoint merger, Self-Healing Antibody immune memory, UCB1
+  bandit model routing, scoped teammate directory leases (`409 LEASE_CONFLICT`)
+  and the bounded Sentinel PASS timelapse ledger.
+- **v0.5.0-dev** *(current)* — Pass 1 ships the local Web Cockpit PWA (`/deck`:
+  SSE Sentinel/Antibody feed, lease board, Time-Lapse scrubber, sandboxed
+  StreamSync drawer), persistent TOFU pins (`known-peers.json` + `--unpin`) and
+  Cross-OS Discord voice auto-ducking. Next: Shadow Architect failover (signed
+  `#shadow=` invites, STANDBY_ARMED auto-resume), $0 P2P signaling, 2-of-2 ZK
+  receipts, and `/arena` room policies with per-role leaderboards.
 
 Full design: [ARCHITECTURE.md](ARCHITECTURE.md) · Hands-on setups:
 [RECIPES.md](RECIPES.md)

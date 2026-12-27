@@ -1,0 +1,221 @@
+/**
+ * Truncador Deck — cockpit client (runner/deck/app.js)
+ *
+ * Hydrates from GET /deck/state, then live-updates over the sanitizing SSE
+ * stream at /deck/events. DOM is built strictly with createElement +
+ * textContent (no HTML injection of any kind). The StreamSync drawer hands
+ * allowlisted https:// stream URLs to the sandboxed iframe via postMessage —
+ * the iframe src itself never changes and stays locked to workers.dev.
+ */
+
+const $ = (id) => document.getElementById(id);
+
+/** Mirror of deck-routes.mjs STREAM_HOSTS (kept in sync; server re-checks). */
+const STREAM_HOSTS = ["twitch.tv", "youtube.com", "youtu.be", "kick.com"];
+const STREAMSYNC_ORIGIN = "https://streamsync-web.streamsync-app.workers.dev";
+const FEED_CAP = 50;
+
+/** Create an element with optional class + text in one shot. */
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = String(text);
+  return node;
+}
+
+/** Allowlist check mirroring isAllowedStreamUrl() on the server. */
+function allowedStreamUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || "")); } catch (err) { return false; }
+  if (u.protocol !== "https:") return false;
+  const host = u.hostname.toLowerCase();
+  return STREAM_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+const state = { nodeLabels: new Map(), frames: [] };
+
+function nodeLabel(id) {
+  return state.nodeLabels.get(String(id)) || String(id);
+}
+
+/* ---------- renderers (all textContent-only) ---------- */
+
+function renderNodes(nodes) {
+  const list = $("nodes");
+  list.textContent = "";
+  state.nodeLabels = new Map();
+  for (const n of nodes || []) {
+    state.nodeLabels.set(n.id, n.label || n.id);
+    const row = el("li", `node ${n.status === "online" ? "ok" : "off"}`);
+    row.append(
+      el("span", "dot2", ""),
+      el("strong", null, n.label || n.id),
+      el("span", "muted", `${n.os || "?"} · ${n.tier || "?"} · ${n.status}`),
+      el("span", "muted", `slots ${n.slotsIdle ?? 0}/${n.slotsTotal ?? 0}`),
+    );
+    if (n.gpuTempC != null) row.append(el("span", "muted", `${n.gpuTempC}°C`));
+    list.append(row);
+  }
+  if (!nodes || nodes.length === 0) list.append(el("li", "muted", "No peers registered."));
+}
+
+function feedRow(item) {
+  const row = el("li", `feed-item ${item.status === "FAIL" ? "bad" : item.status === "PASS" ? "good" : ""}`);
+  const head = el("span", "feed-head", null);
+  head.append(el("strong", null, item.type || "?"), el("span", "muted", item.stepId || ""));
+  row.append(head);
+  if (item.status) row.append(el("span", "status", item.status));
+  if (item.nodeId) row.append(el("span", "muted", nodeLabel(item.nodeId)));
+  if (item.scope) row.append(el("code", "scope", item.scope));
+  if (item.at) row.append(el("span", "muted time", new Date(item.at).toLocaleTimeString()));
+  return row;
+}
+
+function prependFeed(item) {
+  const list = $("feed");
+  list.prepend(feedRow(item));
+  while (list.children.length > FEED_CAP) list.lastChild.remove();
+}
+
+function renderFeed(events) {
+  const list = $("feed");
+  list.textContent = "";
+  for (const e of (events || []).slice(-FEED_CAP).reverse()) list.append(feedRow(e));
+  if (!list.children.length) list.append(el("li", "muted", "No audit activity yet."));
+}
+
+function renderAntibodies(rows) {
+  const list = $("antibodies");
+  list.textContent = "";
+  for (const a of rows || []) {
+    const row = el("li", `ab ${a.quarantined ? "quarantine" : a.healed ? "healed" : ""}`);
+    row.append(
+      el("strong", null, a.stepId || "?"),
+      el("span", "muted", `fails ${a.fails ?? 0}`),
+      el("span", "status", a.quarantined ? "QUARANTINED" : a.healed ? "healed" : "watching"),
+    );
+    list.append(row);
+  }
+  if (!rows || rows.length === 0) list.append(el("li", "muted", "Immune memory is empty."));
+}
+
+function renderLeases(data) {
+  const list = $("leases");
+  const chips = $("lease-labels");
+  list.textContent = "";
+  chips.textContent = "";
+  for (const l of (data && data.leases) || []) {
+    const row = el("li", "lease");
+    row.append(
+      el("strong", null, nodeLabel(l.nodeId)),
+      el("code", "scope", l.scope || ""),
+      el("span", "muted", `until ${new Date(l.expiresAt).toLocaleTimeString()}`),
+    );
+    list.append(row);
+    chips.append(el("span", "chip", `${nodeLabel(l.nodeId)} · ${l.scope || "lease"}`));
+  }
+  if (!list.children.length) {
+    list.append(el("li", "muted", "No active leases."));
+    chips.append(el("span", "chip muted", "no teammates on the board"));
+  }
+}
+
+function setFrames(entries) {
+  state.frames = entries || [];
+  const scrubber = $("scrubber");
+  scrubber.disabled = state.frames.length === 0;
+  scrubber.max = String(Math.max(0, state.frames.length - 1));
+  scrubber.value = String(Math.max(0, state.frames.length - 1));
+  renderFrame();
+}
+
+function renderFrame() {
+  const box = $("frame-detail");
+  box.textContent = "";
+  const f = state.frames[Number($("scrubber").value)];
+  if (!f) { box.append(el("span", "muted", "No PASS frames recorded yet.")); return; }
+  box.append(
+    el("strong", null, f.stepId || "?"),
+    el("span", "muted", f.at ? new Date(f.at).toLocaleString() : ""),
+    el("p", "summary", f.summary || ""),
+  );
+  if (f.say) box.append(el("p", "say", `“${f.say}”`));
+}
+
+/* ---------- hydration + live stream ---------- */
+
+let hydrateTimer = null;
+
+async function hydrate() {
+  try {
+    const res = await fetch("/deck/state", { cache: "no-store" });
+    if (!res.ok) throw new Error(`state ${res.status}`);
+    const s = await res.json();
+    $("version").textContent = s.version || "";
+    renderNodes(s.nodes);
+    renderFeed(s.feed);
+    renderAntibodies(s.antibodies);
+    renderLeases(s.leases);
+    setFrames(s.timelapse && s.timelapse.entries);
+  } catch (err) {
+    $("version").textContent = "offline";
+  }
+}
+
+/** Debounced re-hydrate for board-style events (nodes/leases/timelapse/kill). */
+function scheduleHydrate() {
+  if (hydrateTimer) return;
+  hydrateTimer = setTimeout(() => { hydrateTimer = null; hydrate(); }, 300);
+}
+
+function connectStream() {
+  const conn = $("conn");
+  const es = new EventSource("/deck/events");
+  es.onopen = () => { conn.className = "dot on"; };
+  es.onerror = () => { conn.className = "dot off"; };
+  es.addEventListener("run", (e) => prependFeed(JSON.parse(e.data)));
+  es.addEventListener("audit", (e) => prependFeed(JSON.parse(e.data)));
+  es.addEventListener("voice", (e) => {
+    const v = JSON.parse(e.data);
+    prependFeed({ type: `voice:${v.kind || "?"}`, stepId: v.id, at: v.createdAt });
+  });
+  for (const name of ["nodes", "leases", "timelapse", "kill"]) {
+    es.addEventListener(name, scheduleHydrate);
+  }
+}
+
+/* ---------- drawer + stream switcher ---------- */
+
+function initDrawer() {
+  const drawer = $("drawer");
+  const toggle = $("drawer-toggle");
+  const body = $("drawer-body");
+  toggle.addEventListener("click", () => {
+    const open = drawer.classList.toggle("open");
+    drawer.classList.toggle("closed", !open);
+    body.hidden = !open;
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  $("switcher").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const errBox = $("switch-error");
+    const url = $("stream-url").value.trim();
+    if (!allowedStreamUrl(url)) {
+      errBox.textContent = "Only https:// links on twitch.tv, youtube.com, youtu.be or kick.com are allowed.";
+      errBox.hidden = false;
+      return;
+    }
+    errBox.hidden = true;
+    // The iframe stays pinned to StreamSync; the chosen stream is handed over
+    // via postMessage so CSP frame-src never has to widen.
+    $("stream-frame").contentWindow.postMessage({ type: "truncador:stream", url }, STREAMSYNC_ORIGIN);
+  });
+}
+
+/* ---------- boot ---------- */
+
+$("refresh").addEventListener("click", hydrate);
+$("scrubber").addEventListener("input", renderFrame);
+initDrawer();
+hydrate();
+connectStream();

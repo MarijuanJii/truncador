@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test tests/",
     "audit": "node scripts/audit.mjs",
+    "audit:logs": "node runner/audit-chain.mjs",
     "bump": "node scripts/bump-version.mjs",
     "doctor": "node scripts/doctor.mjs",
     "tune": "node scripts/tune.mjs",

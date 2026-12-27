@@ -27,7 +27,7 @@ import { createZkPeerAuth } from "./zk-peer-auth.mjs"; // v0.4.0 Pass 2A: Ed2551
 import { createSandboxHandler } from "./sandbox-runner.mjs"; // v0.3.0 Pass 2: rootless podman sandbox
 import { createObserverHandler } from "./observer-probe.mjs"; // v0.3.0 Pass 2: visual assertion probe
 import { createProjectRoutes } from "./project-init.mjs"; // v0.4.0 Pass 1: zero-git bootstrap + Game Dev gate
-import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS } from "./audit-log.mjs";
+import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS }; // v0.3.0: extracted to audit-log.mjs
 export const RUNNER_VERSION = "0.4.0-dev";
@@ -129,7 +129,7 @@ export function createRunner(opts = {}) {
   const secret = opts.secret || randomBytes(32).toString("hex");
   const watchdogMs = Number.isFinite(opts.watchdogMs) ? opts.watchdogMs : DEFAULT_WATCHDOG_MS;
   const auditDir = opts.auditDir || join(dirname(fileURLToPath(import.meta.url)), "audit");
-  const audit = new AuditLog({ file: join(auditDir, "audit.jsonl"), maxBytes: opts.maxAuditBytes });
+  const audit = new AuditLog({ file: join(auditDir, "audit.jsonl"), maxBytes: opts.maxAuditBytes, secret: resolveAuditKey(join(auditDir, "audit.key")) });
   const mutex = createMutex();
   const idempotency = new Map(); // idempotencyKey → settled result (bounded)
   const sseClients = new Set();

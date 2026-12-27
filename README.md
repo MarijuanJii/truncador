@@ -190,6 +190,46 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
   ~1.5s; **`npm run bump -- <semver>`** moves all five versioned files in
   lockstep and the audit re-checks the same lockstep every release.
 
+### Decentralized Indie Studio Fleet
+
+No central server, no account, no cloud broker — a studio is just friends'
+machines joined by invite tokens to one host's registry:
+
+```
+   you (host rig)                        peer rigs (invite-joined)
+  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
+  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
+  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
+  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
+  └────────────────────┘  + SSE events  └──────────────────────────┘
+        every request signed · every node Ed25519 TOFU-pinned ·
+        every audit line chained — history is tamper-evident, not trusted
+```
+
+Hot-swap playbook (swap a friend's box in/out mid-session without losing role
+coverage): [RECIPES.md](RECIPES.md) § Hot-Swap Cluster.
+
+### Hardening & Tamper Evidence (v0.4.0-dev Pass 2C)
+
+- **HMAC hash-chained audit log** (`runner/audit-chain.mjs`) — every
+  `audit.jsonl` line carries `{ chain: { prev, mac } }`; editing, deleting,
+  duplicating or reordering any line breaks the chain and `npm run audit:logs`
+  reports the first broken file + line. Keyed by a dedicated stable 0600 key
+  (not the per-boot runner secret); tail truncation is detectable against an
+  externally recorded head mac. Full semantics + limitations: [SECURITY.md](SECURITY.md).
+- **Node registry hardening** — peer probe bodies stream through a hard 256 KB
+  cap (`readCappedJson`); ANSI escape payloads in peer-supplied id/url/label/gpu
+  are stripped before normalization; Ed25519 **TOFU key pinning** rejects a
+  re-registration that swaps a pinned node's public key (`400` on `POST /nodes`).
+- **Manifest CSP + audit gates 9–10** — extension pages get a `'self'`-default
+  CSP (no `unsafe-inline`/`unsafe-eval`, loopback `connect-src`), and required
+  host permissions must be exact sites; wildcards only under
+  `optional_host_permissions`. Both enforced by `npm run audit` every release.
+- **Adversarial fuzz suite** (`tests/fuzz-hardening.test.js`) — 500
+  deterministic iterations: prototype-pollution event payloads, chain-tamper ops
+  (byte flip / line delete / duplicate / reorder / garbage insert), probe-body
+  overflow, ANSI injection and TOFU key-swap sequences.
+
 ### Game Dev & Community Compute Pooling (v0.4.0-dev)
 
 - **`node scripts/tune.mjs`** (`npm run tune`) — reads `nvidia-smi`, maps VRAM
@@ -259,9 +299,10 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.4.0-dev** *(current)* — Hardware tuner (`tune.mjs`), friend-compute
   invite tokens with ZK join handshake (`invite.mjs`), zero-git project
   bootstrapper (`POST /project/init`), Game Dev preset + Scene/Meta/GC lint
-  gate (`gamedev-gate.mjs`). Next: squads — hierarchical 4–6 node federation,
-  role promotion/rebalancing, conditional `[!RACE: n=2]`, `DRAINING_NODE` ⏸
-  Finish & Leave with live countdown ETA.
+  gate (`gamedev-gate.mjs`), and Pass 2C hardening: hash-chained audit log,
+  TOFU node pinning, probe caps, manifest CSP gates. Next: squads — hierarchical
+  4–6 node federation, role promotion/rebalancing, conditional `[!RACE: n=2]`,
+  `DRAINING_NODE` ⏸ Finish & Leave with live countdown ETA.
 - **v0.5.0** — Shadow Architect failover (signed `#shadow=` invites, 30s
   heartbeat leases, encrypted delta sync, STANDBY_ARMED auto-resume), $0 P2P
   signaling, and 2-of-2 ZK receipts. Unified PWA `/deck` + `/arena` with room

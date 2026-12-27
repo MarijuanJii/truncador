@@ -1,10 +1,7 @@
 # Truncador — Recipes
 
-Hands-on setups from a solo desk to a friend-group compute squad. Recipes 1–2
-and the build/test workflow are **live** (node cluster, role routing, sandbox);
-Recipes 4–5 now include the **live v0.4.0-dev** pieces — invite tokens, the
-hardware tuner, project bootstrapping, and the Game Dev lint gate — with the
-remaining roadmap clearly marked (v0.5.0, see [ARCHITECTURE.md](ARCHITECTURE.md)).
+Hands-on setups from a solo desk to a friend-group compute squad — live pieces
+marked as such, roadmap tails pointing at [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -38,8 +35,6 @@ llama-server -m Qwen4-35B-A3B-UD-Q4_K_XL.gguf \
 # serving split queues or conditional [!RACE: n=2] dispatch:
 CUDA_VISIBLE_DEVICES=0 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --port 4821
 CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --port 4822
-# Swap A↔B with ⏸ Pause & Shelve + VRAM Yield (v0.2.3-dev): checkpoint, unload,
-# reload — or keep Mode A here and run Mode B on a second rig.
 ```
 
 ### Host / Sidecar tiers & thermal failover (v0.3.0 Pass 4)
@@ -234,7 +229,7 @@ Nothing executes until approved; the queue freezes (Freeze Dispatch) rather than
 ```sh
 # Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
 # expiry) and prints the exact join line to send your friend.
-npm run invite -- --host-url=https://your-tailnet:4815 --roles=verifier,observer
+npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.
 node scripts/invite.mjs --join=<TOKEN> --self-url=http://friend-box:4815
@@ -275,13 +270,25 @@ re-typing (ARCHITECTURE.md §13):
    the Squad can prove what ran — and on which hardware — without trusting any
    single member's word.
 
-### Moderation for friend groups
+### Hot-Swap Cluster Playbook (v0.4.0-dev Pass 2C)
 
-Even friends need guardrails: Room Policy Manifest (`minContextTokens`,
-`localOnly`), Rookie Probation for new rigs, Ed25519 + fingerprint bans, and
-opt-in INPUT_LEASE if you ever let someone drive your keyboard remotely (PID
-focus lock, ghost cursor, HUMAN_PRIORITY_PAUSE, 7-day TTL grants). Full ladder:
-ARCHITECTURE.md §15.
+Swap a peer rig mid-session — hardware failure, spot reclaim, upgrade — without
+losing role coverage:
+
+1. **Drain the leaver.** HMAC-signed `POST /nodes` with
+   `{"action":"remove","id":"rig-3060"}` (signing helper: `scripts/invite.mjs`).
+   `selectNodeForRole()` re-scores at once — dynamic fallbacks cover the role;
+   in-flight steps finish or reroute.
+2. **Stand up the replacement.** Start its runner, then join with a minted
+   invite: `node scripts/invite.mjs --join=<TOKEN> --self-url=http://new-box:4815`
+   (zk handshake → register). SSE `event: nodes` confirms on every observer.
+3. **Identity swap = TOFU rejection.** Reusing a known id with a different
+   Ed25519 key fails `POST /nodes` → `400 … Ed25519 key mismatch (TOFU pin)`.
+   Verify the new fingerprint out-of-band, then `unpin(id)` via the registry API
+   or restart the runner for fresh pins — no HTTP unpin route exists by design.
+4. **Verify & prove.** `node scripts/doctor.mjs` + signed `GET /nodes?probe=0`
+   (roles/slots, no re-probe); `npm run audit:logs` verifies the chained trail of
+   every register/remove/reject — record the head mac off-box (SECURITY.md).
 
 ---
 
@@ -331,13 +338,6 @@ pure math — no model calls, byte-stable inputs:
 
 A re-render that shifts RMS by 0.1 dB fails the gate — meaning the *generator*
 is non-deterministic. Fix the seed, not the asset.
-
-### VRAM Yield time-slicing on 12 GB
-
-One RTX 4070 Ti runs Workhorse *and* the game: before the game window launches,
-Truncador Deep Saves, unloads the model (VRAM Yield), and reloads after —
-`yieldOnApps` covers the engine binary so synthetic input and capture suspend
-while it's focused. Time-slice; never co-reside.
 
 ### Co-op server: $5/mo VPS or ephemeral per match
 

@@ -12,6 +12,10 @@
  * failover: peers hotter than maxTempC (default 82°C) are routed around and
  * the registry reports why via fallbackReason. The registry itself stays
  * fetch-only; createGpuTempReader() caches nvidia-smi for the runner /health.
+ * v0.4.0-dev Pass 2C hardening: probe bodies are capped at MAX_PROBE_BODY_BYTES
+ * (a hostile/buggy peer can't OOM the runner), untrusted strings are ANSI-stripped
+ * before they reach terminals/logs, and Ed25519 public keys are TOFU-pinned per
+ * node id — a peer that swaps its key after first registration is rejected.
  */
 
 import { execFile } from "node:child_process";
@@ -31,11 +35,46 @@ export const LOCAL_NODE_ID = "local";
 export const DEFAULT_LLAMA_URL = "http://127.0.0.1:8081";
 export const DEFAULT_PROBE_TIMEOUT_MS = 1_200;
 export const NODES_FILE_DEFAULT = join(homedir(), ".config", "truncador", "nodes.json");
+export const MAX_PROBE_BODY_BYTES = 256 * 1024; // probe response cap: peers are untrusted
+export const PUB_HEX_RE = /^[0-9a-f]{88}$/i; // Ed25519 SPKI DER (44 B), same shape as zk-peer-auth
 
 const toInt = (v, dflt) => {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : dflt;
 };
+
+/** Strip ANSI escape sequences (CSI / OSC / lone ESC) from untrusted peer strings. */
+export function stripAnsi(s) {
+  const re = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]?/g;
+  let out = String(s == null ? "" : s);
+  let prev = null;
+  while (prev !== out) { prev = out; out = out.replace(re, ""); } // fixed point: no escape survives
+  return out;
+}
+
+/**
+ * Read a fetch response as JSON with a hard byte cap. Streams the body when
+ * possible so an over-cap peer aborts early instead of buffering forever;
+ * falls back to res.json() for non-streaming responses (test fakes).
+ */
+export async function readCappedJson(res, maxBytes = MAX_PROBE_BODY_BYTES) {
+  const body = res && res.body;
+  if (!body || typeof body.getReader !== "function") return res.json();
+  const reader = body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      if (Buffer.byteLength(text) > maxBytes) throw new Error(`probe body exceeds ${maxBytes} bytes`);
+    }
+  } finally {
+    reader.cancel().catch(() => {}); // never leak the connection, even on overflow
+  }
+  return JSON.parse(text + decoder.decode());
+}
 
 /** True when a node's GPU temperature exceeds its throttle ceiling (default 82°C). */
 export const isThrottled = (n) => Boolean(n) && n.gpuTempC != null
@@ -43,9 +82,9 @@ export const isThrottled = (n) => Boolean(n) && n.gpuTempC != null
 
 /** Validate + normalize one node record; throws on unknown ids or bad enums. */
 export function normalizeNode(input = {}) {
-  const id = String(input.id || "").trim();
+  const id = stripAnsi(input.id).trim();
   if (!id) throw new Error("node-registry: id is required");
-  const url = String(input.url || "").trim().replace(/\/+$/, "");
+  const url = stripAnsi(input.url).trim().replace(/\/+$/, "");
   if (!url) throw new Error(`node-registry: node "${id}" needs a url`);
   const hostOs = OS_VALUES.includes(process.platform) ? process.platform : "linux";
   const os = input.os == null ? hostOs : String(input.os);
@@ -71,8 +110,9 @@ export function normalizeNode(input = {}) {
   const slotsTotal = Math.max(1, toInt(input.slotsTotal, 1));
   return {
     id, url, os, shell, sandbox, roleMode, roles, status, tier, gpuTempC, maxTempC,
-    label: String(input.label || "").trim() || id,
-    gpu: input.gpu == null ? null : String(input.gpu),
+    label: stripAnsi(input.label).trim() || id,
+    gpu: input.gpu == null ? null : stripAnsi(input.gpu),
+    publicKey: input.publicKey == null ? null : String(input.publicKey), // Ed25519 SPKI hex (TOFU-pinned)
     vramMiB: toInt(input.vramMiB, 0),
     slotsTotal,
     slotsIdle: Math.min(slotsTotal, toInt(input.slotsIdle, 0)),
@@ -121,18 +161,18 @@ export async function probeNode(node, fetchImpl = globalThis.fetch, timeoutMs = 
     if (!health || health.ok === false) throw new Error(`health ${health ? health.status : "?"}`);
     let gpuTempC = node.gpuTempC;
     try { // peer /health may carry its own GPU temperature (nvidia-smi backed)
-      const body = await health.json();
+      const body = await readCappedJson(health);
       const t = Number(body && (body.gpuTempC != null ? body.gpuTempC : body.temperature));
       if (Number.isFinite(t) && t > -40 && t < 150) gpuTempC = t;
     } catch (err) { /* health body not JSON — keep last known temp */ }
     let slotsTotal = node.slotsTotal;
     let slotsIdle = node.slotsIdle;
     try { // /props → total_slots (single-slot boxes report 1)
-      const props = await (await fetchImpl(`${base}/props`, { signal: ac.signal })).json();
+      const props = await readCappedJson(await fetchImpl(`${base}/props`, { signal: ac.signal }));
       if (props && Number.isFinite(props.total_slots)) slotsTotal = Math.max(1, props.total_slots);
     } catch (err) { /* no /props — keep configured slots */ }
     try { // /slots → idle concurrency headroom right now
-      const slots = await (await fetchImpl(`${base}/slots`, { signal: ac.signal })).json();
+      const slots = await readCappedJson(await fetchImpl(`${base}/slots`, { signal: ac.signal }));
       if (Array.isArray(slots)) slotsIdle = slots.filter((s) => s && !s.is_processing).length;
     } catch (err) { /* no /slots — keep previous idle count */ }
     return { ...node, status: "online", slotsTotal, slotsIdle: Math.min(slotsTotal, slotsIdle), probedAt: stamp };
@@ -171,7 +211,7 @@ export function createGpuTempReader({ execImpl, ttlMs = 5_000 } = {}) {
  * Create the registry. Options: { fetchImpl, nodesFile, envRaw, localUrl,
  * probeTimeoutMs, localRoles }. Auto-registers the local node (127.0.0.1) on
  * boot. Returns { upsert, register, heartbeat, get, list, remove,
- * selectNodeForRole, acquire, release, probePeers, nodes }.
+ * selectNodeForRole, acquire, release, probePeers, nodes, getPinnedKey, unpin }.
  */
 export function createNodeRegistry(opts = {}) {
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
@@ -179,6 +219,7 @@ export function createNodeRegistry(opts = {}) {
   const nodesFile = opts.nodesFile || NODES_FILE_DEFAULT;
   const envRaw = opts.envRaw !== undefined ? opts.envRaw : process.env.TRUNCADOR_NODES;
   const nodes = new Map(); // id → normalized record
+  const pins = new Map(); // id → TOFU-pinned Ed25519 public key hex (survives remove())
 
   /** Register or update one node (partial updates merge over the stored record). */
   function upsert(input = {}) {
@@ -189,6 +230,14 @@ export function createNodeRegistry(opts = {}) {
       if (v !== undefined) base[k] = v; // heartbeat/update may omit untouched fields
     }
     const rec = normalizeNode(base);
+    if (rec.publicKey != null) { // TOFU: first key seen pins the id; a swap is rejected
+      if (!PUB_HEX_RE.test(rec.publicKey)) throw new Error(`node-registry: ${id} bad publicKey (need 88 hex chars)`);
+      const pinned = pins.get(id);
+      if (pinned == null) pins.set(id, rec.publicKey.toLowerCase());
+      else if (pinned !== rec.publicKey.toLowerCase()) {
+        throw new Error(`node-registry: ${id} Ed25519 key mismatch (TOFU pin)`);
+      }
+    }
     nodes.set(id, rec);
     return rec;
   }
@@ -257,5 +306,11 @@ export function createNodeRegistry(opts = {}) {
     sandbox: process.env.TRUNCADOR_SANDBOX || "none",
   });
 
-  return { upsert, register: upsert, heartbeat, get, remove, list, selectNodeForRole, acquire: (r) => selectNodeForRole(r, { acquire: true }), release, probePeers, nodes };
+  const getPinnedKey = (id) => pins.get(String(id)) || null;
+  const unpin = (id) => pins.delete(String(id)); // operator action: accept a rotated key
+
+  return {
+    upsert, register: upsert, heartbeat, get, remove, list, selectNodeForRole, release, probePeers, nodes,
+    acquire: (r) => selectNodeForRole(r, { acquire: true }), getPinnedKey, unpin,
+  };
 }

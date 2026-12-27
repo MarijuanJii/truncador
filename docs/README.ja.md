@@ -23,11 +23,11 @@ Truncador はコンテキスト窓の死を生き延びます。進行中のプ�
 
 ## なぜ大半の AI ツールは 8GB–16GB のコンシューマ GPU で失敗するのか
 
-本気の AI ワークフローを回すのに、クラウド請求書も 24GB のカードも必要ではありません。この構成は **ゲーミングノート PC + 埃をかぶった予備 GPU(GTX 1060 6GB)** に **無料のクラウド Architect ティア** を加えたもの — そしてこの組み合わせを機能させるのが Truncador です: 厳格な匿名化がシークレットを手元に留め、秘匿化チェックポイントがコンテキスト窓を生かし、ローカルの Sentinel 審判員が小規模モデルに誠実さを保たせます。予備 GPU が Workhorse を動かし、無料クラウドティアが Architect を動かす; それ以外はすべて `127.0.0.1` の外には出ません。
+本気の AI ワークフローを回すのに、クラウド請求書も 24GB のカードも必要ではありません。この構成は **デスクトップ PC（AMD Ryzen 7 5800X3D + RTX 4070 Ti 12GB）に、LAN/Tailscale メッシュへつなぐ GTX 1080 8GB のサイドカーを加え**、さらに **無料のクラウド Architect ティア** を足したもの — そしてこの組み合わせを機能させるのが Truncador です: 厳格な匿名化がシークレットを手元に留め、秘匿化チェックポイントがコンテキスト窓を生かし、ローカルの Sentinel 審判員が小規模モデルに誠実さを保たせます。4070 Ti が Workhorse を動かし、1080 サイドカーが Verifier を担当します; それ以外はすべて自分のネットワークの外には出ません。
 
 ## 6 ロールの自律スタック
 
-6 つのロール契約が運用コアを形成します — *ロール契約* とは別プロセスではなく、ディレクティブのバンドルと検証義務の組み合わせです。1 つの物理モデルがターンをまたいで複数の帽子をかぶることができます; Sentinel はかぶりません(これはプロンプトではなくコードです)。VRAM クラス別のモデルペア: [RECIPES.md](../RECIPES.md)。
+6 つのロール契約が運用コアを形成します — *ロール契約* とは別プロセスではなく、ディレクティブのバンドルと検証義務の組み合わせです。1 つの物理モデルがターンをまたいで複数の帽子をかぶることができます; Sentinel はかぶりません(これはプロンプトではなくコードです)。VRAM クラス別のモデルペア: [RECIPES.md](RECIPES.ja.md)。
 
 | # | ロール | 役割 | 最小構成 | 推奨 |
 |---|---|---|---|---|
@@ -38,11 +38,11 @@ Truncador はコンテキスト窓の死を生き延びます。進行中のプ�
 | 5 | **Observer** | ブラウザ DOM スクラブ & `📸 Snap Tab` ビジュアルの目 | VRAM `0` — `content.js` ヒューリスティックメーター | `content.js` + ローカル `1.5B–3B` クラシファイア / `Qwen-VL` |
 | 6 | **Sentinel** | 決定論的ゲート & 権威ある `ISO-8601` クロック | VRAM `0`、LLM トークン `0` — 純粋な Node.js/拡張コード | 同じ — 決定論こそが機能 |
 
-すべてのセッションは **3 ステップのプレフライト準備ハンドシェイク** で始まります: Scout のプロジェクト/ランタイム自動プローブ → 自動設定された `truncador.qa.json` ドライバー一致(Extension / Web / Desktop / CLI)→ 🛑 キルスイッチ(`Alt+Shift+K`)が構えられたスコープ付きワンクリック同意カード。完全な仕様: [ARCHITECTURE.md](../ARCHITECTURE.md) §2。
+すべてのセッションは **3 ステップのプレフライト準備ハンドシェイク** で始まります: Scout のプロジェクト/ランタイム自動プローブ → 自動設定された `truncador.qa.json` ドライバー一致(Extension / Web / Desktop / CLI)→ 🛑 キルスイッチ(`Alt+Shift+K`)が構えられたスコープ付きワンクリック同意カード。完全な仕様: [ARCHITECTURE.md](ARCHITECTURE.ja.md) §2。
 
 ### 6 ロールの相互作用マップ
 
-```
+```yaml
   Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
    (plan)                    (code eyes)               (executes)         (two-axis QA)
      ▲                                                                             │
@@ -149,11 +149,11 @@ Simple モードは 1 画面です: **Target AI**、**Checkpoint Depth**、**Pro
         every audit line chained — history is tamper-evident, not trusted
 ```
 
-ホットスワップマニュアル(セッション途中で友人のマシンを入れ替えてもロール上書きを失わない): [RECIPES.md](../RECIPES.md) § Hot-Swap Cluster。
+ホットスワップマニュアル(セッション途中で友人のマシンを入れ替えてもロール上書きを失わない): [RECIPES.md](RECIPES.ja.md) § Hot-Swap Cluster。
 
 ### ハーデニングと改ざん検知可能な証拠(v0.4.0 Pass 2C)
 
-- **HMAC ハッシュチェーン監査ログ**(`runner/audit-chain.mjs`)— `audit.jsonl` の各行が `{ chain: { prev, mac } }` を持つ; いずれかの行の編集・削除・複製・並べ替えはチェーンを断ち、`npm run audit:logs` が最初の破損ファイル + 行番号を報告する。専用安定 0600 キーで署名(起動ごとのランナーキーではない); 末尾切り詰めは外部記録されたヘッダー mac との照合で検出。完全なセマンティクス + 限界: [SECURITY.md](../SECURITY.md)。
+- **HMAC ハッシュチェーン監査ログ**(`runner/audit-chain.mjs`)— `audit.jsonl` の各行が `{ chain: { prev, mac } }` を持つ; いずれかの行の編集・削除・複製・並べ替えはチェーンを断ち、`npm run audit:logs` が最初の破損ファイル + 行番号を報告する。専用安定 0600 キーで署名(起動ごとのランナーキーではない); 末尾切り詰めは外部記録されたヘッダー mac との照合で検出。完全なセマンティクス + 限界: [SECURITY.md](SECURITY.ja.md)。
 - **ノードレジストリのハーデニング** — ピアのプローブ応答本文はハード 256 KB 上限でストリーム読み取り(`readCappedJson`); ピア提供の id/url/label/gpu 内の ANSI エスケープペイロードは正規化前に除去; Ed25519 **TOFU キーピン**はピン済みノード公開鍵を差し替える再登録を拒否する(`POST /nodes` は `400` を返す)。
 - **マニフェスト CSP + 監査ゲート 9–10** — 拡張ページは `'self'` デフォルト CSP を取得(`unsafe-inline`/`unsafe-eval` なし、ループバック `connect-src`)、必須ホスト権限は正確なサイトでなければならない; ワイルドカードは `optional_host_permissions` 下でのみ許可。どちらも各リリースで `npm run audit` が強制する。
 - **敵対的ファジングスイート**(`tests/fuzz-hardening.test.js`)— 500 回の決定論的イテレーション: プロトタイプ汚染イベントペイロード、チェーン改ざん操作(ビット反転 / 行削除 / 複製 / 並べ替え / ガース注入)、プローブ本文溢れ、ANSI 注入、TOFU キー交換シーケンス。
@@ -204,8 +204,8 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.4.0** *(現在)* — ハードウェアチューナー(`tune.mjs`)、ZK 参加ハンドシェイク付きの友人招待トークン(`invite.mjs`)、git レスプロジェクト初期化(`POST /project/init`)、Game Dev プリセット + Scene/Meta/GC lint ゲート(`gamedev-gate.mjs`)、そして Pass 2C ハーデニング: ハッシュチェーン監査ログ、TOFU ノードピン、プローブ上限、マニフェスト CSP ゲート。次はスクワッド — 階層的な 4–6 ノード連合、ロール昇格/再配分、条件付き `[!RACE: n=2]`、ライブカウントダウン ETA 付き `DRAINING_NODE` ⏸ Finish & Leave。
 - **v0.5.0** — Shadow Architect フェイルオーバー(署名済み `#shadow=` 招待、30 秒ハートビートリース、暗号化されたデルタ同期、STANDBY_ARMED 自動再開)、$0 の P2P シグナリング、2-of-2 ZK レシート。ルームポリシー、モデレーション、ロール別リーダーボードを備えた統合 PWA `/deck` + `/arena`。
 
-完全な設計: [ARCHITECTURE.md](../ARCHITECTURE.md) · 実践セットアップ:
-[RECIPES.md](../RECIPES.md)
+完全な設計: [ARCHITECTURE.md](ARCHITECTURE.ja.md) · 実践セットアップ:
+[RECIPES.md](RECIPES.ja.md)
 
 ## 制約(交渉の余地なし)
 

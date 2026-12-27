@@ -14,11 +14,11 @@ Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新�
 
 ## 為什麼多數 AI 工具在 8GB–16GB 消費級 GPU 上踢到鐵板
 
-你不需要雲端帳單，也不需要 24GB 顯卡就能跑認真的 AI 工作流。這套組合是**電競筆電 + 一塊積灰的備用 GPU（GTX 1060 6GB）**再加上**免費雲端 Architect 等級**——而 Truncador 正是讓這種混搭動起來的關鍵：嚴格匿名化把金鑰留在家裡，去識別化檢查點延續上下文視窗，本地 Sentinel 裁判約束小模型不偷懶。備用 GPU 跑 Workhorse；免費雲端等級跑 Architect；其餘一切永不離開 `127.0.0.1`。
+你不需要雲端帳單，也不需要 24GB 顯卡就能跑認真的 AI 工作流。這套組合是一台**桌上型電腦（AMD Ryzen 7 5800X3D + RTX 4070 Ti 12GB），外加一台掛在自有區域網路/Tailscale 网上的 GTX 1080 8GB sidecar**，再加上**免費雲端 Architect 等級**——而 Truncador 正是讓這種混搭動起來的關鍵：嚴格匿名化把金鑰留在家裡，去識別化檢查點延續上下文視窗，本地 Sentinel 裁判約束小模型不偷懶。4070 Ti 跑 Workhorse，1080 sidecar 擔起 Verifier 的活；其餘一切永不離開你自己的網路。
 
 ## 六角色自主堆疊
 
-六份角色契約構成運轉核心——*角色契約*是指令包加上驗證義務，不是獨立程序。同一個實體模型可以在不同回合裡身兼多職；Sentinel 永遠不兼任（它是程式碼，不是提示詞）。各顯存等級的模型搭配請見：[RECIPES.md](../RECIPES.md)。
+六份角色契約構成運轉核心——*角色契約*是指令包加上驗證義務，不是獨立程序。同一個實體模型可以在不同回合裡身兼多職；Sentinel 永遠不兼任（它是程式碼，不是提示詞）。各顯存等級的模型搭配請見：[RECIPES.md](RECIPES.zh-TW.md)。
 
 | # | 角色 | 任務 | 最低配備 | 建議配備 |
 |---|---|---|---|---|
@@ -29,11 +29,11 @@ Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新�
 | 5 | **Observer** | 瀏覽器 DOM 巡查與 `📸 Snap Tab` 視覺之眼 | `0` VRAM——`content.js` 啟發式計量器 | `content.js` + 本機 `1.5B–3B` 分類器 / `Qwen-VL` |
 | 6 | **Sentinel** | 決定性閘道與權威 `ISO-8601` 時鐘 | `0` VRAM、`0` LLM token——純 Node.js/擴充功能程式碼 | 相同——決定性就是它的強項 |
 
-每個 session 都以 **3 步起飛前就緒握手**開場：Scout 自動偵測專案/執行環境 → 自動比對的 `truncador.qa.json` 驅動程式（Extension / Web / Desktop / CLI）→ 一鍵授權卡片，🛑 Kill Switch（`Alt+Shift+K`）已上膛。完整規格見：[ARCHITECTURE.md](../ARCHITECTURE.md) §2。
+每個 session 都以 **3 步起飛前就緒握手**開場：Scout 自動偵測專案/執行環境 → 自動比對的 `truncador.qa.json` 驅動程式（Extension / Web / Desktop / CLI）→ 一鍵授權卡片，🛑 Kill Switch（`Alt+Shift+K`）已上膛。完整規格見：[ARCHITECTURE.md](ARCHITECTURE.zh-TW.md) §2。
 
 ### 六角色互動圖
 
-```
+```yaml
   Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
    (plan)                    (code eyes)               (executes)         (two-axis QA)
      ▲                                                                             │
@@ -140,11 +140,11 @@ Simple 模式只有一個畫面：**Target AI**、**Checkpoint Depth**、**Proje
         every audit line chained — history is tamper-evident, not trusted
 ```
 
-熱插拔手冊（工作階段中途換入/換出朋友的機器而不遺失角色覆蓋）：[RECIPES.md](../RECIPES.md) § Hot-Swap Cluster。
+熱插拔手冊（工作階段中途換入/換出朋友的機器而不遺失角色覆蓋）：[RECIPES.md](RECIPES.zh-TW.md) § Hot-Swap Cluster。
 
 ### 加固與防篡改證據（v0.4.0 Pass 2C）
 
-- **HMAC 雜湊鏈稽核日誌**（`runner/audit-chain.mjs`）——每條 `audit.jsonl` 行都帶 `{ chain: { prev, mac } }`；編輯、刪除、複製或重排任何一行都會斷鏈，`npm run audit:logs` 回報第一個損壞的檔案 + 行號。由專用穩定 0600 金鑰簽章（不是每次啟動的 runner 密鑰）；尾部截斷可相較外部記錄的標頭 mac 偵測。完整語意 + 限制：[SECURITY.md](../SECURITY.md)。
+- **HMAC 雜湊鏈稽核日誌**（`runner/audit-chain.mjs`）——每條 `audit.jsonl` 行都帶 `{ chain: { prev, mac } }`；編輯、刪除、複製或重排任何一行都會斷鏈，`npm run audit:logs` 回報第一個損壞的檔案 + 行號。由專用穩定 0600 金鑰簽章（不是每次啟動的 runner 密鑰）；尾部截斷可相較外部記錄的標頭 mac 偵測。完整語意 + 限制：[SECURITY.md](SECURITY.zh-TW.md)。
 - **節點註冊表加固** —— 對等探測回應體經硬 256 KB 上限串流讀取（`readCappedJson`）；對端提供的 id/url/label/gpu 中的 ANSI 逸出負載在正規化前被剝離；Ed25519 **TOFU 金鑰釘定**拒絕交換已釘定節點公開金鑰的重新註冊（`POST /nodes` 回應 `400`）。
 - **Manifest CSP + 稽核閘道 9–10** —— 擴充頁面取得 `'self'` 預設 CSP（無 `unsafe-inline`/`unsafe-eval`，迴圈 `connect-src`），必要主機權限必須是精確網站；萬用字元只允許出現在 `optional_host_permissions` 下。兩者每次發布都由 `npm run audit` 強制。
 - **對抗性模糊測試套件**（`tests/fuzz-hardening.test.js`）—— 500 次決定性迭代：原型污染事件負載、鏈篡改操作（位元翻轉 / 刪行 / 複製 / 重排 / 插入垃圾）、探測體溢出、ANSI 注入與 TOFU 金鑰交換序列。
@@ -195,8 +195,8 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.4.0** *（目前）* —— 硬體調校器（`tune.mjs`）、附 ZK 加入握手的好友算力邀請權杖（`invite.mjs`）、零 git 專案引導器（`POST /project/init`）、Game Dev 預設 + Scene/Meta/GC lint 閘道（`gamedev-gate.mjs`），以及 Pass 2C 加固：雜湊鏈稽核日誌、TOFU 節點釘定、探測上限、manifest CSP 閘道。下一步：squads——4–6 節點階層式聯邦、角色晉升/再平衡、條件式 `[!RACE: n=2]`、附即時倒數 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave。
 - **v0.5.0** —— Shadow Architect 故障轉移（簽章 `#shadow=` 邀請、30s 心跳租約、加密增量同步、STANDBY_ARMED 自動恢復）、$0 P2P 訊號傳遞、2-of-2 ZK 憑證。統一 PWA `/deck` + `/arena`，附房間原則、審核與分角色排行榜。
 
-完整設計：[ARCHITECTURE.md](../ARCHITECTURE.md) · 實戰搭建：
-[RECIPES.md](../RECIPES.md)
+完整設計：[ARCHITECTURE.md](ARCHITECTURE.zh-TW.md) · 實戰搭建：
+[RECIPES.md](RECIPES.zh-TW.md)
 
 ## 約束（不可妥協）
 

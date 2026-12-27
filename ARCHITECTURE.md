@@ -233,8 +233,8 @@ pretending to be one big GPU.
 
 ## 11. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
 
-The design goal: heterogeneous GPUs (e.g., RTX 4070 Ti + RTX 3060 + GTX 1060
-6GB on x1/x4 mining-riser lanes) join one Squad **without** pretending to be
+The design goal: heterogeneous GPUs (e.g., RTX 4070 Ti + RTX 3060 + GTX 1080
+8GB on x1/x4 mining-riser lanes) join one Squad **without** pretending to be
 one big GPU.
 
 - **Port/role pinning via `CUDA_VISIBLE_DEVICES`**: each role is pinned to a

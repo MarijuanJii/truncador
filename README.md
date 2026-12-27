@@ -41,12 +41,12 @@ Web Store**, or load the repo build unpacked (see *Verify & load* below).
 ## Why Most AI Tools Fail on 8GB–16GB Consumer GPUs
 
 You do not need a cloud bill or a 24GB card to run a serious AI workflow. This
-rig is a **gaming laptop + a dusty spare GPU (a GTX 1060 6GB)** plus a **free
-cloud Architect tier** — and Truncador is what makes that mix work: strict
-anonymization keeps secrets home, redacted checkpoints keep context windows
-alive, and the local Sentinel referee keeps small models honest. The spare GPU
-runs the Workhorse; the free cloud tier runs the Architect; everything else
-never leaves `127.0.0.1`.
+rig is a **desktop PC — AMD Ryzen 7 5800X3D + RTX 4070 Ti 12GB — with a spare
+GTX 1080 8GB sidecar on the LAN/Tailscale mesh** plus a **free cloud Architect
+tier** — and Truncador is what makes that mix work: strict anonymization keeps
+secrets home, redacted checkpoints keep context windows alive, and the local
+Sentinel referee keeps small models honest. The 4070 Ti runs the Workhorse, the
+1080 sidecar takes Verifier duty; everything else never leaves your network.
 
 ## The 6-Role Autonomous Stack
 
@@ -71,7 +71,7 @@ project/runtime auto-probe → auto-configured `truncador.qa.json` driver match
 
 ### 6-Role Interaction Map
 
-```
+```yaml
   Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
    (plan)                    (code eyes)               (executes)         (two-axis QA)
      ▲                                                                             │

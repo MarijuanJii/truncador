@@ -1,0 +1,83 @@
+> 🌐 [English](../SECURITY.md) · [README](README.ja.md)
+
+# Truncador — セキュリティモデル(v0.4.5)
+
+Truncador は、AI コンテキスト圧縮のためのローカルファースト・ゼロ依存のブラウザ拡張で、オプションのローカルランナーデーモンとマルチノードクラスタを伴います。本書はそのセキュリティ姿勢の監査対応サマリーです。
+
+## 脅威モデル — 拡張
+
+| 脅威 | 緩和策 |
+| --- | --- |
+| 拡張が任意のサイトを読む | `host_permissions` の厳格な AI サイト許可リスト(`chatgpt.com`、`claude.ai`、`gemini.google.com`、`chat.deepseek.com`)と `activeTab` のみ。それ以外には `optional_host_permissions`(`https://*/*`、`http://localhost/*`、`http://127.0.0.1/*`)経由の明示的なオリジンごとの付与と、"Enable on Current Site" のクリック承認フローが必要。 |
+| シークレットがストレージ / クリップボード / エクスポートに漏れる | `redactor.js` が API キー、Bearer/JWT トークン、SSH & PGP 秘密鍵ブロック、汎用のシークレット代入、ホームディレクトリのユーザー名(`/home/<user>` → `/home/Guest`)を、ものが `chrome.storage.local` に永続化される *前に*、クリップボードにコピーされる前に、エクスポートされる前にスクラブする。すべての秘匿化は `{ redactedText, redactionCount, matchedRules }` を返すため、*Preview Raw Payload* インスペクターが正確な統計を表示できる。 |
+| 注入された HTML による DOM XSS | `innerHTML` ゼロ方針:動的 UI(ポップアップとコンテンツスクリプト)はすべて `document.createElement` + `textContent` でのみ構築。これにより Trusted Types CSP ページ(例:Gemini)が注入をブロックことも防がれる。`extension/` 内に `outerHTML` も `insertAdjacentHTML` もどこにもない。 |
+| ネストされたコードフェンスによるプロンプト/チェックポイント破損 | `protocol.js#wrapSafeMarkdownFence` がペイロード内の最長バックティック連続を計算し、1 段長いフェンス(`maxRun + 1`、最小 3)でラップするため、ネストされた ```` ブロックがチェックポイントのコピーバブルを壊さない。 |
+| サプライチェーン / 改ざんされたリリース | ビルドは依存なしのスクリプト; リリースは決定論的にパッケージ化され、すべてのアーティファクトが検証用に `dist-releases/SHA256SUMS.txt`(SHA-256)へハッシュ化される。 |
+| データの外部持ち出し | 拡張はそれ自身のネットワーク呼び出しを一切行わない。すべての状態は `chrome.storage.local` / `sessionStorage` にあり; バックアップはユーザー開始のファイルダウンロードのみ。 |
+
+## 脅威モデル — ランナー & ノードクラスタ(v0.3.0 → v0.4.0 Pass 2C)
+
+オプションのローカルランナー(`runner/truncador-runner.mjs`、デフォルト `127.0.0.1:4815`)は監査ログ、ノードレジストリ、セッショングルートを公開する。すべてのリクエストが敵対的であるかのように強化されている:
+
+| 脅威 | 緩和策 |
+| --- | --- |
+| デーモンへの LAN / ドライブバイアクセス | デフォルトのループバックバインドに加え、Host ヘッダー許可リストゲート — それ以外はすべて `403 HOST_REJECTED`(監査済み)。Slowloris 型の停滞リクエストはアイドルタイムアウト上限で死亡する。 |
+| 未署名またはリプレイされたリクエスト | すべての非 GET ルートが `X-Truncador-Sig` を要求: タイムスタンプ + メソッド + パス + ボディに対する HMAC-SHA256 で、**起動ごと**のエフェメラルシークレット(アウトオブバンドで配布、招待ハンドシェイク)を鍵とする。≤60 秒ウィンドウ外のタイムスタンプは拒否; 比較は `timingSafeEqual`。失敗は `401 BAD_SIGNATURE` を返し、監査される。 |
+| 偽造 / 過大サイズのピアプローブ応答 | `node-registry.mjs` はプローブボディをハードキャップ 256 KB(`MAX_PROBE_BODY_BYTES`)の `readCappedJson` でストリーム処理 — 無制限または敵対的な JSON ボディはメモリを枯渇させる代わりにプローブを中断する(ノードはオンラインのまま穏やかに劣化)。 |
+| ノードメタデータ経由のターミナルエスケープ注入 | ピアが供給する `id`、`url`、`label`、`gpu` 文字列は正規化前に `stripAnsi()`(CSI/OSC/単独 ESC 除去、固定長)を通過するため、ANSI ペイロードが `/nodes` 出力やターミナルログに再出現することはない。 |
+| ノード ID スワップ(MITM 再登録) | Ed25519 **TOFU キーピン留め**: ある id に対して最初に見られた `publicKey`(16 進 88 文字 = SPKI DER)をピン留め; 後続の異なるキーでの upsert はスローし、`POST /nodes` で `400` として表面化する。ピンはメモリのみ — ランナー再起動でクリアされ、アウトオブバンドのフィンガープリント検証後にレジストリ API(`unpin`)から除去可能。 |
+| 監査ログの改ざん(編集 / 削除 / 重複 / 並べ替え) | すべての監査行は HMAC ハッシュチェーン: `{ chain: { prev, mac } }`、ここで `mac = HMAC-SHA256(auditKey, prev + "." + body)`(`runner/audit-chain.mjs`)。検証は 1 世代のローテーションまで追跡し、最初に壊れた行を報告する。以下の限界を参照 — これは改ざんの *証拠* であり、防止ではない。 |
+| キーファイルの混同 | チェーン鍵は専用の安定シークレット(デフォルト `runner/audit/audit.key`、モード 0600、gitignore 済み; `TRUNCADOR_AUDIT_KEY` 環境変数が優先)— 意図的に **not** 起動ごとのランナーシークレット(ローテーションするためチェーンの錨になれない)。破損した既存キーファイルは静かに新しいチェーンを開始する代わりにフェイルクローズ。 |
+
+### 監査チェーンのセマンティクス(何を証明するかを正確に)
+
+- **厳格**: 内部の `prev`/`mac` リンケージ。いかなる行の編集、削除、重複、並べ替え、挿入もチェーンを断裂し、検証は正確なファイル + 行 + 理由を報告する。チェーンは永続的な書き込みの後にのみ進むため、失敗した追記がギャップを残すことはない。
+- **ソフトなジェネシス**: ローテーションは `<name>.1.jsonl` を上書きするため、2 回のローテーション後は生き残ったヘッドが正当に失われた歴史を継続する。これは削除されたアーカイブと区別がつかず、失敗する代わりに `fromGenesis:false`(CLI WARN)を報告する。完全なジェネシスカバーを回復するには `runner/audit/` をアーカイブすること。
+- **アップグレード注意**: レガシーの非チェーン `audit.jsonl`(v0.4.0 以前)は、チェーニングが有効になると検証に失敗する — アップグレード時に 1 回削除かローテーションを行うこと。
+
+## v0.4.5 追補 — ボイス、リース & 免疫記憶
+
+- **Voice Co-Director の秘匿化**: `[!SAY:]` / `[!ASK_VOICE:]` の発話は合成前にリダクターを通過; 生のシークレットがスピーカーや署名付き `/audio/speak` シーム(すべての非 GET ルートと同じ HMAC ゲート)に到達することはない。
+- **ファイル所有権リース**(`runner/lease-manager.mjs`)は同時編集を静かな上書きの代わりに明示的な `409 LEASE_CONFLICT` に変える; TTL 制限付き(デフォルト 15 分、最大 60 分)なので死んだチームメイトが永遠にスコープをロックしない。
+- **Antibody 隔離はフェイルクローズ**: ≥4 の失敗シグネチャに抵触したステップは、より多くのトークンを燃やすか秘匿化済み内容を再露出する前に隔離される。
+
+## マニフェスト & パッケージゲート(`scripts/audit.mjs`、`npm run audit` で実行)
+
+10 の自動ゲートがハード制約を強制; セキュリティ関連のもの:
+
+- **ゲート 2** — extension/、runner/、scripts/ 内に動的 HTML シンク(`innerHTML` / `outerHTML` / `insertAdjacentHTML` / `eval` / `new Function`)ゼロ。
+- **ゲート 8** — シャルエスケープハッチなし: runner/ または scripts/ のどこにも `shell: true` の spawn オプションゼロ、直接の子プロセス exec シンクゼロ。
+- **ゲート 9** — マニフェスト CSP が `content_security_policy.extension_pages` 配下に存在し、`'self'` デフォルト、`'unsafe-inline'` / `'unsafe-eval'` / `'unsafe-hashes'` なし、そしてループバックランナーへの到達を保つ `connect-src`(`127.0.0.1` + `localhost`)。
+- **ゲート 10** — 必須の `host_permissions` は正確なサイトでなければならず、ホストパートのワイルドカード(`<all_urls>`、scheme://host-star)は `optional_host_permissions` 配下でのみ許可。
+
+## 不変条件(レビュー + テストで強制)
+
+1. **動的 HTML シンクなし。** `extension/` 内の `innerHTML`、`outerHTML`、`insertAdjacentHTML` の grep は何も返してはならない。
+2. **永続化/表示の前に秘匿化。** すべてのストレージ書き込み、クリップボード書き込み、バックアップエクスポート、ペイロードプレビューが `TruncadorRedactor` を通過する。
+3. **生のシークレットは決してログに記録されない。** ユーザーペイロードの `console.log` なし; ログに書いてよいのはカウントとルール名のみ。
+4. **決定論的なパッケージング。** `scripts/build-chromium.mjs` / `scripts/build-firefox.mjs` は同一のファイルセットを生成し `SHA256SUMS.txt` を書き込む。
+5. **実行時 npm 依存ゼロ。** リポジトリ全体で Node.js ビルトインのみ(`crypto`、`fs`、`path`、`http`)。
+
+## データフロー
+
+```
+  popup.html/popup.js ──messages──▶ background.js (service worker / event page)
+        │                              │
+        │ redactor.js (save/export)    │ commands: Alt+Shift+C / Alt+Shift+S
+        ▼                              ▼ tabs.sendMessage (+ scripting fallback)
+ chrome.storage.local ◀──────── content.js (AI hosts only)
+                                    │      │
+                          selectors.js   protocol.js / i18n.js
+                          (DOM finders)  (tags, fences, labels)
+```
+
+- `popup` ↔ `background`: 設定、スヌーズアラーム、チェックポイント要求。
+- `background` ↔ `content`: キャプチャ/チェックポイント/insert-prompt メッセージ; コンテンツスクリプトは許可リスト済みオリジンでのみ実行される。
+- `protocol.js` は正規のワイヤタグ(`[!FOCUS:]`、`[!CHECKPOINT]`、…)を定義し、これは UI 言語に関係なく **常に英語**; `i18n.js` は人間向けラベルのみをローカライズする。
+
+## 既知の限界(正直なリスト)
+
+1. **外部アンカーがなければテール切り捨ては検出不可能。** 書き込みアクセスを持つ攻撃者は最後の行を削除し、何も再スタンプしない — チェーンは新しいテールまで引き続き検証される。`npm run audit:logs` がヘッド mac を表示する; 切り捨てを検出するにはマシン外に記録(または `audit.jsonl` を読み取り専用/マシン外で配布)すること。
+2. **チェーン鍵はログと同じマシン上に存在する。** root レベルの攻撃者は両方を読み、偽造の歴史を再署名できる。チェーンは安易な改ざんのハードルを上げフォレンジック証拠を与える; リモートアテステーションシステムではない。
+3. **TOFU ピンはボラタイルだ。** ランナー再起動でクリアされるため、再起動後の単一アップタイムウィンドウ内だけで起こるキー交換は初見として受け入れられる。高保証フリートにはアウトオブバンドのフィンガープリントチェックを組み合わせること。
+4. **レガシーログは 1 回失敗する。** v0.4.0 以前からのアップグレード: 検証結果を信頼する前に、既存の非チェーン `audit.jsonl` を削除かローテーションを行うこと。

@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { TIMELAPSE_MAX_ENTRIES } from "./timelapse-ledger.mjs";
+import { topologyNodes, antibodyRules, latestSentinelPass } from "./v050-routes.mjs"; // shared sanitized projections
 
 const DECK_DIR = join(dirname(fileURLToPath(import.meta.url)), "deck");
 
@@ -114,8 +115,9 @@ function sendJson(res, status, obj) {
 
 /**
  * Build the deck route handler. Deps: { version, audit, antibodies, leases,
- * timelapse, nodes, sseClients } — all read-only seams from createRunner.
- * Returns async (req, res, pathname) => true when the deck handled the request.
+ * timelapse, nodes, banditRouter, sseClients } — all read-only seams from
+ * createRunner. Returns async (req, res, pathname) => true when the deck
+ * handled the request.
  */
 export function createDeckRoutes(deps = {}) {
   const version = String(deps.version || "");
@@ -158,9 +160,25 @@ export function createDeckRoutes(deps = {}) {
     };
   }
 
+  /** Pass 2 cards for the deck: same sanitized projections /topology and /briefing serve signed. */
+  function topologySnapshot() {
+    const arms = deps.banditRouter && typeof deps.banditRouter.stats === "function" ? deps.banditRouter.stats() : [];
+    return {
+      nodes: topologyNodes(deps.nodes),
+      ucb1: arms.map((a) => ({ role: a.role, model: a.model, pulls: a.pulls | 0, passRate: a.passRate })),
+      antibodies: antibodyRules(deps.antibodies, 8).map((r) => ({ stepId: r.stepId, fails: r.fails, quarantined: r.quarantined })),
+    };
+  }
+
+  function briefingSnapshot() {
+    const leases = deps.leases && typeof deps.leases.leases === "function" ? deps.leases.leases() : [];
+    return { latestSentinelPass: latestSentinelPass(deps.audit), activeLeases: leases.length, antibodyRules: antibodyRules(deps.antibodies) };
+  }
+
   return async function deckRoutes(req, res, pathname) {
     const asset = ASSET_TABLE.find(([p]) => p === pathname);
-    if (!asset && pathname !== "/deck/state" && pathname !== "/deck/events") return false;
+    const jsonRoute = pathname === "/deck/state" || pathname === "/deck/topology" || pathname === "/deck/briefing";
+    if (!asset && !jsonRoute && pathname !== "/deck/events") return false;
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD", "content-type": "application/json" });
       res.end(JSON.stringify({ error: "METHOD_NOT_ALLOWED" }));
@@ -168,6 +186,8 @@ export function createDeckRoutes(deps = {}) {
     }
     if (asset) { serveAsset(req, res, asset); return true; } // explicit true: the writers return undefined
     if (pathname === "/deck/state") { sendJson(res, 200, snapshot()); return true; }
+    if (pathname === "/deck/topology") { sendJson(res, 200, topologySnapshot()); return true; }
+    if (pathname === "/deck/briefing") { sendJson(res, 200, briefingSnapshot()); return true; }
     openStream(req, res);
     return true;
   };

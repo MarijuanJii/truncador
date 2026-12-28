@@ -9,6 +9,7 @@
     "audit:logs": "node runner/audit-chain.mjs",
     "bump": "node scripts/bump-version.mjs",
     "doctor": "node scripts/doctor.mjs",
+    "setup": "node scripts/setup.mjs",
     "tune": "node scripts/tune.mjs",
     "invite": "node scripts/invite.mjs",
     "runner": "node runner/truncador-runner.mjs",

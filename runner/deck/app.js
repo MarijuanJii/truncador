@@ -142,9 +142,66 @@ function renderFrame() {
   if (f.say) box.append(el("p", "say", `“${f.say}”`));
 }
 
+/* ---------- Pass 2 cards: Live Topology + Morning Briefing ---------- */
+
+function renderTopology(data) {
+  const list = $("topology");
+  const chips = $("ucb1");
+  list.textContent = "";
+  chips.textContent = "";
+  for (const n of (data && data.nodes) || []) {
+    const row = el("li", `node ${n.status === "online" ? "ok" : "off"}`);
+    row.append(
+      el("strong", null, n.id),
+      el("span", "muted", `${n.tier} · ${(n.roles || []).join(",") || "?"}`),
+      el("span", "muted", `slots ${n.slotsIdle ?? 0}/${n.slotsTotal ?? 0}`),
+    );
+    if (n.gpu) row.append(el("span", "muted", n.gpu));
+    if (n.vramMiB) row.append(el("span", "muted", `${Math.round(n.vramMiB / 1024)} GiB`));
+    if (n.gpuTempC != null) row.append(el("span", "muted", `${n.gpuTempC}°C`));
+    list.append(row);
+  }
+  if (!list.children.length) list.append(el("li", "muted", "No nodes reporting."));
+  for (const a of (data && data.ucb1) || []) {
+    chips.append(el("span", "chip", `${a.role}→${a.model} · ${a.pulls} pulls · ${(100 * (a.passRate || 0)).toFixed(0)}%`));
+  }
+}
+
+function renderBriefing(data) {
+  const list = $("briefing");
+  list.textContent = "";
+  const pass = data && data.latestSentinelPass;
+  if (pass) {
+    const row = el("li", "ab healed");
+    row.append(el("strong", null, `Sentinel PASS · ${pass.stepId || "?"}`),
+      el("span", "muted", pass.at ? new Date(pass.at).toLocaleString() : ""));
+    list.append(row);
+  } else {
+    list.append(el("li", "muted", "No Sentinel PASS recorded yet."));
+  }
+  const leaseRow = el("li", "lease");
+  leaseRow.append(el("strong", null, `Active leases: ${(data && data.activeLeases) || 0}`));
+  list.append(leaseRow);
+  for (const r of (data && data.antibodyRules) || []) {
+    const row = el("li", `ab ${r.quarantined ? "quarantine" : ""}`);
+    row.append(el("strong", null, r.stepId || "?"), el("span", "muted", `fails ${r.fails ?? 0}`),
+      el("span", "status", r.quarantined ? "QUARANTINED" : "watching"));
+    list.append(row);
+  }
+}
+
 /* ---------- hydration + live stream ---------- */
 
 let hydrateTimer = null;
+
+/** Fetch one Pass 2 card endpoint; failures blank the card, never the deck. */
+async function loadCard(path, render) {
+  try {
+    const res = await fetch(path, { cache: "no-store" });
+    if (!res.ok) throw new Error(`${path} ${res.status}`);
+    render(await res.json());
+  } catch (err) { /* keep last good render */ }
+}
 
 async function hydrate() {
   try {
@@ -160,6 +217,7 @@ async function hydrate() {
   } catch (err) {
     $("version").textContent = "offline";
   }
+  await Promise.all([loadCard("/deck/topology", renderTopology), loadCard("/deck/briefing", renderBriefing)]);
 }
 
 /** Debounced re-hydrate for board-style events (nodes/leases/timelapse/kill). */

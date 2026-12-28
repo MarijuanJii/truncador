@@ -32,6 +32,7 @@ import { createBanditRouter } from "./bandit-router.mjs"; // v0.4.5 Pass 2: UCB1
 import { createLeaseManager } from "./lease-manager.mjs"; // v0.4.5 Pass 2: scoped teammate directory leases
 import { createTimelapseLedger } from "./timelapse-ledger.mjs"; // v0.4.5 Pass 2: Sentinel PASS timelapse ledger
 import { createDeckRoutes } from "./deck-routes.mjs"; // v0.5.0-dev: local Web Cockpit PWA (/deck)
+import { createV050Routes } from "./v050-routes.mjs"; // v0.5.0-dev Pass 2: quorum/shift/cartridge/directory/topology/briefing
 import { resolveBootSecret } from "./boot-secret.mjs"; // v0.4.5 Pass 1: extracted to keep the daemon under the LOC ceiling
 import { REPLAY_WINDOW_MS, signRequest, verifySignature } from "./http-auth.mjs"; // v0.4.5 Pass 2: HMAC auth extraction
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
@@ -134,7 +135,8 @@ export function createRunner(opts = {}) {
   const leaseManager = createLeaseManager({ audit, onEvent: (rec) => sseBroadcast("leases", rec) }); // scoped workspace leases
   const timelapseLedger = createTimelapseLedger({ audit, onEvent: (rec) => sseBroadcast("timelapse", rec) }); // Sentinel PASS timeline
   const deckRoutes = createDeckRoutes({ version: RUNNER_VERSION, audit, antibodies, leases: leaseManager, // v0.5.0-dev Web Cockpit
-    timelapse: timelapseLedger, nodes, sseClients });
+    timelapse: timelapseLedger, nodes, banditRouter, sseClients });
+  const v050 = createV050Routes({ nodes, antibodies, leases: leaseManager, banditRouter, audit }); // Pass 2 grouped routes
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
@@ -307,6 +309,7 @@ export function createRunner(opts = {}) {
       if (url.pathname === "/bandit/stats" || url.pathname === "/bandit/record") { const out = await banditRouter(url.pathname, body, req.method); return send(res, out.status, out.body); }
       if (url.pathname === "/leases") { const out = await leaseManager(url.pathname, body, req.method); return send(res, out.status, out.body); }
       if (url.pathname === "/timelapse") { const out = await timelapseLedger(url.pathname, body, req.method); return send(res, out.status, out.body); }
+      if (await v050(req, res, url.pathname, body)) return; // v0.5.0-dev Pass 2: grouped quorum/shift/session/cartridge/directory/topology/briefing routes
       return send(res, 404, { error: "NOT_FOUND" });
     } catch (err) {
       if (err && err.status === 413) { // body cap exceeded → answer 413, then drop the socket

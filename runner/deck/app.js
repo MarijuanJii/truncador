@@ -190,6 +190,34 @@ function renderBriefing(data) {
   }
 }
 
+/* ---------- Pass 1 card: Raw Handoff Vault drawer ---------- */
+
+function renderHandoff(data) {
+  const box = $("handoff-raw");
+  const meta = $("handoff-meta");
+  const h = data && data.handoff;
+  if (!h) {
+    box.value = "";
+    meta.textContent = "Vault empty — nothing staged yet.";
+    return;
+  }
+  box.value = String(h.text == null ? "" : h.text); // server already redacted + stripped control chars
+  meta.textContent = `${h.label} · ${h.bytes} bytes · staged ${new Date(h.createdAt).toLocaleString()}`;
+}
+
+function initHandoffCopy() {
+  $("handoff-copy").addEventListener("click", async () => {
+    const btn = $("handoff-copy");
+    try {
+      await navigator.clipboard.writeText($("handoff-raw").value);
+      btn.textContent = "Copied";
+    } catch (err) {
+      btn.textContent = "Copy failed";
+    }
+    setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+  });
+}
+
 /* ---------- hydration + live stream ---------- */
 
 let hydrateTimer = null;
@@ -217,7 +245,10 @@ async function hydrate() {
   } catch (err) {
     $("version").textContent = "offline";
   }
-  await Promise.all([loadCard("/deck/topology", renderTopology), loadCard("/deck/briefing", renderBriefing)]);
+  await Promise.all([
+    loadCard("/deck/topology", renderTopology), loadCard("/deck/briefing", renderBriefing),
+    loadCard("/deck/handoff", renderHandoff),
+  ]);
 }
 
 /** Debounced re-hydrate for board-style events (nodes/leases/timelapse/kill). */
@@ -275,5 +306,6 @@ function initDrawer() {
 $("refresh").addEventListener("click", hydrate);
 $("scrubber").addEventListener("input", renderFrame);
 initDrawer();
+initHandoffCopy();
 hydrate();
 connectStream();

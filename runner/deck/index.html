@@ -51,6 +51,15 @@
       <ul id="briefing" class="list"></ul>
     </section>
 
+    <section class="panel wide" aria-labelledby="h-handoff">
+      <h2 id="h-handoff">Raw Handoff Vault</h2>
+      <div id="handoff-meta" class="muted">Vault empty — nothing staged yet.</div>
+      <textarea id="handoff-raw" rows="6" readonly wrap="off"
+                aria-label="Latest staged handoff (read-only)"
+                placeholder="No handoff staged yet."></textarea>
+      <button id="handoff-copy" type="button">Copy</button>
+    </section>
+
     <section class="panel wide" aria-labelledby="h-timelapse">
       <h2 id="h-timelapse">Time-Lapse</h2>
       <input id="scrubber" type="range" min="0" max="0" step="1" value="0"

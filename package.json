@@ -1,6 +1,6 @@
 {
   "name": "truncador",
-  "version": "0.5.0",
+  "version": "0.6.0-dev",
   "private": true,
   "description": "Deterministic Multi-AI Execution Engine & Context Compressor: local-first browser extension + zero-dependency local runner with quorum-gated execution, adaptive role shifting, skill cartridges and a one-click stack doctor.",
   "scripts": {

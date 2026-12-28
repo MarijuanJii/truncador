@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { TIMELAPSE_MAX_ENTRIES } from "./timelapse-ledger.mjs";
 import { topologyNodes, antibodyRules, latestSentinelPass } from "./v050-routes.mjs"; // shared sanitized projections
+import { sharedHandoffVault } from "./handoff-vault.mjs"; // same RAM vault the signed /handoff routes use
 
 const DECK_DIR = join(dirname(fileURLToPath(import.meta.url)), "deck");
 
@@ -60,6 +61,9 @@ const NODE_FIELDS = ["id", "label", "os", "tier", "status", "roles", "roleMode",
 const FEED_FIELDS = ["at", "type", "stepId", "status", "nodeId", "leaseId", "scope", "released", "killed"];
 const LEASE_FIELDS = ["leaseId", "nodeId", "scope", "acquiredAt", "ttlMs", "expiresAt"];
 const FRAME_FIELDS = ["sha", "stepId", "summary", "say", "tokens", "at"]; // thumbnail stripped: may be a path
+
+/** Unsigned JSON card endpoints the deck client hydrates via loadCard(). */
+const DECK_JSON_ROUTES = new Set(["/deck/state", "/deck/topology", "/deck/briefing", "/deck/handoff"]);
 
 const NODE_ACTIONS = new Set(["register", "heartbeat", "update"]);
 const LEASE_EVENTS = new Set(["acquire", "renew", "release"]);
@@ -122,6 +126,7 @@ function sendJson(res, status, obj) {
 export function createDeckRoutes(deps = {}) {
   const version = String(deps.version || "");
   const sseClients = deps.sseClients;
+  const handoffVault = deps.vault || sharedHandoffVault; // tests inject an isolated vault
 
   function serveAsset(req, res, [routePath, fileName, type]) {
     let body;
@@ -177,7 +182,7 @@ export function createDeckRoutes(deps = {}) {
 
   return async function deckRoutes(req, res, pathname) {
     const asset = ASSET_TABLE.find(([p]) => p === pathname);
-    const jsonRoute = pathname === "/deck/state" || pathname === "/deck/topology" || pathname === "/deck/briefing";
+    const jsonRoute = DECK_JSON_ROUTES.has(pathname);
     if (!asset && !jsonRoute && pathname !== "/deck/events") return false;
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD", "content-type": "application/json" });
@@ -188,6 +193,7 @@ export function createDeckRoutes(deps = {}) {
     if (pathname === "/deck/state") { sendJson(res, 200, snapshot()); return true; }
     if (pathname === "/deck/topology") { sendJson(res, 200, topologySnapshot()); return true; }
     if (pathname === "/deck/briefing") { sendJson(res, 200, briefingSnapshot()); return true; }
+    if (pathname === "/deck/handoff") { sendJson(res, 200, { handoff: handoffVault.latest() }); return true; }
     openStream(req, res);
     return true;
   };

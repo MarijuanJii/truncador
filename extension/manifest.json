@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Truncador",
   "version": "0.5.0",
-  "description": "Deterministic Multi-AI Execution Engine & Context Compressor: local-first rolling checkpoints, secret redaction, quorum-gated execution and Cloud Architect + Local Workhorse handoffs.",
+  "description": "Deterministic multi-AI execution engine & context compressor with secret redaction and local /deck.",
   "permissions": [
     "activeTab",
     "storage",

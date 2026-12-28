@@ -18,9 +18,7 @@ state into redacted checkpoints, produces one-click handoffs between a **Cloud
 Architect** (the AI planning your work) and a **Local Workhorse** (the model
 executing it), and gates every QA step through a local Sentinel referee before any failure receipt is allowed to burn another turn.
 
-Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no
-telemetry, no dependencies — not even at build time. Available on the **Chrome
-Web Store**, or load the repo build unpacked (see *Verify & load* below).
+Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no telemetry, no dependencies — not even at build time. Available on the **Chrome Web Store**, or load the repo build unpacked (see *Verify & load* below).
 
 ## What's new in v0.5.0
 
@@ -64,10 +62,7 @@ context windows alive, and the local Sentinel keeps small models honest. The
 
 ## The 6-Role Autonomous Stack
 
-Six role contracts form the operational core — a *role contract* is a directive
-bundle plus a verification obligation, not a separate process. One physical
-model can wear several hats across turns; the Sentinel never wears one (it is
-code, not a prompt). Model pairings per VRAM class: [RECIPES.md](RECIPES.md).
+Six role contracts form the operational core — a *role contract* is a directive bundle plus a verification obligation, not a separate process. One physical model can wear several hats across turns; the Sentinel never wears one (it is code, not a prompt). Model pairings per VRAM class: [RECIPES.md](RECIPES.md).
 
 | # | Role | Job | Minimum rig | Recommended |
 |---|---|---|---|---|
@@ -85,14 +80,17 @@ project/runtime auto-probe → auto-configured `truncador.qa.json` driver match
 
 ### 6-Role Interaction Map
 
-```diff
-@@ Architect (plan) → Scout (code eyes) → Workhorse (executes) → Verifier (two-axis QA) @@
-+ [!STEP_CONFIG] decomposes work · repo/AST map · one-step diff · Severity × Intent critique
-@@ Verifier → Sentinel: verdict in, receipts out — deterministic gate, never a prompt @@
-+ PASS / FAIL receipt ≤180 tok · ISO-8601 stamped · X/X DAG barrier · redacted before egress
-@@ Observer (eyes) ⇄ truncador-runner (hands): UI self-test loop @@
-+ content.js DOM map + 📸 Snap Tab → pluggable reload / click / type drivers → Sentinel diffs both maps
-! Soft-Skip Gate: unforeseen UI harness errors → SKIPPED step + [!TEST_WALKTHROUGH] checklist (no turn burned)
+```mermaid
+flowchart LR
+  A["<b>Architect</b><br/><i>plan</i>"] -->|"[!STEP_CONFIG]"| S["<b>Scout</b><br/><i>code eyes</i>"]
+  S -->|"repo/AST map"| W["<b>Workhorse</b><br/><i>executes</i>"]
+  W -->|"diff"| V["<b>Verifier</b><br/><i>two-axis QA</i>"]
+  V -->|"verdict"| G["<b>Sentinel</b><br/><i>deterministic gate · X/X barrier</i>"]
+  G -->|"PASS / FAIL receipt ≤180 tok"| A
+  O["<b>Observer</b><br/><i>DOM map + 📸 Snap Tab</i>"] -->|"UI diff"| G
+  H["<b>Hands</b><br/><i>reload / click / type drivers</i>"] -->|"DOM state"| O
+  W -.->|"UI steps"| H
+  H -.->|"Soft-Skip Gate → [!TEST_WALKTHROUGH]"| G
 ```
 
 ### Hands + Eyes: automatic UI self-testing
@@ -220,21 +218,20 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
 
 ### Decentralized Indie Studio Fleet
 
-No central server, no account, no cloud broker — a studio is just friends'
-machines joined by invite tokens to one host's registry:
+No central server, no account, no cloud broker — a studio is just friends' machines joined by invite tokens to one host's registry:
 
-```
-   you (host rig)                        peer rigs (invite-joined)
-  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
-  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
-  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
-  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
-  └────────────────────┘  + SSE events  └──────────────────────────┘
-     every request signed · every node TOFU-pinned · audit lines hash-chained
+```mermaid
+flowchart LR
+  subgraph Host["<b>You (Host Rig)</b>"]
+    H1["<b>Architect + Sentinel</b><br/><i>/nodes registry · hash-chained audit</i>"]
+  end
+  subgraph Peers["<b>Peer Rigs (Invite-Joined)</b>"]
+    P1["<b>Workhorse</b> <i>(12GB local LLM)</i><br/><b>Verifier · Observer · Scout</b> <i>(spare GPU)</i>"]
+  end
+  Host <-->|"ZK handshake · HMAC POST /nodes<br/><i>SSE events · Ed25519 TOFU-pinned · tamper-evident chain</i>"| Peers
 ```
 
-Hot-swap playbook (swap a friend's box in/out mid-session without losing role
-coverage): [RECIPES.md](RECIPES.md) § Hot-Swap Cluster.
+Hot-swap playbook (swap a friend's box in/out mid-session without losing role coverage): [RECIPES.md](RECIPES.md) § Hot-Swap Cluster.
 
 ### Hardening & Tamper Evidence (v0.4.0 Pass 2C)
 

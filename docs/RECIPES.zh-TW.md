@@ -50,9 +50,22 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 ---
 
+### v0.5.0 —— 一條命令到就緒堆疊
+
+`npm run setup` 一次性跑完硬體調校器與堆疊體檢（GPU 档位、llama-server 計劃、
+`/deck` URL）；隨後 `http://127.0.0.1:4815/deck` 開啟 Web 駕駛艙——SSE
+Sentinel/Antibody 即時串流、租約板、Time-Lapse 拖曳條、Topology/Briefing 檢視。
+
+- **自適應換擋模式**（`[!SHIFT_ROLE]`）在 VRAM 壓力下熱交換 Workhorse ↔
+  Architect——0600 工作階段帳本、2,400-token 上限、斷路器。
+- **法定人數與漸進式雲端救援**：破壞性步驟需 2-of-2 法定人數；失敗按
+  本機 → 雲端（去識別化）→ 人工升級，絕不靜默重試。
+
+---
+
 ## Recipe 1 — 單人：RTX 4070 Ti 12GB + 前沿雲端 Architect
 
-**今日已上線（v0.3.0-dev）。**參考設定：RTX 4070 Ti 上的本機 Workhorse、前沿雲端模型作為 Architect，由 Truncador 將兩者黏合。
+**今日已上線。**參考設定：RTX 4070 Ti 上的本機 Workhorse、前沿雲端模型作為 Architect，由 Truncador 將兩者黏合。
 
 ### 硬體與角色
 
@@ -93,11 +106,11 @@ node runner/truncador-runner.mjs
 
 ## Recipe 2 — 混合多 GPU 機組（mining-riser 友善）
 
-**v0.3.0-dev 已上線核心 + 路線圖尾部。**節點註冊表、🔒 Locked / 🔄 Dynamic 角色路由與 `--network=none` Saboteur 沙箱均已上線（ARCHITECTURE.md §10）；透過 `CUDA_VISIBLE_DEVICES` 的連接埠／角色釘選（§11）是剩餘的路線圖——聯邦黏合劑尚未出貨。
+**已上線核心 + 路線圖尾部。**節點註冊表、🔒 Locked / 🔄 Dynamic 角色路由與 `--network=none` Saboteur 沙箱均已上線（ARCHITECTURE.md §10）；透過 `CUDA_VISIBLE_DEVICES` 的連接埠／角色釘選（§11）是剩餘的路線圖——聯邦黏合劑尚未出貨。
 
 **機組：**RTX 4070 Ti 12GB（x16）+ RTX 3060 12GB（x4 riser）+ GTX 1080 8GB（x1 riser）。三種不同的 VRAM 等級、三種 PCIe 通道寬度——重點在於 Truncador 將它們視為*三個節點*，而不是一塊 GPU。
 
-### 已上線的節點叢集（v0.3.0-dev）
+### 已上線的節點叢集
 
 Peers 來自 `TRUNCADOR_NODES`（JSON 陣列或逗號分隔 URL）或 `~/.config/truncador/nodes.json`，透過線路探測（`GET /health` + llama-server `/props`），並由 runner 在 `GET /nodes` 上提供：
 ```json
@@ -129,11 +142,11 @@ CUDA_VISIBLE_DEVICES=2 node runner/truncador-runner.mjs   # Verifier   → 1080 
 
 ## Recipe 3 — 夜間 Away Mode 與 Saboteur → Audit → Modularize
 
-**路線圖 v0.2.3-dev。**你離開；Squad 在邊界內持續工作，只在需要決定時才通知你。
+**已上線（v0.2.3+）。**你離開；Squad 在邊界內持續工作，只在需要決定時才通知你。
 
-### Away Mode 機制（v0.2.3-dev 路線圖）
+### Away Mode 機制
 
-- **cwd 鎖定的 stdin 介面** *(v0.2.3-dev 已上線)*：每個 spawn 的工作階段都釘選到其工作目錄（`POST /session/launch`），並透過 stdin slash commands 供料——沒有任何步驟可以闖進另一個專案的樹。
+- **cwd 鎖定的 stdin 介面**：每個 spawn 的工作階段都釘選到其工作目錄（`POST /session/launch`），並透過 stdin slash commands 供料——沒有任何步驟可以闖進另一個專案的樹。
 - **Auto-KV Reset**：當節點的 context 超過其預算時，它從最後一次 Deep Save 硬性重設，而非靜默劣化。
 - **Diff-Hash Loop Breaker**：雜湊每個提議的 diff；步驟內的雜湊重複即為自動失敗（這就是已上線 2-Turn Escalation 斷路器的 `diffSignature` 那一半——Away Mode 只是讓它無人值守）。
 - **Atomic WIP Commits**：每個被接受的步驟都以自己的 commit 落地，因此夜間當機最多只損失一個步驟。
@@ -164,7 +177,7 @@ curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matri
 
 ## Recipe 4 — 好友群運算小隊與 spot 租用池化
 
-**已上線邀請流程（v0.4.0）+ 路線圖 v0.5.0。**四個朋友、四台機組（外加偶爾租用的 spot GPU），一個有公平記帳的 Squad。
+**已上線邀請流程 + v0.5.0 閘道。**四個朋友、四台機組（外加偶爾租用的 spot GPU），一個有公平記帳的 Squad。
 
 ### 今日已上線：鑄造邀請，朋友一行命令加入
 ```sh

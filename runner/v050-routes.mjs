@@ -1,5 +1,5 @@
 /**
- * Truncador — v0.5.0-dev Pass 2 grouped routes (runner/v050-routes.mjs)
+ * Truncador — v0.5.0 Pass 2 grouped routes (runner/v050-routes.mjs)
  * ONE handler mounts every Pass 2 surface so truncador-runner.mjs grows by a
  * single `if` line: /quorum/check, /escalation/next, /shift/state,
  * /session/ledger, /cartridges/load, /directory/peers, /topology, /briefing.

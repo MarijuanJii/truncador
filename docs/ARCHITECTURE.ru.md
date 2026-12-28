@@ -2,7 +2,7 @@
 
 # Truncador — Архитектура
 
-Справочник по дизайну **v0.4.5**. Каждый компонент ниже подчиняется двум жёстким ограничениям этой кодовой базы: **≤350 LOC на файл** (контролируется `scripts/audit.mjs`) и **ноль npm-зависимостей во время выполнения** (только встроенные модули Node + Web API браузера). Разделы роадмапа — опережающие чертежи; ядро v0.4.5 полностью реализовано и протестировано в `tests/`.
+Справочник по дизайну **v0.5.0**. Каждый компонент ниже подчиняется двум жёстким ограничениям этой кодовой базы: **≤350 LOC на файл** (контролируется `scripts/audit.mjs`) и **ноль npm-зависимостей во время выполнения** (только встроенные модули Node + Web API браузера). Разделы роадмапа — опережающие чертежи; ядро v0.5.0 полностью реализовано и протестировано в `tests/`.
 
 ## 1. Автономный стек из 6 ролей
 
@@ -167,7 +167,7 @@ Sentinel — чистый код Node.js/расширения — `0` VRAM, `0` 
 
 Таблицы лидеров по ролям (Architect / Scout / Workhorse / Verifier / Observer) с **потолком бейджей Apex на 250 / 500 / 2,500** побед на роль плюс тикер **MVP & Clutch Save**. Sentinel исключены из MVP-оценки по дизайну: судья не соревнуется.
 
-## 16. Ядро v0.4.5 — режиссёр, ledger, антитело, бандит, аренда, таймлапс
+## 16. Ядро v0.4.5 → v0.5.0 — режиссёр, ledger, аренды, кок, кворум, cartridge
 
 Все шесть модулей реализованы и протестированы (`tests/v045-*.test.js`):
 
@@ -177,18 +177,24 @@ Sentinel — чистый код Node.js/расширения — `0` VRAM, `0` 
 - **Bandit Router** (`extension/bandit-router.js`) — UCB1-выбор модели по ограниченному журналу телеметрии.
 - **Lease Manager** (`runner/lease-manager.mjs`) — файловые multiplayer-аренды; конфликты отвечают `409 LEASE_CONFLICT`; TTL по умолчанию 15м.
 - **Time-Lapse Ledger** (`extension/timelapse-ledger.js`) — ограниченная визуальная перемотка вердиктов PASS Sentinel.
+- **Новинка v0.5.0 Pass 1**: постоянные TOFU-пины (`tofu-pins.mjs` → `known-peers.json`, 0600, только CLI `--unpin`), авто-дакинг Discord (`audio-bridge.mjs`) и read-only PWA веб-кок с loopback-гейтом (`/deck`).
+- **Новинка v0.5.0 Pass 2**: гейт кворума (`quorum-gate.mjs`, деструктивные пути никогда не авто-одобряются), адаптивный режим перестроения передач (`shift-scheduler.mjs`, `[!SHIFT_ROLE]`, ledger 0600 + breaker), подписанный Skill Cartridge (`cartridge-loader.mjs` + `fence.js`), директория, `v050-routes.mjs`, `npm run setup`.
 
-## 17. Карта файлов (v0.4.5)
+## 17. Карта файлов (v0.5.0)
 
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
                       grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
 runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
-                      + node-registry.mjs + zk-peer-auth.mjs + sandbox-runner.mjs
-                      + lease-manager.mjs + observer-probe.mjs (127.0.0.1:4815)
-scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs
-tests/                26 test files — node --test tests/
+                      + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
+                      + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
+                      + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
+                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,
+                      bump-version.mjs, build-chromium/firefox.mjs
+tests/                28 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

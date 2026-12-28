@@ -5,7 +5,7 @@
  * it leaves this module, appended to the audit log and broadcast over SSE so
  * any connected surface (popup, content script, peer node) can voice it with
  * the Web Speech APIs. speakImpl is an injectable seam for tests/local TTS.
- * v0.5.0-dev Pass 1 adds Cross-OS Discord voice auto-ducking: opt-in
+ * v0.5.0 Pass 1 adds Cross-OS Discord voice auto-ducking: opt-in
  * startDiscordAutoDuck()/stopDiscordAutoDuck() lower music/browser sink-inputs
  * 35% while Discord voice is active and smoothly restore them 600ms after it
  * ends — pactl/wpctl argument arrays only, never a shell interpreter.

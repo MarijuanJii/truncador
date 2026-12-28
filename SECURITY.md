@@ -1,8 +1,24 @@
-# Truncador — Security Model (v0.5.0-dev)
+# Truncador — Security Model (v0.5.0)
 
 Truncador is a local-first, zero-dependency browser extension for AI context
 compression, plus an optional local runner daemon and multi-node cluster. This
 document is the audit-ready summary of its security posture.
+
+## 12-Layer Defense-in-Depth Security Map (v0.5.0)
+
+Four trust zones, twelve layers — a breach of any single layer still leaves
+the ones behind it standing:
+
+| Zone | Layers |
+|---|---|
+| 🟢 **Zone 1 — Browser** (extension pages & content scripts) | **L1** Exact-site host allowlist + click-to-grant optional origins · **L2** Zero dynamic HTML sinks + `'self'` CSP, no inline/eval · **L3** Tiered redactor scrubs secrets *before* storage, clipboard or export |
+| 🔵 **Zone 2 — Loopback daemon** (`127.0.0.1:4815`) | **L4** Loopback bind + Host-header gate (`403 HOST_REJECTED`) · **L5** HMAC-SHA256 request signatures, ≤60s replay window, `timingSafeEqual` · **L6** Hash-chained append-only audit log (tamper-*evident*) |
+| 🟣 **Zone 3 — Fleet mesh** (LAN / Tailscale peers) | **L7** Ed25519 TOFU key pinning, persistent 0600 `known-peers.json` · **L8** 256 KB probe-body cap + ANSI stripping on peer metadata · **L9** Rootless Saboteur sandbox: `--network=none`, read-only repo, 512 MB / 1 CPU / 30s |
+| 🟠 **Zone 4 — Execution gates** (v0.5.0) | **L10** 2-of-2 Quorum Gate: destructive paths (`.truncador/`, secrets, auth) never auto-approved · **L11** Signed Skill Cartridges: Ed25519-verified, `fence.js` neutralizes untrusted directives, executable keys hard-rejected · **L12** Opt-in Directory is metadata-only, Ed25519-signed heartbeats, https/loopback endpoints only |
+
+Cross-cutting invariants: zero runtime npm dependencies (Node built-ins
+only), deterministic hashed releases (`SHA256SUMS.txt`), and `shell: false`
+on every spawn — enforced by `npm run audit` gates 1–10 on every release.
 
 ## Threat model — extension
 
@@ -45,15 +61,16 @@ is hardened as if every request were hostile:
 - **Upgrade note**: a legacy unchained `audit.jsonl` (pre-v0.4.0) fails
   verification once chaining is on — delete or rotate it once on upgrade.
 
-## v0.5.0-dev addendum — cockpit, persistent pins & auto-duck
+## v0.5.0 addendum — cockpit, persistent pins, auto-duck & execution gates
 
 - **Web Cockpit auth story (deliberate)**: `GET /deck`, its static assets,
   `GET /manifest.webmanifest` and the deck SSE/state feed are **not** HMAC-signed
   — a browser `EventSource` cannot carry custom headers. They stay protected by
   the loopback bind + Host-header gate (`403 HOST_REJECTED`) and expose only
-  read-only snapshots (leases, timelapse, antibodies, nodes) that contain no
-  `runner.secret`, no local filesystem paths and no raw peer keys. Every
-  mutating route keeps its HMAC signature; there is no unauthenticated write.
+  read-only snapshots (leases, timelapse, antibodies, nodes, topology,
+  briefing) that contain no `runner.secret`, no local filesystem paths and no
+  raw peer keys. Every mutating route keeps its HMAC signature; there is no
+  unauthenticated write.
 - **StreamSync drawer isolation**: the cockpit iframe is sandboxed
   (`allow-scripts allow-same-origin allow-popups`), sends
   `Referrer-Policy: no-referrer`, and only ever loads the exact
@@ -67,6 +84,17 @@ is hardened as if every request were hostile:
   `pactl` / `wpctl` with argument arrays and `shell: false` only — no shell
   interpreter, no string commands; Windows/macOS return a clean native status
   instead of shelling out to anything.
+- **Quorum & shift ledgers**: the Quorum Gate rejects destructive path patterns
+  from auto-approval outright; Shift Mode session ledgers are written 0600 and
+  capped at 2,400 tokens so role-swap history stays local and bounded.
+- **Cartridge sanitization** (`runner/cartridge-loader.mjs` + `fence.js`):
+  packs must verify an Ed25519 signature before load; directive-bearing strings
+  from untrusted packs are neutralized, and executable keys (commands, scripts)
+  are hard-rejected — a cartridge can carry prompts, never code.
+- **Directory is metadata-only** (`runner/directory-client.mjs`): heartbeats
+  announce node id/capabilities only — no payloads, no paths, no keys; the
+  endpoint must be https or loopback, and the client stays off unless you set
+  `TRUNCADOR_DIRECTORY_URL`.
 
 ## v0.4.5 addendum — voice, leases & immune memory
 
@@ -147,3 +175,17 @@ Ten automated gates enforce the hard constraints; the security-relevant ones:
    Pair with out-of-band fingerprint checks for high-assurance fleets.
 4. **Legacy logs fail once.** Upgrading from pre-v0.4.0: delete or rotate the
    existing unchained `audit.jsonl` before trusting verification results.
+
+## Reporting a Vulnerability
+
+Please do **not** open a public issue for security problems. Report via either
+channel:
+
+- ✉️ Email **marijuanjii@gmail.com** (preferred — PGP on request), or
+- 🐙 GitHub **Private Vulnerability Reporting** on the repository's Security
+  tab.
+
+Include reproduction steps, affected version (popup footer or
+`package.json`) and impact assessment. Expect acknowledgment
+within 72 hours; fixes land behind the audit gates and ship in the next patch
+release with credit unless you prefer anonymity.

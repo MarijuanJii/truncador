@@ -1,5 +1,5 @@
 /**
- * Truncador — v0.5.0-dev Pass 2 tests (tests/v050-quorum-shift-cartridge.test.js)
+ * Truncador — v0.5.0 Pass 2 tests (tests/v050-quorum-shift-cartridge.test.js)
  *
  * Run with: node --test tests/v050-quorum-shift-cartridge.test.js
  * Covers: quorum gate + shadow failover, escalation ladder, shift scheduler

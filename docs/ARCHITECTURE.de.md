@@ -2,7 +2,7 @@
 
 # Truncador — Architektur
 
-**v0.4.5** Designreferenz. Jede Komponente unten gehorcht den zwei harten Constraints dieses Codebase: **≤350 LOC pro Datei** (erzwungen durch `scripts/audit.mjs`) und **null npm-Laufzeitabhängigkeiten** (nur Node-Built-ins + Browser-Web-APIs). Roadmap-Abschnitte sind vorwärtsgerichtete Blueprints; der v0.4.5-Kern ist vollständig implementiert und in `tests/` getestet.
+**v0.5.0** Designreferenz. Jede Komponente unten gehorcht den zwei harten Constraints dieses Codebase: **≤350 LOC pro Datei** (erzwungen durch `scripts/audit.mjs`) und **null npm-Laufzeitabhängigkeiten** (nur Node-Built-ins + Browser-Web-APIs). Roadmap-Abschnitte sind vorwärtsgerichtete Blueprints; der v0.5.0-Kern ist vollständig implementiert und in `tests/` getestet.
 
 ## 1. Der 6-Rollen-autonome Stack
 
@@ -167,7 +167,7 @@ Ein Raum-Host kann temporäre Kontrolle über eine Input-Oberfläche gewähren:
 
 Leaderboards pro Rolle (Architect / Scout / Workhorse / Verifier / Observer) mit **Apex-Badge-Caps bei 250 / 500 / 2,500** Wins pro Rolle plus einem **MVP & Clutch Save-Ticker**. Sentinels sind per Design von der MVP-Wertung ausgeschlossen: der Schiedsrichter tritt nicht an.
 
-## 16. v0.4.5-Kern — Director, Ledger, Antibody, Bandit, Lease, Timelapse
+## 16. v0.4.5 → v0.5.0-Kern — Director, Ledger, Lease, Cockpit, Quorum, Cartridges
 
 Alle sechs Module sind implementiert und getestet (`tests/v045-*.test.js`):
 
@@ -177,18 +177,24 @@ Alle sechs Module sind implementiert und getestet (`tests/v045-*.test.js`):
 - **Bandit Router** (`extension/bandit-router.js`) — UCB1-Modellauswahl über ein begrenztes Telemetrie-Log.
 - **Lease Manager** (`runner/lease-manager.mjs`) — Datei-gescannte Multiplayer-Leases; Konflikte antworten `409 LEASE_CONFLICT`; Default-TTL 15m.
 - **Time-Lapse Ledger** (`extension/timelapse-ledger.js`) — begrenzte visuelle Wiedergabe von Sentinel-PASS-Verdikten.
+- **v0.5.0 Pass 1 neu**: persistentes TOFU-Pinning (`tofu-pins.mjs` → `known-peers.json`, 0600, nur CLI `--unpin`), Discord Auto-Ducking (`audio-bridge.mjs`), Read-only-PWA-Web-Cockpit (`/deck`) mit Loopback-Gate.
+- **v0.5.0 Pass 2 neu**: Quorum-Gate (`quorum-gate.mjs`, destruktive Pfade nie automatisch freigegeben), adaptiver Shift-Modus (`shift-scheduler.mjs`, `[!SHIFT_ROLE]`, Ledger 0600 + Circuit-Breaker), signierte Skill Cartridges (`cartridge-loader.mjs` + `fence.js`), Directory, `v050-routes.mjs`, `npm run setup`.
 
-## 17. File-Map (v0.4.5)
+## 17. File-Map (v0.5.0)
 
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
                       grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
 runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
-                      + node-registry.mjs + zk-peer-auth.mjs + sandbox-runner.mjs
-                      + lease-manager.mjs + observer-probe.mjs (127.0.0.1:4815)
-scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs
-tests/                26 test files — node --test tests/
+                      + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
+                      + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
+                      + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
+                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,
+                      bump-version.mjs, build-chromium/firefox.mjs
+tests/                28 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

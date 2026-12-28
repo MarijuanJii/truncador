@@ -4,14 +4,13 @@
 
 > 🌐 **English** · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Português (Brasil)](docs/README.pt-BR.md)
 
-# Truncador — Autonomous AI Workflow Orchestrator & Context Compressor
+# Truncador — Deterministic Multi-AI Execution Engine & Context Compressor
 
-**v0.5.0-dev** — local-first context compression, secret redaction, and QA gating for
-long AI coding sessions — now with a local **Web Cockpit PWA** (`/deck`), persistent
-Ed25519 TOFU key pinning and Cross-OS Discord voice auto-ducking, on top of the
-v0.4.5 Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`), Grand Ledger, Antibody immune
-memory, UCB1 bandit routing, `[!LEASE]` file leases and the Time-Lapse ledger.
-Zero runtime npm dependencies: Node built-ins in the runner, browser Web APIs only.
+**v0.5.0** — local-first context compression, secret redaction, and QA gating for
+long AI coding sessions — now with **2-of-2 Quorum & Graduated Cloud Rescue**,
+Adaptive Shift Mode (`[!SHIFT_ROLE]`), signed Skill Cartridges, an opt-in
+metadata-only Directory, `npm run setup`, the `/deck` Web Cockpit PWA and
+persistent TOFU pinning. Zero runtime npm dependencies.
 
 Truncador survives the death of context windows. It compresses rolling project
 state into redacted checkpoints, produces one-click handoffs between a **Cloud
@@ -23,29 +22,45 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no
 telemetry, no dependencies — not even at build time. Available on the **Chrome
 Web Store**, or load the repo build unpacked (see *Verify & load* below).
 
-## What's new in v0.5.0-dev
+## What's new in v0.5.0
+
+**Pass 2 — deterministic execution & fleet scaling:**
+
+- 🧭 **2-of-2 Quorum Gate** (`runner/quorum-gate.mjs`) — destructive work needs
+  Architect + Sentinel agreement (PASS/FAIL/TIMEOUT); destructive path patterns
+  (`.truncador/`, secrets, auth) are hard-rejected from auto-approval.
+- ☁️ **Graduated Cloud Rescue** — a failed local step escalates Tier 1 Local →
+  Tier 2 Cloud (redacted payload only) → Tier 3 Human; never a silent retry.
+- 🔀 **Adaptive VRAM Shift Mode** (`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`)
+  — hot-swaps Workhorse ↔ Architect roles between nodes under VRAM pressure,
+  with per-session ledgers (0600), a 2,400-token cap and a circuit breaker.
+- 📦 **Signed Skill Cartridges** (`runner/cartridge-loader.mjs`) —
+  `truncador-pack.json` packs load only after Ed25519 verification; untrusted
+  directives are neutralized by `fence.js`, executable keys hard-rejected.
+- 🗺️ **Opt-In Metadata-Only Directory** (`runner/directory-client.mjs`) —
+  Ed25519-signed heartbeats (60s TTL) announce capabilities; metadata only,
+  https/loopback endpoints only, off unless you set `TRUNCADOR_DIRECTORY_URL`.
+- 🛠️ **`npm run setup`** (`scripts/setup.mjs`) — hardware tuner + stack doctor
+  in one command: GPU tier detection, llama-server plan, `/deck` URL.
+
+**Pass 1 — cockpit & voice:**
 
 - 🖥️ **Web Cockpit PWA** — installable `GET /deck` studio dashboard: live SSE
   Sentinel PASS/FAIL + Antibody feed, `[!LEASE]` ownership board, Time-Lapse
   scrubber and a sandboxed StreamSync drawer (loopback-gated, zero secrets).
 - 🔐 **Persistent TOFU pinning** — peer Ed25519 keys survive restarts via
-  `~/.config/truncador/known-peers.json` (0600); `invite.mjs --unpin <nodeId>`
-  accepts a rotated key. There is still no HTTP unpin route, by design.
-- 🎙️ **Discord voice auto-ducking** — opt-in runner ducking lowers music/browser
-  sink-inputs 35% while Discord voice is active and restores them smoothly;
-  `shell: false` everywhere, clean native no-op on Windows/macOS.
-- Carried over from v0.4.5: Voice Co-Director (`[!SAY]`), Grand Ledger, Antibody
-  immune memory, UCB1 bandit routing, `[!LEASE]` leases, Time-Lapse ledger.
+  `~/.config/truncador/known-peers.json` (0600); rotate with `invite.mjs --unpin`. No HTTP unpin route, by design.
+- 🎙️ **Discord voice auto-ducking** — opt-in ducking lowers music/browser
+  sink-inputs 35% during Discord voice, restores smoothly; no-op on Win/macOS.
 
 ## Why Most AI Tools Fail on 8GB–16GB Consumer GPUs
 
 You do not need a cloud bill or a 24GB card to run a serious AI workflow. This
 rig is a **desktop PC — AMD Ryzen 7 5800X3D + RTX 4070 Ti 12GB — with a spare
 GTX 1080 8GB sidecar on the LAN/Tailscale mesh** plus a **free cloud Architect
-tier** — and Truncador is what makes that mix work: strict anonymization keeps
-secrets home, redacted checkpoints keep context windows alive, and the local
-Sentinel referee keeps small models honest. The 4070 Ti runs the Workhorse, the
-1080 sidecar takes Verifier duty; everything else never leaves your network.
+tier**: strict anonymization keeps secrets home, redacted checkpoints keep
+context windows alive, and the local Sentinel keeps small models honest. The
+4070 Ti runs the Workhorse, the 1080 takes Verifier duty; nothing else leaves your network.
 
 ## The 6-Role Autonomous Stack
 
@@ -70,19 +85,14 @@ project/runtime auto-probe → auto-configured `truncador.qa.json` driver match
 
 ### 6-Role Interaction Map
 
-```yaml
-  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
-   (plan)                    (code eyes)               (executes)         (two-axis QA)
-     ▲                                                                             │
-     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
-     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
-                                   deterministic gate · X/X DAG barrier
-                                        ▲                ▲
-                     Observer (eyes)    │                │    hands
-        content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
-                                        │                │  reload / click / type drivers
-                                        └──── UI steps from Workhorse ────────────┘
-             Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```diff
+@@ Architect (plan) → Scout (code eyes) → Workhorse (executes) → Verifier (two-axis QA) @@
++ [!STEP_CONFIG] decomposes work · repo/AST map · one-step diff · Severity × Intent critique
+@@ Verifier → Sentinel: verdict in, receipts out — deterministic gate, never a prompt @@
++ PASS / FAIL receipt ≤180 tok · ISO-8601 stamped · X/X DAG barrier · redacted before egress
+@@ Observer (eyes) ⇄ truncador-runner (hands): UI self-test loop @@
++ content.js DOM map + 📸 Snap Tab → pluggable reload / click / type drivers → Sentinel diffs both maps
+! Soft-Skip Gate: unforeseen UI harness errors → SKIPPED step + [!TEST_WALKTHROUGH] checklist (no turn burned)
 ```
 
 ### Hands + Eyes: automatic UI self-testing
@@ -220,8 +230,7 @@ machines joined by invite tokens to one host's registry:
   │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
   │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
   └────────────────────┘  + SSE events  └──────────────────────────┘
-        every request signed · every node Ed25519 TOFU-pinned ·
-        every audit line chained — history is tamper-evident, not trusted
+     every request signed · every node TOFU-pinned · audit lines hash-chained
 ```
 
 Hot-swap playbook (swap a friend's box in/out mid-session without losing role
@@ -296,43 +305,39 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 # v0.4.0: hardware tuner + friend invite minting
 npm run tune                      # tier recommendation + llama-server command (--bench to measure)
 npm run invite                    # prints a join one-liner for a friend's machine
+npm run setup                     # v0.5.0: tuner + doctor combo — one command to a ready stack
+
+# Cross-OS mesh in one line: install Tailscale on every box (Windows/macOS/Linux),
+# then `npm run invite` — peers join over the tailnet with an Ed25519 ZK handshake; no port forwarding.
 
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Scaling vision (v0.3.0-dev → v0.5.0)
+## Scaling vision (v0.2.3 → v0.5.0 shipped)
 
-- **v0.2.3-dev** — Away Mode: cwd-locked stdin adapters, Auto-KV Reset,
-  Diff-Hash Loop Breaker, Atomic WIP Commits, ⏸ Pause & Shelve → ▶ Resume,
-  VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook approvals.
-- **v0.3.0-dev** — Multi-node cluster registry with 🔒 Locked /
-  🔄 Dynamic role routing and the popup Node Cluster panel; rootless
-  `--network=none` Saboteur sandbox; Observer visual probe; `doctor.mjs` +
-  `bump-version.mjs`.
-- **v0.3.1** — Popup attribution footer (author + open-source links),
-  Alt+Shift+K halt/resume toggle fallback in the content script and popup,
-  and a fixed ▶ Start Runner clipboard command.
-- **v0.4.0** — Hardware tuner (`tune.mjs`), friend-compute
-  invite tokens with ZK join handshake (`invite.mjs`), zero-git project
-  bootstrapper (`POST /project/init`), Game Dev preset + Scene/Meta/GC lint
-  gate (`gamedev-gate.mjs`), and Pass 2C hardening: hash-chained audit log,
-  TOFU node pinning, probe caps, manifest CSP gates.
-- **v0.4.5** — Cross-Reality Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`
-  directives with the local `audio-bridge.mjs` TTS/STT seam), 👑 Grand Ledger
-  hierarchical checkpoint merger, Self-Healing Antibody immune memory, UCB1
-  bandit model routing, scoped teammate directory leases (`409 LEASE_CONFLICT`)
-  and the bounded Sentinel PASS timelapse ledger.
-- **v0.5.0-dev** *(current)* — Pass 1 ships the local Web Cockpit PWA (`/deck`:
-  SSE Sentinel/Antibody feed, lease board, Time-Lapse scrubber, sandboxed
-  StreamSync drawer), persistent TOFU pins (`known-peers.json` + `--unpin`) and
-  Cross-OS Discord voice auto-ducking. Next: Shadow Architect failover (signed
+- **v0.2.3** — Away Mode: cwd-locked stdin adapters, Auto-KV Reset, Diff-Hash
+  Loop Breaker, Atomic WIP Commits, Pause & Shelve → Resume, VRAM Yield, approvals.
+- **v0.3.0** — Multi-node cluster registry with 🔒 Locked / 🔄 Dynamic role
+  routing; rootless `--network=none` Saboteur sandbox; Observer visual probe;
+  `doctor.mjs` + `bump-version.mjs`. **v0.3.1** — popup attribution footer,
+  Alt+Shift+K halt/resume fallback, fixed ▶ Start Runner clipboard command.
+- **v0.4.0** — Hardware tuner (`tune.mjs`), ZK invite tokens (`invite.mjs`),
+  zero-git project bootstrapper, Game Dev preset + lint gate, and Pass 2C
+  hardening: hash-chained audit log, TOFU pinning, probe caps, CSP gates.
+- **v0.4.5** — Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`), 👑 Grand Ledger
+  checkpoint merger, Self-Healing Antibody immune memory, UCB1 bandit routing,
+  `[!LEASE]` teammate leases and the Sentinel PASS timelapse ledger.
+- **v0.5.0** *(current)* — Pass 1: Web Cockpit PWA (`/deck`), persistent TOFU
+  pins, Discord auto-ducking. Pass 2: 2-of-2 Quorum Gate, Graduated Cloud
+  Rescue (Local → Cloud → Human), Adaptive Shift Mode (`[!SHIFT_ROLE]`), signed
+  Skill Cartridges, opt-in metadata-only Directory, `npm run setup`, `/deck`
+  Topology & Briefing views. Next: Shadow Architect failover (signed
   `#shadow=` invites, STANDBY_ARMED auto-resume), $0 P2P signaling, 2-of-2 ZK
   receipts, and `/arena` room policies with per-role leaderboards.
 
-Full design: [ARCHITECTURE.md](ARCHITECTURE.md) · Hands-on setups:
-[RECIPES.md](RECIPES.md)
+Full design: [ARCHITECTURE.md](ARCHITECTURE.md) · Hands-on setups: [RECIPES.md](RECIPES.md)
 
 ## Constraints (non-negotiable)
 

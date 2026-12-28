@@ -1,6 +1,6 @@
 /**
  * Truncador — signed skill cartridges (runner/cartridge-loader.mjs)
- * v0.5.0-dev Pass 2: a cartridge is ONE JSON document (truncador-pack.json)
+ * v0.5.0 Pass 2: a cartridge is ONE JSON document (truncador-pack.json)
  * with a strict schema (name, version, stack, steps, gates). Cartridges are
  * data, never code: any executable script/hook shape is rejected outright.
  * Signatures are optional Ed25519 verify (public key via TRUNCADOR_CARTRIDGE_PUBKEY

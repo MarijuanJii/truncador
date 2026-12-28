@@ -1,6 +1,6 @@
 /**
  * Truncador — persistent TOFU key pins (runner/tofu-pins.mjs)
- * v0.5.0-dev Pass 1: node-registry pinned each peer's first Ed25519 key in
+ * v0.5.0 Pass 1: node-registry pinned each peer's first Ed25519 key in
  * memory only, so a runner restart could launder a key swap. This store makes
  * the pins durable: `~/.config/truncador/known-peers.json` (mode 0600), loaded
  * on boot and mirrored on every pin/unpin. The path is overridable via

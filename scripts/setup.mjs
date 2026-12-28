@@ -1,6 +1,6 @@
 /**
  * Truncador — one-shot setup wizard (scripts/setup.mjs)
- * v0.5.0-dev Pass 2: combines the hardware tuner (GPU tier detection) and the
+ * v0.5.0 Pass 2: combines the hardware tuner (GPU tier detection) and the
  * doctor checks in a single pass, optionally mints a teammate invite token,
  * and points at the local deck. Non-interactive with --check or --json (or
  * whenever stdin is not a TTY); interactive mode only asks about the invite.

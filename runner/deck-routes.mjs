@@ -1,5 +1,5 @@
 /**
- * Truncador — v0.5.0-dev local Web Cockpit PWA routes (runner/deck-routes.mjs)
+ * Truncador — v0.5.0 local Web Cockpit PWA routes (runner/deck-routes.mjs)
  *
  * Serves the installable /deck cockpit: static assets, a read-only JSON
  * snapshot (/deck/state) and a sanitizing SSE stream (/deck/events). These

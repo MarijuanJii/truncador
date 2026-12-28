@@ -51,9 +51,18 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 ---
 
+### v0.5.0 — コマンドから完成スタックへ
+
+`npm run setup` はハードウェア チューナーとスタック チェックを一度に実行する(GPU ティア、llama-server プラン、`/deck` URL); その後 `http://127.0.0.1:4815/deck` を開いて Web コックピットへ — Sentinel/Antibody のライブ SSE ストリーム、リース ボード、ドラッグ対応 Time-Lapse バー、Topology/Briefing ビュー。
+
+- **適応シフト モード**(`[!SHIFT_ROLE]`)は VRAM 圧下で Workhorse ↔ Architect をホットスワップ — セッション台帳 0600、2,400 トークン上限、ブレーカー。
+- **クーラムと漸進クラウド レスキュー**: 破壊的ステップは 2-of-2 クーラムを要する; 失敗は ローカル → クラウド(秘匿化)→ 人間 へエスカレート、サイレント リトライなし。
+
+---
+
 ## レシピ 1 — ソロ: RTX 4070 Ti 12GB + フロンティアクラウド Architect
 
-**今日から稼働(v0.3.0-dev)。** リファレンス構成: RTX 4070 Ti 上のローカル Workhorse、Architect にはフロンティアクラウドモデル、そして両者をつなぐ Truncador。
+**今日から稼働。** リファレンス構成: RTX 4070 Ti 上のローカル Workhorse、Architect にはフロンティアクラウドモデル、そして両者をつなぐ Truncador。
 
 ### ハードウェア & ロール
 
@@ -95,11 +104,11 @@ node runner/truncador-runner.mjs
 
 ## レシピ 2 — 異種マルチ GPU ラグ(マイニングライザー対応)
 
-**v0.3.0-dev のライブコア + ブループリント尾部。** ノードレジストリ、🔒 Locked / 🔄 Dynamic ロールルーティング、`--network=none` Saboteur サンドボックスは稼働中(ARCHITECTURE.md §10); `CUDA_VISIBLE_DEVICES` によるポート/ロールピン留め(§11)が未だブループリントのまま — フェデレーションの接着部はまだ出荷されていない。
+**ライブ コア + ブループリント尾部。** ノードレジストリ、🔒 Locked / 🔄 Dynamic ロールルーティング、`--network=none` Saboteur サンドボックスは稼働中(ARCHITECTURE.md §10); `CUDA_VISIBLE_DEVICES` によるポート/ロールピン留め(§11)が未だブループリントのまま — フェデレーションの接着部はまだ出荷されていない。
 
 **ラグ:** RTX 4070 Ti 12GB(x16)+ RTX 3060 12GB(x4 ライザー)+ GTX 1080 8GB(x1 ライザー)。VRAM クラスが 3 種、PCIe レーン幅も 3 種 — 要点は、Truncador がこれを *1 つの GPU ではなく 3 つのノード* として扱うことだ。
 
-### ライブのノードクラスタ(v0.3.0-dev)
+### ライブのノードクラスタ
 
 ピアは `TRUNCADOR_NODES`(JSON 配列またはカンマ区切り URL)または `~/.config/truncador/nodes.json` から取得され、ワイヤ上でプローブされる(`GET /health` + llama-server `/props`)。ランナーが `GET /nodes` で配信する:
 
@@ -133,11 +142,11 @@ CUDA_VISIBLE_DEVICES=2 node runner/truncador-runner.mjs   # Verifier   → 1080 
 
 ## レシピ 3 — 夜間の Away Mode と Saboteur → Audit → Modularize
 
-**ブループリント v0.2.3-dev。** あなたが離席しても、Squad は境界内で作業を続け、決定が必要になったときだけ連絡してくる。
+**ライブ(v0.2.3+)。** あなたが離席しても、Squad は境界内で作業を続け、決定が必要になったときだけ連絡してくる。
 
-### Away Mode の仕組み(v0.2.3-dev ブループリント)
+### Away Mode の仕組み
 
-- **cwd ロック済み stdin アダプター** *(v0.2.3-dev でライブ)*: 起動される各セッションは作業ディレクトリにピン留めされ(`POST /session/launch`)、stdin スラッシュコマンドで駆動される — いずれのステップも別のプロジェクトの木へ迷い込むことはない。
+- **cwd ロック済み stdin アダプター**: 起動される各セッションは作業ディレクトリにピン留めされ(`POST /session/launch`)、stdin スラッシュコマンドで駆動される — いずれのステップも別のプロジェクトの木へ迷い込むことはない。
 - **Auto-KV Reset**: ノードのコンテキストがバジェットを越えると、静かに劣化するのではなく最後の Deep Save からハードリセットする。
 - **Diff-Hash ループブレーカー**: 提案された各差分をハッシュ化; ステップ内でハッシュの重複は自動失敗(これはライブの 2-Turn Escalation ブレーカーの `diffSignature` 側 — Away Mode はそれを無監視にするだけ)。
 - **アトミックな WIP コミット**: 承認された各ステップは自身のコミットとして着地するため、夜間のクラッシュの損失は高々 1 ステップだ。
@@ -169,7 +178,7 @@ curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matri
 
 ## レシピ 4 — 友人グループの計算スワッド & スポットレンタルプール
 
-**ライブの招待フロー(v0.4.0)+ ブループリント v0.5.0。** 4 人の友人、4 台のラグ(時々レンタルのスポット GPU 加えて)、公正な会計を伴う 1 つの Squad。
+**ライブの招待フロー + v0.5.0 ゲート。** 4 人の友人、4 台のラグ(時々レンタルのスポット GPU 加えて)、公正な会計を伴う 1 つの Squad。
 
 ### 今日から稼働: 招待を発行し、友人は 1 コマンドで参加
 

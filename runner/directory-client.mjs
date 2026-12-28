@@ -1,6 +1,6 @@
 /**
  * Truncador — opt-in peer directory (runner/directory-client.mjs)
- * v0.5.0-dev Pass 2: a tiny metadata-only presence directory. DISABLED by
+ * v0.5.0 Pass 2: a tiny metadata-only presence directory. DISABLED by
  * default; it activates only when TRUNCADOR_DIRECTORY_URL is https: or
  * http://127.0.0.1 (loopback dev). Heartbeats carry ONLY { nodeId, roles,
  * gpuTier, ttlSec: 60 } — never file contents, secrets, repo paths, prompts,

@@ -49,11 +49,22 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 - **热看门狗**：任何上报 `gpuTempC` 超过 82 °C 的节点都会被自动绕开（`fallbackReason: "thermal_throttle"`）；doctor/弹窗给过热节点打 ⚠️ 标记。
 
+### v0.5.0 —— 一条命令到就绪栈
+
+`npm run setup` 一次性跑完硬件调优器与栈体检（GPU 档位、llama-server 计划、
+`/deck` URL）；随后 `http://127.0.0.1:4815/deck` 打开 Web 驾驶舱——SSE
+Sentinel/Antibody 实时流、租约板、Time-Lapse 拖拽条、Topology/Briefing 视图。
+
+- **自适应换挡模式**（`[!SHIFT_ROLE]`）在 VRAM 压力下热交换 Workhorse ↔
+  Architect——0600 会话账本、2,400-token 上限、断路器。
+- **法定人数与渐进式云端救援**：破坏性步骤需 2-of-2 法定人数；失败按
+  本地 → 云端（脱敏）→ 人工升级，绝不静默重试。
+
 ---
 
 ## 配方 1 —— 单人：RTX 4070 Ti 12GB + 前沿云端 Architect
 
-**今日实装（v0.3.0-dev）。** 参考配置：RTX 4070 Ti 上的本地 Workhorse，前沿云端模型当 Architect，Truncador 把两者粘起来。
+**今日实装。** 参考配置：RTX 4070 Ti 上的本地 Workhorse，前沿云端模型当 Architect，Truncador 把两者粘起来。
 
 ### 硬件与角色
 
@@ -95,11 +106,11 @@ node runner/truncador-runner.mjs
 
 ## 配方 2 —— 异构多 GPU 主机（挖矿延长线友好）
 
-**v0.3.0-dev 实装核心 + 蓝图尾部。** 节点注册表、🔒 Locked / 🔄 Dynamic 角色路由与 `--network=none` Saboteur 沙箱已实装（ARCHITECTURE.md §10）；经 `CUDA_VISIBLE_DEVICES` 的端口/角色钉扎（§11）仍是蓝图——联邦胶水尚未发布。
+**实装核心 + 蓝图尾部。** 节点注册表、🔒 Locked / 🔄 Dynamic 角色路由与 `--network=none` Saboteur 沙箱已实装（ARCHITECTURE.md §10）；经 `CUDA_VISIBLE_DEVICES` 的端口/角色钉扎（§11）仍是蓝图——联邦胶水尚未发布。
 
 **主机：**RTX 4070 Ti 12GB（x16）+ RTX 3060 12GB（x4 延长线）+ GTX 1080 8GB（x1 延长线）。三种不同显存档位、三种 PCIe 通道宽度——重点在于 Truncador 把它们当作*三个节点*，而不是一块 GPU。
 
-### 实装节点集群（v0.3.0-dev）
+### 实装节点集群
 
 对等节点来自 `TRUNCADOR_NODES`（JSON 数组或逗号分隔 URL）或 `~/.config/truncador/nodes.json`，经线路探测（`GET /health` + llama-server `/props`），由 runner 通过 `GET /nodes` 提供：
 
@@ -133,11 +144,11 @@ CUDA_VISIBLE_DEVICES=2 node runner/truncador-runner.mjs   # Verifier   → 1080 
 
 ## 配方 3 —— 过夜离开模式与 Saboteur → Audit → Modularize
 
-**蓝图 v0.2.3-dev。** 你离开；Squad 在边界内继续干活，只在需要决策时"打电话"给你。
+**已实装（v0.2.3+）。** 你离开；Squad 在边界内继续干活，只在需要决策时"打电话"给你。
 
-### Away Mode 机制（v0.2.3-dev 蓝图）
+### Away Mode 机制
 
-- **cwd 锁定的 stdin 适配器** *（v0.2.3-dev 已实装）*：每个拉起的会话都钉在自己的工作目录上（`POST /session/launch`），经 stdin 斜杠命令喂入——任何步骤都闯不进别的项目树。
+- **cwd 锁定的 stdin 适配器**：每个拉起的会话都钉在自己的工作目录上（`POST /session/launch`），经 stdin 斜杠命令喂入——任何步骤都闯不进别的项目树。
 - **Auto-KV Reset**：节点上下文越过预算时，从最近的 Deep Save 硬重置，而不是静默劣化。
 - **Diff-Hash 循环断路器**：对每个提出的 diff 做哈希；同一步骤内哈希重复即自动失败（这就是已实装的 2-Turn Escalation 断路器中 `diffSignature` 那一半——Away Mode 只是让它无人值守）。
 - **原子 WIP 提交**：每个被接受的步骤落成独立 commit，过夜崩溃最多损失一步。
@@ -169,7 +180,7 @@ curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matri
 
 ## 配方 4 —— 好友算力小队与 spot 租赁聚合
 
-**实装邀请流程（v0.4.0）+ 蓝图 v0.5.0。** 四位好友、四台主机（偶尔加租的 spot GPU）、一个账目公平的小队。
+**实装邀请流程 + v0.5.0 门控。** 四位好友、四台主机（偶尔加租的 spot GPU）、一个账目公平的小队。
 
 ### 今日实装：铸造邀请，好友一条命令加入
 

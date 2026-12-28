@@ -1,6 +1,6 @@
 /**
  * Truncador — adaptive shift scheduler (runner/shift-scheduler.mjs)
- * v0.5.0-dev Pass 2: role swapping between workhorse and architect nodes,
+ * v0.5.0 Pass 2: role swapping between workhorse and architect nodes,
  * gated by hysteresis (never swap for an empty queue), a swaps-per-hour
  * circuit breaker, VRAM pre-flight (nvidia-smi → rocm-smi seam) and a lease
  * conflict re-check immediately before dispatch. Ships a role-scoped Session

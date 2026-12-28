@@ -1,5 +1,5 @@
 /**
- * Truncador — v0.5.0-dev Pass 1 tests (tests/v050-deck-tofu-autoduck.test.js)
+ * Truncador — v0.5.0 Pass 1 tests (tests/v050-deck-tofu-autoduck.test.js)
  *
  * Run with: node --test tests/v050-deck-tofu-autoduck.test.js
  * Covers:

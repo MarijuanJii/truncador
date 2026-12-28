@@ -1,10 +1,10 @@
 # Truncador — Architecture
 
-**v0.5.0-dev** design reference. Every component below obeys the two hard
+**v0.5.0** design reference. Every component below obeys the two hard
 constraints of this codebase: **≤350 LOC per file** (enforced by
 `scripts/audit.mjs`) and **zero runtime npm dependencies** (Node built-ins +
 browser Web APIs only). Roadmap sections are forward-looking blueprints; the
-v0.5.0-dev core is fully implemented and tested in `tests/`.
+v0.5.0 (Passes 1–2) is fully implemented and tested in `tests/`.
 
 ## 1. The 6-role autonomous stack
 
@@ -50,8 +50,7 @@ Truncador runs a three-step handshake:
    (`Alt+Shift+K`) is armed *before* the first step executes — halt is always
    one keystroke away.
 
-Re-running the handshake after hardware or stack changes is cheap and
-idempotent; `truncador.qa.json` diffs are <10 KB JSON like every other payload.
+Re-running the handshake after hardware changes is cheap and idempotent.
 
 ## 3. Dispatcher: non-preemptive ticks + weighted queue
 
@@ -314,9 +313,9 @@ Per-role leaderboards (Architect / Scout / Workhorse / Verifier / Observer) with
 **Apex badge caps at 250 / 500 / 2,500** wins per role, plus an **MVP & Clutch Save
 ticker**. Sentinels are excluded from MVP scoring by design: the referee doesn't compete.
 
-## 16. v0.4.5 → v0.5.0-dev core — director, ledger, leases, cockpit, pins, duck
+## 16. v0.4.5 → v0.5.0 core — director, ledger, leases, cockpit, quorum, cartridges
 
-All six modules are implemented and tested (`tests/v045-*.test.js`):
+All modules below are implemented and tested (`tests/v045-*`, `tests/v050-*`):
 
 - **Voice Co-Director** (`extension/voice-director.js`) — parses `[!SAY:]` /
   `[!ASK_VOICE:]` from AI replies; redacts every utterance before speaking; the
@@ -331,18 +330,20 @@ All six modules are implemented and tested (`tests/v045-*.test.js`):
   conflicts answer `409 LEASE_CONFLICT`; default TTL 15m.
 - **Time-Lapse Ledger** (`extension/timelapse-ledger.js`) — bounded visual replay
   of Sentinel PASS verdicts.
-- **v0.5.0-dev adds**: persistent TOFU pins (`runner/tofu-pins.mjs` →
-  `known-peers.json`, mode 0600, CLI-only `--unpin`), Cross-OS Discord
-  auto-ducking (`audio-bridge.mjs`, argument arrays + shell off) and the Web
-  Cockpit PWA (`runner/deck-routes.mjs` + `deck/` assets at `/deck`,
-  loopback-gated, read-only — no secrets or local paths leave the daemon).
+- **v0.5.0 Pass 1 adds**: persistent TOFU pins (`tofu-pins.mjs` →
+  `known-peers.json`, mode 0600, CLI-only `--unpin`), Discord auto-ducking
+  (`audio-bridge.mjs`) and the loopback-gated read-only Web Cockpit PWA (`/deck`).
+- **v0.5.0 Pass 2 adds**: Quorum Gate (`quorum-gate.mjs`, destructive paths
+  never auto-approved), Adaptive Shift Mode (`shift-scheduler.mjs`,
+  `[!SHIFT_ROLE]`, 0600 ledgers + breaker), signed Skill Cartridges
+  (`cartridge-loader.mjs` + `fence.js`), Directory, `v050-routes.mjs`, `npm run setup`.
 
-## 17. File map (v0.5.0-dev)
+## 17. File map (v0.5.0)
 
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director, grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
-runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs (127.0.0.1:4815)
-scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs · tests/ 27 test files (node --test tests/)
+runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs, bump-version.mjs, build-chromium/firefox.mjs · tests/ 28 test files (node --test tests/)
 README.md             user guide + cheat-sheet · ARCHITECTURE.md this file · RECIPES.md hands-on rig recipes
 ```

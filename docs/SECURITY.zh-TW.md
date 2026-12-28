@@ -1,8 +1,21 @@
 > 🌐 [English](../SECURITY.md) · [README](README.zh-TW.md)
 
-# Truncador — 安全模型（v0.4.5）
+# Truncador — 安全模型（v0.5.0）
 
 Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI context 壓縮，外加一個選擇性的本機 runner 常駐程式與多節點叢集。本文件是其安全態勢的可稽核摘要。
+
+## 12 層縱深防御安全地圖（v0.5.0）
+
+四個信任區、十二個層級——任何單層被突破，其後的防線依然屹立：
+
+| 信任區 | 層級 |
+| --- | --- |
+| 🟢 **區 1 — 瀏覽器**（擴充頁面與內容腳本） | **L1** 精確站点主機白名單 + 點擊授權的可選來源 · **L2** 零動態 HTML sink + `'self'` CSP，無 inline/eval · **L3** 分層去識別化器在儲存、剪貼簿或匯出*之前*清洗金鑰 |
+| 🔵 **區 2 — 環失常駐程式**（`127.0.0.1:4815`） | **L4** 環回綁定 + Host 標頭閘道（`403 HOST_REJECTED`） · **L5** HMAC-SHA256 請求簽章、≤60s 重放視窗、`timingSafeEqual` · **L6** 雜湊鏈附加式稽核日誌（篡改*可證*） |
+| 🟣 **區 3 — 艦隊網格**（LAN / Tailscale peers） | **L7** Ed25519 TOFU 金鑰釘選，持久化 0600 `known-peers.json` · **L8** 256 KB 探測體上限 + peer 後設資料 ANSI 剝離 · **L9** Rootless Saboteur 沙箱：`--network=none`、唯讀倉庫、512 MB / 1 CPU / 30s |
+| 🟠 **區 4 — 執行閘道**（v0.5.0） | **L10** 2-of-2 法定人數閘：破壞性路徑（`.truncador/`、金鑰、認證）絕不自動核准 · **L11** 簽章 Skill Cartridge：Ed25519 驗證，`fence.js` 中和不可信指令，可執行鍵硬性拒絕 · **L12** 可選加入的目錄僅存後設資料，Ed25519 簽章心跳，僅限 https/環回端點 |
+
+橫切不變量：執行期零 npm 依賴（僅 Node 內建模組）、確定性雜湊發布（`SHA256SUMS.txt`），以及每次 spawn 都 `shell: false`——由 `npm run audit` 閘道 1–10 在每次發布時強制。
 
 ## 威脅模型——擴充功能
 
@@ -25,7 +38,7 @@ Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI 
 | 未簽章或重放的請求 | 每個非 GET 路由都要求 `X-Truncador-Sig`：以 timestamp + method + path + body 計算的 HMAC-SHA256，金鑰為**每次啟動（per-boot）**的臨時 secret，經頻外分發（invite 交握）。超出 ≤60 s 視窗的 timestamp 被拒絕；比較採 `timingSafeEqual`。失敗回傳 `401 BAD_SIGNATURE` 並受稽核。 |
 | 偽造／超載的 peer 探測回應 | `node-registry.mjs` 透過 `readCappedJson` 串流處理探測內文，並設 256 KB 硬上限（`MAX_PROBE_BODY_BYTES`）——無邊界或敵對的 JSON 內文會中止該次探測（節點從容降級、保持在線），而非耗盡記憶體。 |
 | 透過節點後設資料的終端機逃脫注入 | Peer 提供的 `id`、`url`、`label` 與 `gpu` 字串在正規化之前經過 `stripAnsi()`（CSI/OSC/孤立 ESC 移除、定點運算），因此 ANSI 負載絕不可能在 `/nodes` 輸出或終端機日誌中再現。 |
-| 節點身分置換（MITM 重新註冊） | Ed25519 **TOFU 金鑰釘選**：某個 id 首次見到的 `publicKey`（88 個 hex 字元 = SPKI DER）被釘選；之後以不同金鑰的 upsert 會拋錯，並在 `POST /nodes` 上浮現為 `400`。Pins 僅存在於記憶體——runner 重啟即清除，並可在頻外指紋驗證後透過 registry API（`unpin`）移除。 |
+| 節點身分置換（MITM 重新註冊） | Ed25519 **TOFU 金鑰釘選**：某個 id 首次見到的 `publicKey`（88 個 hex 字元 = SPKI DER）被釘選；之後以不同金鑰的 upsert 會拋錯，並在 `POST /nodes` 上浮現為 `400`。自 v0.5.0 起釘選持久化到 `~/.config/truncador/known-peers.json`（0600，路徑可用 `TRUNCADOR_KNOWN_PEERS_PATH` 覆蓋），重啟無法洗白金鑰交換；移除僅是運維動作（頻外指紋驗證後 `invite.mjs --unpin <nodeId>`）——刻意**沒有 HTTP unpin 路由**。 |
 | 稽核日誌篡改（編輯／刪除／重複／重排） | 每行稽核記錄都以 HMAC 雜湊鏈結：`{ chain: { prev, mac } }`，其中 `mac = HMAC-SHA256(auditKey, prev + "." + body)`（`runner/audit-chain.mjs`）。驗證會沿著一個輪換世代檢查，並回報第一條斷掉的行。見下方限制——這是篡改*證據*，而非預防。 |
 | 金鑰檔案混淆 | 鏈金鑰是專屬的穩定 secret（預設 `runner/audit/audit.key`，權限 0600、gitignored；`TRUNCADOR_AUDIT_KEY` 環境變數優先）——刻意**不同於** per-boot runner secret，後者會輪換而無法錨定一條鏈。現有的金鑰檔案損壞時 fail closed，而非靜默開一條新鏈。 |
 
@@ -34,6 +47,14 @@ Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI 
 - **嚴格**：內部的 `prev`/`mac` 連結。編輯、刪除、重複、重排或插入任何一行都會斷鏈，驗證會回報精確的檔案＋行號＋原因。鏈只在持久化寫入之後才推進，因此失敗的 append 絕不留下缺口。
 - **軟創世（Soft genesis）**：輪換會覆寫 `<name>.1.jsonl`，因此經過兩次輪換後，存活的 head 合法地接續一段已遺失的歷史。這與被刪除的歸檔無法區分，並回報 `fromGenesis:false`（CLI WARN）而非失敗。歸檔 `runner/audit/` 可恢復完整的創世覆蓋。
 - **升級注意事項**：legacy 未鏈結的 `audit.jsonl`（pre-v0.4.0）在啟用鏈結後會驗證失敗——升級時刪除或輪換它一次。
+
+## v0.5.0 附錄——法定人數、換擋、彈藥盒與目錄
+
+- **2-of-2 法定人數閘**（`runner/quorum-gate.mjs`）：破壞性工作需 Architect + Sentinel 一致（PASS/FAIL/TIMEOUT）；破壞性路徑模式（`.truncador/`、金鑰、認證）從自動核准中硬性拒絕。
+- **漸進式雲端救援**：失敗的本機步驟按 Tier 1 本機 → Tier 2 雲端（僅去識別化負載）→ Tier 3 人工升級，絕不靜默重試。
+- **自適應 VRAM 換擋模式**（`[!SHIFT_ROLE]`、`runner/shift-scheduler.mjs`）：VRAM 壓力下在節點間熱交換 Workhorse ↔ Architect，附 0600 工作階段帳本、2,400-token 上限與斷路器。
+- **簽章 Skill Cartridge**（`runner/cartridge-loader.mjs`）：`truncador-pack.json` 僅在 Ed25519 验证通過後載入；不可信指令被 `fence.js` 中和，可執行鍵硬性拒絕。
+- **持久 TOFU 釘選 + Discord 自動閃避 + Web Cockpit**：`known-peers.json`（0600）跨重啟存活；語音期間自動壓低媒體音量；`/deck` 唯讀駕駛艙經環回閘道、零金鑰。
 
 ## v0.4.5 附錄——語音、租約與免疫記憶
 
@@ -78,5 +99,14 @@ Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI 
 
 1. **沒有外部錨點就偵測不到尾部截斷。**具有寫入存取權限的攻擊者可以丟掉最後幾行且不重新蓋章——鏈驗證到新尾部為止仍然通過。`npm run audit:logs` 會印出 head mac；把它記錄到機組之外（或以唯讀／離機方式提供 `audit.jsonl`）即可偵測截斷。
 2. **鏈金鑰與日誌存放在同一台主機上。**root 層級的攻擊者可以兩者都讀走，並為偽造的歷史重新簽章。鏈提高了隨意篡改的門檻並提供法醫證據；它不是一套遠端 attestation 系統。
-3. **TOFU pins 是暫時的。**它們在 runner 重啟時清除，因此一次完全發生在重啟後同一個 uptime 視窗內的金鑰交換會被當作首次看見（first-seen）而接受。對高保證艦隊請搭配頻外指紋檢查。
+3. **TOFU pins 共用主機的信任域。**釘選自 v0.5.0 起跨重啟持久，但釘選檔案住在同一台機器上：root 級攻擊者可以讀取並替換它。對高保證艦隊請搭配頻外指紋檢查。
+
+## 回報漏洞
+
+安全問題請**不要**開公開 issue。經以下任一通路回報：
+
+- ✉️ 電子郵件 **marijuanjii@gmail.com**（首選——可應要求提供 PGP），或
+- 🐙 倉庫 Security 索引標籤的 GitHub **Private Vulnerability Reporting**。
+
+請附上重現步驟、受影響版本（popup 頁尾或 `package.json`）與影響評估。預計 72 小時內確認；修復經稽核閘道落地，隨下一個修補版本發布——除非你偏好匿名，否則給予署名。
 4. **Legacy 日誌會失敗一次。**從 pre-v0.4.0 升級：在信任驗證結果之前，刪除或輪換既有的未鏈結 `audit.jsonl`。

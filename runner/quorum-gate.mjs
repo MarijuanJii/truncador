@@ -1,6 +1,6 @@
 /**
  * Truncador — shadow-architect quorum gate (runner/quorum-gate.mjs)
- * v0.5.0-dev Pass 2: destructive work needs 2-of-2 agreement between the
+ * v0.5.0 Pass 2: destructive work needs 2-of-2 agreement between the
  * primary architect and its shadow before anything ships; ordinary steps run
  * solo on the primary verdict with the shadow as an advisory echo. When the
  * primary times out, authority fails over to the shadowArchitect instead of

@@ -4,13 +4,30 @@
   <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
 </p>
 
-# Truncador — 自主 AI 工作流編排器與上下文壓縮器
+# Truncador — 確定性多 AI 執行引擎與上下文壓縮器
 
-**v0.4.0** —— 為長時間 AI 程式開發會話打造的本端優先上下文壓縮、金鑰去識別化與 QA 閘道——現在加入硬體調校器（`npm run tune`）、好友算力邀請（`npm run invite`）、零 git 專案引導，以及 Game Dev lint 閘道（Godot/Unity/Bevy）。執行期零 npm 相依：runner 只用 Node 內建模組，擴充功能只用瀏覽器 Web API，別無其他。
+**v0.5.0** —— 為長時間 AI 程式開發會話打造的本端優先上下文壓縮、金鑰去識別化與 QA 閘道——現在加入 Web 駕駛艙（`/deck`）、2-of-2 法定人數閘、自適應 VRAM 換擋模式、簽章 Skill Cartridge、僅後設資料目錄，以及一鍵 `npm run setup`。執行期零 npm 相依：runner 只用 Node 內建模組，擴充功能只用瀏覽器 Web API，別無其他。
 
 Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新的專案狀態壓縮成去識別化的檢查點，在 **Cloud Architect**（規劃工作的 AI）與 **Local Workhorse**（執行工作的模型）之間產出一鍵交接，並且讓每個 QA 步驟都通過本地 Sentinel 裁判閘道——任何失敗憑證都不准再燒掉一個回合。
 
 所有資料只留在 `chrome.storage.local` 與 `127.0.0.1` 上。沒有伺服器、沒有遙測、沒有相依套件——連建置時也沒有。
+
+## v0.5.0 新功能
+
+**Pass 2 —— 確定性執行與艦隊擴展：**
+
+- 🧭 **2-of-2 法定人數閘**（`runner/quorum-gate.mjs`）—— 破壞性工作需 Architect + Sentinel 一致（PASS/FAIL/TIMEOUT）；破壞性路徑模式（`.truncador/`、金鑰、認證）硬性拒絕自動核准。
+- ☁️ **漸進式雲端救援** —— 失敗的本端步驟按 Tier 1 本端 → Tier 2 雲端（僅去識別化負載）→ Tier 3 人工升級，絕不靜默重試。
+- 🔀 **自適應 VRAM 換擋模式**（`[!SHIFT_ROLE]`、`runner/shift-scheduler.mjs`）—— VRAM 壓力下在節點間熱交換 Workhorse ↔ Architect，附 0600 工作階段帳本、2,400-token 上限與斷路器。
+- 📦 **簽章 Skill Cartridge**（`runner/cartridge-loader.mjs`）—— `truncador-pack.json` 僅在 Ed25519 驗證通過後載入；不可信指令被 `fence.js` 中和，可執行鍵硬性拒絕。
+- 🗺️ **可選加入的僅後設資料目錄**（`runner/directory-client.mjs`）—— Ed25519 簽章心跳（60s TTL）廣播能力；僅後設資料、僅限 https/環回端點，未設 `TRUNCADOR_DIRECTORY_URL` 即關閉。
+- 🛠️ **`npm run setup`**（`scripts/setup.mjs`）—— 硬體調校器 + 堆疊體檢一條命令：GPU 档位偵測、llama-server 計劃、`/deck` URL。
+
+**Pass 1 —— 駕駛艙與語音：**
+
+- 🖥️ **Web 駕駛艙 PWA** —— 可安裝的 `GET /deck` 工作台：SSE Sentinel PASS/FAIL + Antibody 即時串流、`[!LEASE]` 所有權板、Time-Lapse 拖曳條與沙箱化 StreamSync 抽屜（環回閘道、零金鑰）。
+- 🔐 **持久 TOFU 釘選** —— peer Ed25519 金鑰經 `~/.config/truncador/known-peers.json`（0600）跨重啟存活；用 `invite.mjs --unpin` 輪換。按設計沒有 HTTP unpin 路由。
+- 🎙️ **Discord 語音自動閃避** —— 可選閃避在 Discord 語音期間把媒體 sink-input 壓低 35%，平滑恢復；Win/macOS 上為空操作。
 
 ## 為什麼多數 AI 工具在 8GB–16GB 消費級 GPU 上踢到鐵板
 
@@ -33,19 +50,14 @@ Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新�
 
 ### 六角色互動圖
 
-```yaml
-  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
-   (plan)                    (code eyes)               (executes)         (two-axis QA)
-     ▲                                                                             │
-     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
-     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
-                                   deterministic gate · X/X DAG barrier
-                                        ▲                ▲
-                     Observer (eyes)    │                │    hands
-        content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
-                                        │                │  reload / click / type drivers
-                                        └──── UI steps from Workhorse ────────────┘
-             Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```diff
+@@ Architect (規劃) → Scout (程式碼之眼) → Workhorse (執行) → Verifier (雙軸 QA) @@
++ [!STEP_CONFIG] 拆解工作 · repo/AST 地圖 · 單步 diff · Severity × Intent 評審
+@@ Verifier → Sentinel：裁決進、憑證出——確定性閘道，絕非提示詞 @@
++ PASS / FAIL 憑證 ≤180 tok · ISO-8601 打點 · X/X DAG 屏障 · 出口前去識別化
+@@ Observer (眼) ⇄ truncador-runner (手)：UI 自我測試迴圈 @@
++ content.js DOM 地圖 + 📸 Snap Tab → 可插拔 reload / click / type 驅動 → Sentinel 比對雙圖
+! Soft-Skip Gate：預期的 UI harness 錯誤 → SKIPPED 步驟 + [!TEST_WALKTHROUGH] 清單（不燒回合）
 ```
 
 ### 手 + 眼：自動 UI 自我測試
@@ -187,13 +199,13 @@ npm run invite                    # prints a join one-liner for a friend's machi
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## 擴展藍圖（v0.3.0-dev → v0.5.0）
+## 擴展藍圖（演進路線）
 
 - **v0.2.3-dev** —— Away Mode：cwd 鎖定的 stdin 介面卡、Auto-KV Reset、Diff-Hash Loop Breaker、原子 WIP 提交、⏸ Pause & Shelve → ▶ Resume、VRAM Yield + Anti-Cheat Safe-Mode、msmtp/webhook 核准。
 - **v0.3.0-dev** —— 多節點叢集註冊表，附 🔒 Locked / 🔄 Dynamic 角色路由與彈出式 Node Cluster 面板；rootless `--network=none` Saboteur 沙箱；Observer 視覺探測；`doctor.mjs` + `bump-version.mjs`。
 - **v0.3.1** —— 彈出頁署名頁腳（作者 + 開源連結）、內容腳本與彈出視窗中的 Alt+Shift+K 暫停/恢復切換備援，以及修正後的 ▶ Start Runner 剪貼簿指令。
-- **v0.4.0** *（目前）* —— 硬體調校器（`tune.mjs`）、附 ZK 加入握手的好友算力邀請權杖（`invite.mjs`）、零 git 專案引導器（`POST /project/init`）、Game Dev 預設 + Scene/Meta/GC lint 閘道（`gamedev-gate.mjs`），以及 Pass 2C 加固：雜湊鏈稽核日誌、TOFU 節點釘定、探測上限、manifest CSP 閘道。下一步：squads——4–6 節點階層式聯邦、角色晉升/再平衡、條件式 `[!RACE: n=2]`、附即時倒數 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave。
-- **v0.5.0** —— Shadow Architect 故障轉移（簽章 `#shadow=` 邀請、30s 心跳租約、加密增量同步、STANDBY_ARMED 自動恢復）、$0 P2P 訊號傳遞、2-of-2 ZK 憑證。統一 PWA `/deck` + `/arena`，附房間原則、審核與分角色排行榜。
+- **v0.4.0** —— 硬體調校器（`tune.mjs`）、附 ZK 加入握手的好友算力邀請權杖（`invite.mjs`）、零 git 專案引導器（`POST /project/init`）、Game Dev 預設 + Scene/Meta/GC lint 閘道（`gamedev-gate.mjs`），以及 Pass 2C 加固：雜湊鏈稽核日誌、TOFU 節點釘定、探測上限、manifest CSP 閘道。
+- **v0.5.0** *（目前）* —— Web 駕駛艙 PWA（`/deck`，SSE 即時串流 + Time-Lapse）、持久 TOFU 釘選、Discord 自動閃避；2-of-2 法定人數閘、漸進式雲端救援、自適應 VRAM 換擋模式（`[!SHIFT_ROLE]`）、簽章 Skill Cartridge、僅後設資料目錄與 `npm run setup`。下一步：squads——4–6 節點階層式聯邦、角色晉升/再平衡、條件式 `[!RACE: n=2]`、附即時倒數 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave；Shadow Architect 故障轉移與 `$0` P2P 訊號傳遞仍在藍圖。
 
 完整設計：[ARCHITECTURE.md](ARCHITECTURE.zh-TW.md) · 實戰搭建：
 [RECIPES.md](RECIPES.zh-TW.md)

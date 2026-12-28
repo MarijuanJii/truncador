@@ -4,13 +4,30 @@
   <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
 </p>
 
-# Truncador — Orquestador de flujos de trabajo AI autónomo y compresor de contexto
+# Truncador — Motor de ejecución multi-IA determinista y compresor de contexto
 
-**v0.4.5** — compresión de contexto local-first, redacción de secretos y control QA para sesiones largas de programación con AI — ahora con un Co-Director de voz Cross-Reality (`[!SAY]` / `[!ASK_VOICE]`), el fusionador de checkpoints 👑 Grand Ledger, memoria inmune Antibody auto-reparante, enrutado de modelos bandit UCB1, arriendos de archivos multiplayer (`[!LEASE]`) y un ledger Time-Lapse visual. Cero dependencias npm en tiempo de ejecución: módulos nativos de Node en el runner, Web APIs del navegador en la extensión, nada más.
+**v0.5.0** — compresión de contexto local-first, redacción de secretos y control QA para sesiones largas de programación con AI — ahora con el cockpit web (`/deck`), la compuerta de quórum 2-of-2, el modo de cambio de marchas VRAM adaptativo, Skill Cartridges firmados, directorio solo-metadatos y `npm run setup` en un comando. Cero dependencias npm en tiempo de ejecución: módulos nativos de Node en el runner, Web APIs del navegador en la extensión, nada más.
 
 Truncador sobrevive a la muerte de las ventanas de contexto. Comprime el estado rodante del proyecto en checkpoints redactados, genera traspasos de un clic entre un **Cloud Architect** (la AI que planifica tu trabajo) y un **Local Workhorse** (el modelo que lo ejecuta), y pasa cada paso QA por un árbitro Sentinel local antes de permitir que cualquier recibo de fallo queme otro turno.
 
 Todo permanece en `chrome.storage.local` y en `127.0.0.1`. Sin servidores, sin telemetría, sin dependencias — ni siquiera al compilar. Disponible en **Chrome Web Store** o carga el build del repo sin empaquetar (ver *Verificar y cargar* abajo).
+
+## Novedades en v0.5.0
+
+**Pass 2 — ejecución determinista y escalado de flota:**
+
+- 🧭 **Compuerta de quórum 2-of-2** (`runner/quorum-gate.mjs`) — el trabajo destructivo requiere acuerdo Architect + Sentinel (PASS/FAIL/TIMEOUT); los patrones de ruta destructivos (`.truncador/`, secretos, auth) se rechazan en seco para auto-aprobación.
+- ☁️ **Rescate cloud progresivo** — los pasos locales fallidos escalan Tier 1 local → Tier 2 cloud (solo cargas redactadas) → Tier 3 humano, sin reintentos silenciosos.
+- 🔀 **Modo de cambio de marchas VRAM adaptativo** (`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`) — hot-swap Workhorse ↔ Architect entre nodos bajo presión de VRAM, con ledger de sesión 0600, tope de 2,400 tokens y breaker.
+- 📦 **Skill Cartridge firmado** (`runner/cartridge-loader.mjs`) — `truncador-pack.json` solo se carga tras verificar Ed25519; instrucciones no confiables neutralizadas por `fence.js`, claves ejecutables rechazadas en seco.
+- 🗺️ **Directorio opt-in de solo metadatos** (`runner/directory-client.mjs`) — heartbeats firmados Ed25519 (TTL 60s) que anuncian capacidades; solo metadatos, endpoints https/loopback únicamente, apagado si no hay `TRUNCADOR_DIRECTORY_URL`.
+- 🛠️ **`npm run setup`** (`scripts/setup.mjs`) — afinador de hardware + chequeo del stack en un comando: detección de tier GPU, plan de llama-server, URL de `/deck`.
+
+**Pass 1 — cockpit y voz:**
+
+- 🖥️ **PWA Web Cockpit** — banco de trabajo instalable `GET /deck`: streams SSE en vivo de Sentinel PASS/FAIL + Antibody, tablero de propiedad `[!LEASE]`, barra de arrastre Time-Lapse y cajón StreamSync sandboxeado (gate loopback, cero secretos).
+- 🔐 **Pins TOFU persistentes** — claves Ed25519 de pares sobreviven reinicios vía `~/.config/truncador/known-peers.json` (0600); rota con `invite.mjs --unpin`. Sin ruta HTTP de unpin por diseño.
+- 🎙️ **Auto-ducking de Discord** — el ducking opcional baja los sink-inputs de media un 35% durante la voz de Discord, con recuperación suave; no-op en Win/macOS.
 
 ## Novedades en v0.4.5
 
@@ -42,19 +59,14 @@ Cada sesión se abre con el **apretón de manos de preparación previa de 3 paso
 
 ### Mapa de interacción de los 6 roles
 
-```yaml
-  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
-   (plan)                    (code eyes)               (executes)         (two-axis QA)
-     ▲                                                                             │
-     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
-     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
-                                   deterministic gate · X/X DAG barrier
-                                        ▲                ▲
-                     Observer (eyes)    │                │    hands
-        content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
-                                        │                │  reload / click / type drivers
-                                        └──── UI steps from Workhorse ────────────┘
-             Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```diff
+@@ Architect (planificación) → Scout (ojos de código) → Workhorse (ejecuta) → Verifier (QA dos ejes) @@
++ [!STEP_CONFIG] divide el trabajo · mapa repo/AST · diff por paso · revisión Severity × Intent
+@@ Verifier → Sentinel: veredictos entran, recibos salen — compuerta determinista, jamás prompting @@
++ Recibos PASS / FAIL ≤180 tok · sello ISO-8601 · barrera DAG X/X · redacción antes de la salida
+@@ Observer (ojos) ⇄ truncador-runner (manos): bucle de autopruebas UI @@
++ Mapa DOM de content.js + 📸 Snap Tab → drivers pluggables reload / click / type → Sentinel compara ambos mapas
+! Soft-Skip Gate: errores de harness UI imprevistos → pasos SKIPPED + checklist [!TEST_WALKTHROUGH] (no quema turnos)
 ```
 
 ### Manos + ojos: autopruebas de UI automáticas
@@ -199,14 +211,14 @@ npm run invite                    # prints a join one-liner for a friend's machi
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Visión de escalado (v0.3.0-dev → v0.5.0)
+## Visión de escalado (hoja de ruta evolutiva)
 
 - **v0.2.3-dev** — Away Mode: adaptadores stdin con cwd bloqueado, Auto-KV Reset, Diff-Hash Loop Breaker, commits WIP atómicos, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, aprobaciones por msmtp/webhook.
 - **v0.3.0-dev** — Registro de clúster multi-nodo con enrutamiento de roles 🔒 Locked / 🔄 Dynamic y el panel Node Cluster del popup; sandbox Saboteur rootless `--network=none`; sonda visual del Observer; `doctor.mjs` + `bump-version.mjs`.
 - **v0.3.1** — Pie de atribución en el popup (autor + enlaces open source), respaldo de alternancia pausa/reanudar Alt+Shift+K en el content script y el popup, y un comando de portapapeles ▶ Start Runner corregido.
 - **v0.4.0** — Afinador de hardware (`tune.mjs`), tokens de invitación de cómputo entre amigos con handshake ZK de unión (`invite.mjs`), arrancador de proyectos sin git (`POST /project/init`), preset Game Dev + gate de lint Scene/Meta/GC (`gamedev-gate.mjs`), y hardening Pass 2C: log de auditoría con cadena hash, anclaje TOFU de nodos, límites de sondas, gates CSP del manifest.
-- **v0.4.5** *(actual)* — Co-Director de voz Cross-Reality (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, memoria inmune Antibody auto-reparante, router bandit UCB1, arriendos de propiedad de archivos (`[!LEASE]`) y ledger Time-Lapse — todos los módulos implementados y probados. Lo siguiente: escuadras — federación jerárquica de 4–6 nodos, promoción/rebalanceo de roles, `[!RACE: n=2]` condicional, `DRAINING_NODE` ⏸ Finish & Leave con ETA de cuenta atrás en vivo.
-- **v0.5.0** — Failover de Shadow Architect (invitaciones `#shadow=` firmadas, arrendamientos de latido de 30s, sincronía delta cifrada, reanudación automática STANDBY_ARMED), señalización P2P de $0 y recibos ZK 2-of-2. PWA unificada `/deck` + `/arena` con políticas de sala, moderación y tablas de clasificación por rol.
+- **v0.4.5** — Co-Director de voz Cross-Reality (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, memoria inmune Antibody auto-reparante, router bandit UCB1, arriendos de propiedad de archivos (`[!LEASE]`) y ledger Time-Lapse — todos los módulos implementados y probados.
+- **v0.5.0** *(actual)* — PWA cockpit web (`/deck`, streams SSE en vivo + Time-Lapse), pins TOFU persistentes, auto-ducking de Discord; compuerta de quórum 2-of-2, rescate cloud progresivo, modo de cambio de marchas VRAM adaptativo (`[!SHIFT_ROLE]`), Skill Cartridges firmados, directorio solo-metadatos y `npm run setup`. Lo siguiente: escuadras — federación jerárquica de 4–6 nodos, promoción/rebalanceo de roles, `[!RACE: n=2]` condicional, `DRAINING_NODE` ⏸ Finish & Leave con ETA de cuenta atrás en vivo; el failover de Shadow Architect y la señalización P2P de $0 siguen en el blueprint.
 
 Diseño completo: [ARCHITECTURE.md](ARCHITECTURE.es.md) · Configuraciones prácticas:
 [RECIPES.md](RECIPES.es.md)

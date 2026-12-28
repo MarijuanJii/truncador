@@ -17,7 +17,11 @@
 
 "use strict";
 
-importScripts("redactor.js", "protocol.js", "fence.js");
+importScripts("redactor.js", "protocol.js", "fence.js", "tab-orchestrator.js");
+
+// Pass 2: primary/shadow tab tracking, [!LEASE]-isolated cloud slots, and the
+// 👑 Grand Ledger rollover trigger. Pure state machine — no chat text inside.
+const tabOrchestrator = TruncadorTabOrchestrator.createTabOrchestrator({});
 
 const BADGE_THRESHOLDS = [
   { min: 65000, text: "65k+", color: "#d93025" }, // red   — context critical
@@ -237,6 +241,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     snapActiveTab().then(sendResponse);
     return true; // async
   }
+
+  if (msg.type === "truncador:tab-orchestrator") { // Pass 2 tab/slot/ledger control
+    try {
+      sendResponse({ ok: true, result: tabOrchestrator.handle(msg.action, msg.payload || {}) });
+    } catch (err) {
+      sendResponse({ ok: false, error: String((err && err.message) || err) });
+    }
+  }
 });
 
 async function handleSnooze(mode) {
@@ -272,5 +284,6 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
+  tabOrchestrator.forgetTab(tabId); // Pass 2: promote shadow / free its slots
   chrome.action.setBadgeText({ tabId, text: "" }).catch(() => {});
 });

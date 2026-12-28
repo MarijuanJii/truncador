@@ -190,6 +190,25 @@ function renderBriefing(data) {
   }
 }
 
+/* ---------- Pass 2 cards: Policy & Contracts + Architect Archive ---------- */
+function renderPolicy(data) {
+  const list = $("policy"); list.textContent = "";
+  const v = (data && data.verify) || {}, c = (data && data.contracts) || null;
+  const row = el("li", `ab ${v.ok ? "healed" : "quarantine"}`);
+  row.append(el("strong", null, v.ok ? "Contracts locked ✓" : "Contract violations!"), el("span", "muted", `${v.checked ?? 0} checked`));
+  list.append(row); if (c) row.append(el("span", "muted", `${c.routes}r/${c.directives}d/${c.responseKeys}k`));
+  for (const x of v.violations || []) list.append(el("li", "feed-item bad", `${x.kind}: ${x.token}`));
+}
+
+function renderArchive(data) {
+  const list = $("archive"); list.textContent = "";
+  for (const n of (data && data.notes) || []) {
+    const row = el("li", "lease"); list.append(row);
+    row.append(el("strong", null, n.id), el("span", "muted", `w ${n.weight.toFixed(2)}`), el("code", "scope", (n.tags || []).join(",")));
+  }
+  if (!list.children.length) list.append(el("li", "muted", "Architect archive empty — no lessons yet."));
+}
+
 /* ---------- Pass 1 card: Raw Handoff Vault drawer ---------- */
 
 function renderHandoff(data) {
@@ -247,7 +266,7 @@ async function hydrate() {
   }
   await Promise.all([
     loadCard("/deck/topology", renderTopology), loadCard("/deck/briefing", renderBriefing),
-    loadCard("/deck/handoff", renderHandoff),
+    loadCard("/deck/handoff", renderHandoff), loadCard("/deck/policy", renderPolicy), loadCard("/deck/archive", renderArchive),
   ]);
 }
 

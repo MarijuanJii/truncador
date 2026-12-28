@@ -86,6 +86,31 @@
         + "locked in .truncador/contracts.json — renaming or repurposing it breaks "
         + "the contract guard.",
     },
+    {
+      token: "[!ARCHITECT_NOTE]",
+      detail: "Durable lesson line in the architect archive (runner/architect-memory."
+        + "mjs, ~/.config/truncador/architect-archive.jsonl at 0600). Weights live in "
+        + "[0.15, 1.00]: repeats reinforce +0.25, ten clean passes decay −0.05. Recall "
+        + "is BM25+tag+weight+recency inside strategicBudgetTokens (default 1,200).",
+    },
+    {
+      token: "[!LESSON_OVERRIDE]",
+      detail: "Bidirectional weight lift/drop for one archived lesson id (delta −0.20 "
+        + "by default). Negative deltas demote a stale lesson; positive deltas rescue "
+        + "one the decay loop under-valued. Clamped like every other weight.",
+    },
+    {
+      token: "[!SUPERSEDES]",
+      detail: "Links an updated [!ARCHITECT_NOTE] to the note it replaces; compaction "
+        + "folds the superseded line away so recall returns only the canonical lesson. "
+        + "Both ids must exist in the archive or the link is ignored.",
+    },
+    {
+      token: "[!RECALL_LOG]",
+      detail: "Audit line appended on every architect recall: query text (redacted), "
+        + "budget, and returned note ids. Emitted by runner/architect-memory.mjs — "
+        + "read-only for agents; never hand-write this token.",
+    },
   ];
 
   /** Render the full primer document. Pure; no DOM, no storage. */

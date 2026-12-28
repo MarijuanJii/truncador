@@ -1,0 +1,257 @@
+/**
+ * Truncador — unbounded redacted architect archive (runner/architect-memory.mjs)
+ * v0.6.0-dev Pass 2: an append-only JSONL lesson archive at
+ * ~/.config/truncador/architect-archive.jsonl (0600, env override). Lessons
+ * carry weights in [0.15, 1.00]: repeats reinforce (+0.25), every 10 clean
+ * passes decay all live lessons (-0.05), and [!LESSON_OVERRIDE] lifts or
+ * demotes a single lesson bidirectionally (default -0.20). [!SUPERSEDES]
+ * retires an older lesson in favour of a newer one. Recall is BM25 over note
+ * text + tags, re-scored by weight and recency, packed under a token budget
+ * (default 1,200; range 1,200–32,000) and prefixed with a [!RECALL_LOG] line.
+ * Sleep-time compaction folds update records into canonical lines; playbook
+ * promotion writes the strongest lessons to ~/.config/truncador/playbook.md
+ * (≤600 tokens). Zero runtime npm dependencies.
+ */
+
+import { randomBytes } from "node:crypto";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+
+export const ARCHIVE_FILE_DEFAULT = join(homedir(), ".config", "truncador", "architect-archive.jsonl");
+export const PLAYBOOK_FILE_DEFAULT = join(homedir(), ".config", "truncador", "playbook.md");
+export const WEIGHT_MIN = 0.15;
+export const WEIGHT_MAX = 1.0;
+export const REINFORCE_DELTA = 0.25; // repeat lesson → stronger memory
+export const DECAY_STEP = 0.05; // applied once per CLEAN_PASS_WINDOW clean passes
+export const CLEAN_PASS_WINDOW = 10;
+export const OVERRIDE_DELTA = -0.2; // [!LESSON_OVERRIDE] default demotion
+export const RECALL_BUDGET_MIN = 1_200;
+export const RECALL_BUDGET_MAX = 32_000;
+export const RECALL_BUDGET_DEFAULT = 1_200;
+export const PLAYBOOK_TOKEN_CAP = 600;
+const BM25_K1 = 1.5;
+const BM25_B = 0.75;
+const RECENCY_HALF_LIFE_DAYS = 30;
+
+/** Archive path: TRUNCADOR_ARCHITECT_ARCHIVE override, else the default file. */
+export function resolveArchivePath(env = process.env) {
+  return String(env.TRUNCADOR_ARCHITECT_ARCHIVE || ARCHIVE_FILE_DEFAULT);
+}
+
+/** Playbook path: TRUNCADOR_PLAYBOOK_PATH override, else the default file. */
+export function resolvePlaybookPath(env = process.env) {
+  return String(env.TRUNCADOR_PLAYBOOK_PATH || PLAYBOOK_FILE_DEFAULT);
+}
+
+/** Clamp a lesson weight into [WEIGHT_MIN, WEIGHT_MAX]. */
+export function clampWeight(w) {
+  const n = Number(w);
+  if (!Number.isFinite(n)) return WEIGHT_MIN;
+  return Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, n));
+}
+
+/** Rough token estimate (~4 chars/token) — budgeting, not billing. */
+function estTokens(text) {
+  return Math.ceil(String(text || "").length / 4);
+}
+
+/** Lowercase alphanumeric word tokens (len ≥ 2) for BM25 scoring. */
+function tokenize(text) {
+  return String(text || "").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+}
+
+/** Fold update records into live notes: returns [{id, at, tags, text, weight}]. */
+export function foldRecords(records) {
+  const byId = new Map();
+  for (const r of records) {
+    if (!r || typeof r !== "object") continue;
+    if (r.kind === "update") {
+      if (r.target === "*") { // clean-pass decay hits every live lesson
+        for (const n of byId.values()) n.weight = clampWeight(n.weight + Number(r.addWeight || 0));
+        continue;
+      }
+      const target = byId.get(r.target);
+      if (!target) continue;
+      if (r.addWeight !== undefined) target.weight = clampWeight(target.weight + Number(r.addWeight));
+      if (r.supersededBy) { target.supersededBy = String(r.supersededBy); target.at = r.at || target.at; }
+      continue;
+    }
+    if (!r.id || r.text === undefined) continue;
+    byId.set(String(r.id), { id: String(r.id), at: r.at || "", tags: Array.isArray(r.tags) ? r.tags : [],
+      text: String(r.text), weight: clampWeight(r.weight) });
+  }
+  return [...byId.values()];
+}
+
+/** BM25 score of one note against query tokens. */
+function bm25Score(noteTokens, queryTokens, avgLen, docCount, termFreqs) {
+  if (!queryTokens.length || !docCount) return 0;
+  const len = noteTokens.length || 1;
+  let score = 0;
+  for (const qt of new Set(queryTokens)) {
+    const tf = noteTokens.filter((t) => t === qt).length;
+    if (!tf) continue;
+    const df = termFreqs.get(qt) || 0;
+    const idf = Math.log(1 + (docCount - df + 0.5) / (df + 0.5));
+    score += idf * ((tf * (BM25_K1 + 1)) / (tf + BM25_K1 * (1 - BM25_B + BM25_B * (len / avgLen))));
+  }
+  return score;
+}
+
+/** Recency multiplier: 1.0 for fresh lessons, halving every half-life window. */
+function recencyFactor(at, nowMs) {
+  const t = Date.parse(String(at || ""));
+  if (!Number.isFinite(t)) return 0.5;
+  const days = Math.max(0, (nowMs - t) / 86_400_000);
+  return 1 / (1 + days / RECENCY_HALF_LIFE_DAYS);
+}
+
+/**
+ * Factory. Deps: { env, now, archivePath, playbookPath }. Returns the memory
+ * API: appendNote/override/supersede/noteCleanPass/recall/compact/promotePlaybook.
+ */
+export function createArchitectMemory(opts = {}) {
+  const env = opts.env || process.env;
+  const nowImpl = opts.now || (() => new Date().toISOString());
+  const archivePath = String(opts.archivePath || resolveArchivePath(env));
+  const playbookPath = String(opts.playbookPath || resolvePlaybookPath(env));
+  let cleanPasses = 0; // clean-pass counter for the decay window
+
+  function readRecords() {
+    try {
+      return readFileSync(archivePath, "utf8").split("\n").filter(Boolean)
+        .map((line) => { try { return JSON.parse(line); } catch (err) { return null; } })
+        .filter(Boolean);
+    } catch (err) { return []; } // no archive yet — empty memory, never a crash
+  }
+
+  function ensureDir(file) {
+    mkdirSync(dirname(file), { recursive: true });
+    try { chmodSync(dirname(file), 0o700); } catch (err) { /* best effort */ }
+  }
+
+  function appendLine(obj) {
+    ensureDir(archivePath);
+    appendFileSync(archivePath, JSON.stringify(obj) + "\n", "utf8");
+    try { chmodSync(archivePath, 0o600); } catch (err) { /* best effort */ }
+  }
+
+  function newId() {
+    return `note-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
+  }
+
+  /** Live (non-superseded) notes, strongest first. */
+  function liveNotes() {
+    return foldRecords(readRecords()).filter((n) => !n.supersededBy);
+  }
+
+  /** Append a lesson. Repeats of identical text reinforce instead of duplicating. */
+  function appendNote(text, meta = {}) {
+    const body = String(text || "").replace(/\s+/g, " ").trim();
+    if (!body) return { ok: false, error: "EMPTY_NOTE" };
+    const at = nowImpl();
+    const tags = (Array.isArray(meta.tags) ? meta.tags : []).map((t) => String(t).slice(0, 32)).slice(0, 8);
+    const dup = liveNotes().find((n) => n.text.toLowerCase() === body.toLowerCase());
+    if (dup) { // repeat lesson → +0.25 reinforcement, never a second copy
+      appendLine({ v: 1, kind: "update", at, target: dup.id, addWeight: REINFORCE_DELTA });
+      return { ok: true, id: dup.id, reinforced: true, weight: clampWeight(dup.weight + REINFORCE_DELTA) };
+    }
+    const id = newId();
+    appendLine({ v: 1, id, at, tags, text: body, weight: clampWeight(meta.weight === undefined ? 0.5 : meta.weight) });
+    return { ok: true, id, reinforced: false, weight: clampWeight(meta.weight === undefined ? 0.5 : meta.weight) };
+  }
+
+  /** [!LESSON_OVERRIDE]: bidirectional single-lesson weight lift/demotion. */
+  function override(targetId, delta = OVERRIDE_DELTA) {
+    const id = String(targetId || "");
+    const live = liveNotes().find((n) => n.id === id);
+    if (!live) return { ok: false, error: "NO_LESSON" };
+    appendLine({ v: 1, kind: "update", at: nowImpl(), target: id, addWeight: Number(delta) || OVERRIDE_DELTA });
+    return { ok: true, id, weight: clampWeight(live.weight + (Number(delta) || OVERRIDE_DELTA)) };
+  }
+
+  /** [!SUPERSEDES]: retire `oldId` in favour of the freshly appended note. */
+  function supersede(oldId, newIdValue) {
+    const live = liveNotes().find((n) => n.id === String(oldId || ""));
+    if (!live) return { ok: false, error: "NO_LESSON" };
+    appendLine({ v: 1, kind: "update", at: nowImpl(), target: String(oldId), supersededBy: String(newIdValue) });
+    return { ok: true, superseded: String(oldId), by: String(newIdValue) };
+  }
+
+  /** Clean-pass counter: every CLEAN_PASS_WINDOW passes decay all lessons -0.05. */
+  function noteCleanPass() {
+    cleanPasses += 1;
+    if (cleanPasses < CLEAN_PASS_WINDOW) return { decayed: false, pending: CLEAN_PASS_WINDOW - cleanPasses };
+    cleanPasses = 0;
+    appendLine({ v: 1, kind: "update", at: nowImpl(), target: "*", addWeight: -DECAY_STEP });
+    return { decayed: true, pending: CLEAN_PASS_WINDOW };
+  }
+
+  /** Budgeted BM25 recall packed with weight + recency re-scoring. */
+  function recall(query, opts = {}) {
+    const q = String(query || "").replace(/\s+/g, " ").trim();
+    let budget = Number(opts.budgetTokens);
+    if (!Number.isFinite(budget)) budget = RECALL_BUDGET_DEFAULT;
+    budget = Math.min(RECALL_BUDGET_MAX, Math.max(RECALL_BUDGET_MIN, Math.round(budget)));
+    const queryTokens = tokenize(q);
+    const notes = liveNotes();
+    const nowMs = Date.parse(nowImpl()) || Date.now();
+    const avgLen = notes.length ? notes.reduce((s, n) => s + tokenize(n.text).length, 0) / notes.length : 1;
+    const termFreqs = new Map();
+    for (const n of notes) for (const t of new Set(tokenize(n.text))) termFreqs.set(t, (termFreqs.get(t) || 0) + 1);
+    const scored = notes.map((n) => {
+      const toks = tokenize(`${n.text} ${n.tags.join(" ")}`);
+      const base = bm25Score(toks, queryTokens, avgLen || 1, notes.length, termFreqs);
+      return { ...n, score: (base + 0.01) * (0.5 + 0.5 * n.weight) * recencyFactor(n.at, nowMs) };
+    }).sort((a, b) => b.score - a.score);
+    const picked = [];
+    let used = 0;
+    for (const n of scored) { // greedy pack under the strategic budget
+      const cost = estTokens(n.text) + estTokens(n.tags.join(" ")) + 8;
+      if (used + cost > budget) continue;
+      used += cost;
+      picked.push({
+        id: n.id, at: n.at, tags: n.tags, text: n.text,
+        weight: Number(n.weight.toFixed(3)), score: Number(n.score.toFixed(4)),
+      });
+    }
+    const log = `[!RECALL_LOG: query="${q.slice(0, 120)}"]`;
+    return { ok: true, query: q, budgetTokens: budget, tokensUsed: used, notes: picked, log };
+  }
+
+  /** Sleep-time compaction: fold updates into canonical lines, drop the dead. */
+  function compact() {
+    const live = liveNotes();
+    ensureDir(archivePath);
+    const tmp = `${archivePath}.${process.pid}.tmp`;
+    const lines = live.map((n) => JSON.stringify({ v: 1, id: n.id, at: n.at, tags: n.tags, text: n.text, weight: n.weight }));
+    writeFileSync(tmp, (lines.length ? lines.join("\n") + "\n" : ""), { mode: 0o600 });
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, archivePath);
+    return { ok: true, notes: live.length };
+  }
+
+  /** Promote the strongest lessons to a ≤600-token markdown playbook (0600). */
+  function promotePlaybook(opts = {}) {
+    const minWeight = Number(opts.minWeight) || 0.5;
+    const strong = liveNotes().filter((n) => n.weight >= minWeight).sort((a, b) => b.weight - a.weight);
+    const lines = ["# Truncador Playbook", ""];
+    let tokens = estTokens(lines.join("\n"));
+    for (const n of strong) {
+      const row = `- (w ${n.weight.toFixed(2)}) ${n.text}`;
+      if (tokens + estTokens(row) > PLAYBOOK_TOKEN_CAP) break;
+      lines.push(row);
+      tokens += estTokens(row);
+    }
+    ensureDir(playbookPath);
+    const tmp = `${playbookPath}.${process.pid}.tmp`;
+    writeFileSync(tmp, lines.join("\n") + "\n", { mode: 0o600 });
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, playbookPath);
+    return { ok: true, path: playbookPath, lessons: lines.length - 2, tokens };
+  }
+
+  return { appendNote, override, supersede, noteCleanPass, recall, compact, promotePlaybook,
+    liveNotes, archivePath, playbookPath };
+}

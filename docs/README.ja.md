@@ -4,13 +4,30 @@
   <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
 </p>
 
-# Truncador — 自律 AI ワークフロー・オーケストレーター & コンテキスト圧縮器
+# Truncador — 決定論的マルチAI実行エンジン & コンテキスト圧縮器
 
-**v0.4.5** — 長い AI コーディング・セッションのための、ローカルファーストなコンテキスト圧縮、シークレット秘匿化、QA ゲーティング——さらに Cross-Reality ボイス・コディレクター(`[!SAY]` / `[!ASK_VOICE]`)、👑 Grand Ledger チェックポイント マージャー、自己修復型 Antibody 免疫メモリ、UCB1 バンディット ルーター、マルチプレイヤー ファイルリース(`[!LEASE]`)、ビジュアルな Time-Lapse レジャーを追加。実行時 npm 依存ゼロ: ランナーには Node ビルトイン、拡張にはブラウザ Web API のみ。
+**v0.5.0** — 長い AI コーディング・セッションのための、ローカルファーストなコンテキスト圧縮、シークレット秘匿化、QA ゲーティング——さらに Web コックピット(`/deck`)、2-of-2 クーラムゲート、適応 VRAM シフトモード、署名付き Skill Cartridge、メタデータのみディレクトリ、1 コマンドの `npm run setup` を追加。実行時 npm 依存ゼロ: ランナーには Node ビルトイン、拡張にはブラウザ Web API のみ。
 
 Truncador はコンテキスト窓の死を生き延びます。進行中のプロジェクト状態を秘匿化チェックポイントへ圧縮し、**Cloud Architect**(作業を計画する AI)と **Local Workhorse**(それを実行するモデル)の間のワンクリック引き継ぎを生成し、失敗レシートがもう 1 ターンを燃やす前に、すべての QA ステップをローカルの Sentinel 審判員でゲートします。
 
 すべては `chrome.storage.local` と `127.0.0.1` の上に残ります。サーバーなし、テレメトリなし、依存なし — ビルド時さえも。**Chrome Web Store** で入手可能、またはリポジトリのビルドを展開して読み込めます(下記 *検証と読み込み* 参照)。
+
+## v0.5.0 の新機能
+
+**Pass 2 — 決定論的実行とフリート スケーリング:**
+
+- 🧭 **2-of-2 クーラムゲート**(`runner/quorum-gate.mjs`)— 破壊的作業は Architect + Sentinel の合意(PASS/FAIL/TIMEOUT)を要する; 破壊的パスパターン(`.truncador/`、シークレット、auth)は自動承認のために dry-reject。
+- ☁️ **漸進クラウドレスキュー** — 失敗したローカルステップは Tier 1 ローカル → Tier 2 クラウド(秘匿化ペイロードのみ)→ Tier 3 人間へエスカレート; サイレントリトライなし。
+- 🔀 **適応 VRAM シフトモード**(`[!SHIFT_ROLE]`、`runner/shift-scheduler.mjs`)— VRAM 圧下でノード間を Workhorse ↔ Architect がホットスワップ; セッション台帳 0600、2,400 トークン上限、ブレーカー付き。
+- 📦 **署名付き Skill Cartridge**(`runner/cartridge-loader.mjs`)— `truncador-pack.json` は Ed25519 検証後のみ読み込み; 信頼できない指令は `fence.js` が無効化、実行可能キーは dry-reject。
+- 🗺️ **オプトインのメタデータのみディレクトリ**(`runner/directory-client.mjs`)— Ed25519 署名ハートビート(TTL 60 秒)で能力を告知; メタデータのみ、https/loopback エンドポイント専用、`TRUNCADOR_DIRECTORY_URL` なしでは無効。
+- 🛠️ **`npm run setup`**(`scripts/setup.mjs`)— ハードウェア チューナー + スタック チェックを 1 コマンドで: GPU ティア検出、llama-server プラン、`/deck` URL。
+
+**Pass 1 — コックピットとボイス:**
+
+- 🖥️ **PWA Web コックピット** — インストール可能なワークスペース `GET /deck`: Sentinel PASS/FAIL + Antibody のライブ SSE ストリーム、`[!LEASE]` 所有ボード、ドラッグ対応 Time-Lapse バー、サンドボックス化された StreamSync ドロワー(ループバック ゲート、シークレット ゼロ)。
+- 🔐 **永続 TOFU ピン** — ピアの Ed25519 キーは `~/.config/truncador/known-peers.json`(0600)経由で再起動を越えて生存; `invite.mjs --unpin` でローテーション。設計上 HTTP の unpin パスなし。
+- 🎙️ **Discord 自動ダッキング** — 任意のダッキングは Discord ボイス中にメディア sink-input を 35% 下げ、なめらかに復帰; Win/macOS では no-op。
 
 ## v0.4.5 の新機能
 
@@ -42,19 +59,14 @@ Truncador はコンテキスト窓の死を生き延びます。進行中のプ�
 
 ### 6 ロールの相互作用マップ
 
-```yaml
-  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
-   (plan)                    (code eyes)               (executes)         (two-axis QA)
-     ▲                                                                             │
-     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
-     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
-                                   deterministic gate · X/X DAG barrier
-                                         ▲                ▲
-                      Observer (eyes)    │                │    hands
-         content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
-                                         │                │  reload / click / type drivers
-                                         └──── UI steps from Workhorse ────────────┘
-              Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```diff
+@@ Architect(計画)→ Scout(コードの目)→ Workhorse(実行)→ Verifier(2 軸 QA)@@
++ [!STEP_CONFIG] で仕事を分割 · repo/AST マップ · ステップごとの diff · Severity × Intent レビュー
+@@ Verifier → Sentinel: 判定が入り、領収書が出る — 決定論的ゲート、prompting 绝不是 @@
++ PASS / FAIL 領収書 ≤180 tok · ISO-8601 スタンプ · X/X DAG バリア · 出力前に秘匿化
+@@ Observer(目)⇄ truncador-runner(手): UI 自己テスト ループ @@
++ content.js の DOM マップ + 📸 Snap Tab → プラガブルな reload / click / type ドライバー → Sentinel が両マップを比較
+! Soft-Skip ゲート: 予期しない UI ハーネス エラー → ステップ SKIPPED + [!TEST_WALKTHROUGH] チェックリスト(ターンを燃やさない)
 ```
 
 ### 手 + 目: 自動 UI セルフテスト
@@ -196,13 +208,14 @@ npm run invite                    # prints a join one-liner for a friend's machi
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## スケーリングのビジョン(v0.3.0-dev → v0.5.0)
+## スケーリングのビジョン(進化ロードマップ)
 
 - **v0.2.3-dev** — Away Mode: cwd ロックされた stdin アダプター、Auto-KV Reset、Diff-Hash Loop Breaker、アトミックな WIP コミット、⏸ Pause & Shelve → ▶ Resume、VRAM Yield + Anti-Cheat Safe-Mode、msmtp/webhook 承認。
 - **v0.3.0-dev** — 🔒 Locked / 🔄 Dynamic ロールルーティングとポップアップの Node Cluster パネルを備えたマルチノード・クラスター登録; rootless `--network=none` Saboteur サンドボックス; Observer 視覚プローブ; `doctor.mjs` + `bump-version.mjs`。
 - **v0.3.1** — ポップアップの帰属フッター(作者 + オープンソースリンク)、content script とポップアップ両方の Alt+Shift+K 一時停止/再開トグルのフォールバック、修正された ▶ Start Runner クリップボードコマンド。
-- **v0.4.0** *(現在)* — ハードウェアチューナー(`tune.mjs`)、ZK 参加ハンドシェイク付きの友人招待トークン(`invite.mjs`)、git レスプロジェクト初期化(`POST /project/init`)、Game Dev プリセット + Scene/Meta/GC lint ゲート(`gamedev-gate.mjs`)、そして Pass 2C ハーデニング: ハッシュチェーン監査ログ、TOFU ノードピン、プローブ上限、マニフェスト CSP ゲート。次はスクワッド — 階層的な 4–6 ノード連合、ロール昇格/再配分、条件付き `[!RACE: n=2]`、ライブカウントダウン ETA 付き `DRAINING_NODE` ⏸ Finish & Leave。
-- **v0.5.0** — Shadow Architect フェイルオーバー(署名済み `#shadow=` 招待、30 秒ハートビートリース、暗号化されたデルタ同期、STANDBY_ARMED 自動再開)、$0 の P2P シグナリング、2-of-2 ZK レシート。ルームポリシー、モデレーション、ロール別リーダーボードを備えた統合 PWA `/deck` + `/arena`。
+- **v0.4.0** — ハードウェアチューナー(`tune.mjs`)、ZK 参加ハンドシェイク付きの友人招待トークン(`invite.mjs`)、git レスプロジェクト初期化(`POST /project/init`)、Game Dev プリセット + Scene/Meta/GC lint ゲート(`gamedev-gate.mjs`)、そして Pass 2C ハーデニング: ハッシュチェーン監査ログ、TOFU ノードピン、プローブ上限、マニフェスト CSP ゲート。
+- **v0.4.5** — Cross-Reality ボイス・コディレクター(`[!SAY]` / `[!ASK_VOICE]`)、👑 Grand Ledger チェックポイント マージャー、自己修復型 Antibody 免疫メモリ、UCB1 バンディット ルーター、`[!LEASE]` チームメイト リース、Sentinel PASS タイムラプス レジャー — すべてのモジュール実装・テスト済み。
+- **v0.5.0** *(現在)* — Pass 1: Web コックピット PWA(`/deck` ライブ SSE ストリーム + Time-Lapse)、永続 TOFU ピン、Discord 自動ダッキング。Pass 2: 2-of-2 クーラム ゲート、漸進クラウド レスキュー、適応 VRAM シフト モード(`[!SHIFT_ROLE]`)、署名付き Skill Cartridge、オプトイン メタデータのみ ディレクトリ、`npm run setup`。次はスクワッド — 階層的な 4–6 ノード連合、ロール昇格/再配分、条件付き `[!RACE: n=2]`、ライブカウントダウン ETA 付き `DRAINING_NODE` ⏸ Finish & Leave; Shadow Architect フェイルオーバーと $0 P2P シグナリングは設計図のまま。
 
 完全な設計: [ARCHITECTURE.md](ARCHITECTURE.ja.md) · 実践セットアップ:
 [RECIPES.md](RECIPES.ja.md)

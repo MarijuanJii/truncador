@@ -1,8 +1,24 @@
-# Truncador — Security Model (v0.4.5)
+# Truncador — Security Model (v0.5.0)
 
 Truncador is a local-first, zero-dependency browser extension for AI context
 compression, plus an optional local runner daemon and multi-node cluster. This
 document is the audit-ready summary of its security posture.
+
+## 12-Layer Defense-in-Depth Security Map (v0.5.0)
+
+Four trust zones, twelve layers — a breach of any single layer still leaves
+the ones behind it standing:
+
+| Zone | Layers |
+|---|---|
+| 🟢 **Zone 1 — Browser** (extension pages & content scripts) | **L1** Exact-site host allowlist + click-to-grant optional origins · **L2** Zero dynamic HTML sinks + `'self'` CSP, no inline/eval · **L3** Tiered redactor scrubs secrets *before* storage, clipboard or export |
+| 🔵 **Zone 2 — Loopback daemon** (`127.0.0.1:4815`) | **L4** Loopback bind + Host-header gate (`403 HOST_REJECTED`) · **L5** HMAC-SHA256 request signatures, ≤60s replay window, `timingSafeEqual` · **L6** Hash-chained append-only audit log (tamper-*evident*) |
+| 🟣 **Zone 3 — Fleet mesh** (LAN / Tailscale peers) | **L7** Ed25519 TOFU key pinning, persistent 0600 `known-peers.json` · **L8** 256 KB probe-body cap + ANSI stripping on peer metadata · **L9** Rootless Saboteur sandbox: `--network=none`, read-only repo, 512 MB / 1 CPU / 30s |
+| 🟠 **Zone 4 — Execution gates** (v0.5.0) | **L10** 2-of-2 Quorum Gate: destructive paths (`.truncador/`, secrets, auth) never auto-approved · **L11** Signed Skill Cartridges: Ed25519-verified, `fence.js` neutralizes untrusted directives, executable keys hard-rejected · **L12** Opt-in Directory is metadata-only, Ed25519-signed heartbeats, https/loopback endpoints only |
+
+Cross-cutting invariants: zero runtime npm dependencies (Node built-ins
+only), deterministic hashed releases (`SHA256SUMS.txt`), and `shell: false`
+on every spawn — enforced by `npm run audit` gates 1–10 on every release.
 
 ## Threat model — extension
 
@@ -27,7 +43,7 @@ is hardened as if every request were hostile:
 | Unsigned or replayed requests | Every non-GET route requires `X-Truncador-Sig`: HMAC-SHA256 over timestamp + method + path + body, keyed by a **per-boot** ephemeral secret distributed out-of-band (invite handshake). Timestamps outside a ≤60 s window are rejected; comparison is `timingSafeEqual`. Failures return `401 BAD_SIGNATURE` and are audited. |
 | Forged / oversized peer probe responses | `node-registry.mjs` streams probe bodies through `readCappedJson` with a hard 256 KB cap (`MAX_PROBE_BODY_BYTES`) — an unbounded or hostile JSON body aborts the probe (the node degrades gracefully, staying online) instead of exhausting memory. |
 | Terminal escape injection via node metadata | Peer-supplied `id`, `url`, `label` and `gpu` strings pass through `stripAnsi()` (CSI/OSC/lone-ESC removal, fixed-point) before normalization, so ANSI payloads can never re-emerge in `/nodes` output or terminal logs. |
-| Node identity swap (MITM re-registration) | Ed25519 **TOFU key pinning**: the first `publicKey` seen for an id (88 hex chars = SPKI DER) is pinned; a later upsert with a different key throws and surfaces as `400` on `POST /nodes`. Pins are in-memory only — cleared on runner restart, and removable via the registry API (`unpin`) after out-of-band fingerprint verification. |
+| Node identity swap (MITM re-registration) | Ed25519 **TOFU key pinning**: the first `publicKey` seen for an id (88 hex chars = SPKI DER) is pinned; a later upsert with a different key throws and surfaces as `400` on `POST /nodes`. Since v0.5.0 pins persist to `~/.config/truncador/known-peers.json` (mode 0600, path overridable via `TRUNCADOR_KNOWN_PEERS_PATH`) so a restart cannot launder a key swap; removal is an operator action only (`invite.mjs --unpin <nodeId>` after out-of-band fingerprint verification) — there is deliberately **no HTTP unpin route**. |
 | Audit-log tampering (edit / delete / duplicate / reorder) | Every audit line is HMAC hash-chained: `{ chain: { prev, mac } }` where `mac = HMAC-SHA256(auditKey, prev + "." + body)` (`runner/audit-chain.mjs`). Verification follows one rotation generation and reports the first broken line. See limitations below — this is tamper *evidence*, not prevention. |
 | Key-file confusion | The chain key is a dedicated stable secret (default `runner/audit/audit.key`, mode 0600, gitignored; `TRUNCADOR_AUDIT_KEY` env wins) — deliberately **not** the per-boot runner secret, which rotates and cannot anchor a chain. A corrupt existing key file fails closed instead of silently starting a new chain. |
 
@@ -44,6 +60,41 @@ is hardened as if every request were hostile:
   genesis coverage.
 - **Upgrade note**: a legacy unchained `audit.jsonl` (pre-v0.4.0) fails
   verification once chaining is on — delete or rotate it once on upgrade.
+
+## v0.5.0 addendum — cockpit, persistent pins, auto-duck & execution gates
+
+- **Web Cockpit auth story (deliberate)**: `GET /deck`, its static assets,
+  `GET /manifest.webmanifest` and the deck SSE/state feed are **not** HMAC-signed
+  — a browser `EventSource` cannot carry custom headers. They stay protected by
+  the loopback bind + Host-header gate (`403 HOST_REJECTED`) and expose only
+  read-only snapshots (leases, timelapse, antibodies, nodes, topology,
+  briefing) that contain no `runner.secret`, no local filesystem paths and no
+  raw peer keys. Every mutating route keeps its HMAC signature; there is no
+  unauthenticated write.
+- **StreamSync drawer isolation**: the cockpit iframe is sandboxed
+  (`allow-scripts allow-same-origin allow-popups`), sends
+  `Referrer-Policy: no-referrer`, and only ever loads the exact
+  `https://streamsync-web.streamsync-app.workers.dev` origin; multi-stream URLs
+  are validated against an HTTPS host allowlist (twitch.tv, youtube.com,
+  youtu.be, kick.com) before they can be rendered as links.
+- **Persistent TOFU pins**: `known-peers.json` is written atomically with mode
+  0600 next to the runner config; a corrupt file fails closed to empty pins and
+  is audited rather than trusted.
+- **Discord auto-ducking** (`runner/audio-bridge.mjs`) is opt-in and spawns
+  `pactl` / `wpctl` with argument arrays and `shell: false` only — no shell
+  interpreter, no string commands; Windows/macOS return a clean native status
+  instead of shelling out to anything.
+- **Quorum & shift ledgers**: the Quorum Gate rejects destructive path patterns
+  from auto-approval outright; Shift Mode session ledgers are written 0600 and
+  capped at 2,400 tokens so role-swap history stays local and bounded.
+- **Cartridge sanitization** (`runner/cartridge-loader.mjs` + `fence.js`):
+  packs must verify an Ed25519 signature before load; directive-bearing strings
+  from untrusted packs are neutralized, and executable keys (commands, scripts)
+  are hard-rejected — a cartridge can carry prompts, never code.
+- **Directory is metadata-only** (`runner/directory-client.mjs`): heartbeats
+  announce node id/capabilities only — no payloads, no paths, no keys; the
+  endpoint must be https or loopback, and the client stays off unless you set
+  `TRUNCADOR_DIRECTORY_URL`.
 
 ## v0.4.5 addendum — voice, leases & immune memory
 
@@ -118,9 +169,23 @@ Ten automated gates enforce the hard constraints; the security-relevant ones:
    can read both and re-sign a forged history. The chain raises the bar for
    casual tampering and gives forensic evidence; it is not a remote-attestation
    system.
-3. **TOFU pins are volatile.** They clear on runner restart, so a key swap that
-   happens entirely within one uptime window after a restart is accepted as
-   first-seen. Pair with out-of-band fingerprint checks for high-assurance
-   fleets.
+3. **TOFU pins share the host's trust domain.** Pins persist across restarts
+   (v0.5.0), but the pin file lives on the same machine: a root-level attacker
+   with write access can rewrite `known-peers.json` to bless a swapped key.
+   Pair with out-of-band fingerprint checks for high-assurance fleets.
 4. **Legacy logs fail once.** Upgrading from pre-v0.4.0: delete or rotate the
    existing unchained `audit.jsonl` before trusting verification results.
+
+## Reporting a Vulnerability
+
+Please do **not** open a public issue for security problems. Report via either
+channel:
+
+- ✉️ Email **marijuanjii@gmail.com** (preferred — PGP on request), or
+- 🐙 GitHub **Private Vulnerability Reporting** on the repository's Security
+  tab.
+
+Include reproduction steps, affected version (popup footer or
+`package.json`) and impact assessment. Expect acknowledgment
+within 72 hours; fixes land behind the audit gates and ship in the next patch
+release with credit unless you prefer anonymity.

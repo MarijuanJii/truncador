@@ -53,7 +53,16 @@ Trois tiers de mise à l'échelle, une vue de flotte — 👑 **Host** est la ma
 
 ## Recette 1 — Solo : RTX 4070 Ti 12GB + Architect cloud Frontier
 
-**En vie aujourd'hui (v0.3.0-dev).** La config de référence : un Workhorse local sur une RTX 4070 Ti, un modèle cloud frontier en Architect, Truncador qui les colle ensemble.
+### v0.5.0 — de la commande au stack prêt
+
+`npm run setup` exécute le tuneur matériel et le check du stack d'un coup (tier GPU, plan llama-server, URL `/deck`) ; puis ouvrez `http://127.0.0.1:4815/deck` pour le cockpit web — streams SSE Sentinel/Antibody en direct, tableau des baux, barre Time-Lapse glissable, vues Topology/Briefing.
+
+- **Shift adaptatif** (`[!SHIFT_ROLE]`) hot-swap Workhorse ↔ Architect sous pression VRAM — ledger de session 0600, plafond de 2 400 tokens, breaker.
+- **Quorum & rescue cloud progressif** : les étapes destructives exigent un quorum 2-of-2 ; les échecs eskalivent local → cloud (redigé) → humain, sans retries silencieux.
+
+---
+
+**En vie aujourd'hui.** La config de référence : un Workhorse local sur une RTX 4070 Ti, un modèle cloud frontier en Architect, Truncador qui les colle ensemble.
 
 ### Matériel & rôles
 
@@ -95,11 +104,11 @@ node runner/truncador-runner.mjs
 
 ## Recette 2 — Rig multi-GPU hétérogène (compatible risers miniers)
 
-**Cœur en vie v0.3.0-dev + queue de blueprint.** Le registre de nœuds, le routage des rôles 🔒 Locked / 🔄 Dynamic et la sandbox Saboteur `--network=none` sont en vie (ARCHITECTURE.md §10) ; l'épinglage port/rôle via `CUDA_VISIBLE_DEVICES` (§11) reste le blueprint — la glue de fédération n'est pas encore livrée.
+**Cœur en vie + queue de blueprint.** Le registre de nœuds, le routage des rôles 🔒 Locked / 🔄 Dynamic et la sandbox Saboteur `--network=none` sont en vie (ARCHITECTURE.md §10) ; l'épinglage port/rôle via `CUDA_VISIBLE_DEVICES` (§11) reste le blueprint — la glue de fédération n'est pas encore livrée.
 
 **Rig :** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (riser x4) + GTX 1080 8GB (riser x1). Trois classes de VRAM différentes, trois largeurs de lanes PCIe — le fait que Truncador les traite comme *trois nœuds*, pas comme un GPU, est tout l'intérêt.
 
-### Cluster de nœuds en vie (v0.3.0-dev)
+### Cluster de nœuds en vie
 
 Les pairs viennent de `TRUNCADOR_NODES` (tableau JSON ou URLs séparées par des virgules) ou de `~/.config/truncador/nodes.json`, sont sondés sur le fil (`GET /health` + `/props` de llama-server) et servis par le runner sur `GET /nodes` :
 
@@ -133,11 +142,11 @@ Les règles qui font fonctionner le matériel hétérogène :
 
 ## Recette 3 — Away Mode nocturne & Saboteur → Audit → Modularize
 
-**Blueprint v0.2.3-dev.** Vous partez ; le Squad continue de travailler dans les bornes et ne vous appelle que lorsqu'il a besoin d'une décision.
+**En vie (v0.2.3+).** Vous partez ; le Squad continue de travailler dans les bornes et ne vous appelle que lorsqu'il a besoin d'une décision.
 
-### Mécanique de l'Away Mode (blueprint v0.2.3-dev)
+### Mécanique de l'Away Mode
 
-- **Adaptateurs stdin verrouillés au cwd** *(en vie dans v0.2.3-dev)* : chaque session lancée est épinglée à son répertoire de travail (`POST /session/launch`) et alimentée via des commandes slash sur stdin — aucune étape ne peut dériver dans l'arbre d'un autre projet.
+- **Adaptateurs stdin verrouillés au cwd** : chaque session lancée est épinglée à son répertoire de travail (`POST /session/launch`) et alimentée via des commandes slash sur stdin — aucune étape ne peut dériver dans l'arbre d'un autre projet.
 - **Auto-KV Reset** : quand le contexte d'un nœud franchit son budget, il se réinitialise brutalement depuis le dernier Deep Save au lieu de se dégrader en silence.
 - **Diff-Hash Loop Breaker** : hashe chaque diff proposé ; un hash répété dans une étape est un échec automatique (c'est la moitié `diffSignature` du disjoncteur 2-Turn Escalation en vie — l'Away Mode le rend juste sans surveillance).
 - **Commits WIP atomiques** : chaque étape acceptée atterrit comme son propre commit, donc un crash nocturne coûte au plus une étape.
@@ -169,7 +178,7 @@ Rien ne s'exécute tant que ce n'est pas approuvé ; la file gèle (Freeze Dispa
 
 ## Recette 4 — Squad de calcul entre amis & pooling de spot-rental
 
-**Flux d'invitation en vie (v0.4.0) + blueprint v0.5.0.** Quatre amis, quatre rigs (plus occasionnellement des GPU spot loués), un Squad avec une comptabilité équitable.
+**Flux d'invitation en vie + gates v0.5.0.** Quatre amis, quatre rigs (plus occasionnellement des GPU spot loués), un Squad avec une comptabilité équitable.
 
 ### En vie aujourd'hui : frapper une invitation, l'ami rejoint en une commande
 

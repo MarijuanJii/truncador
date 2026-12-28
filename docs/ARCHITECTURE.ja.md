@@ -2,7 +2,7 @@
 
 # Truncador — アーキテクチャ
 
-**v0.4.5** の設計リファレンス。以下のすべてのコンポーネントは、このコードベースの 2 つの厳格な制約に従います: **ファイルあたり ≤350 LOC**(`scripts/audit.mjs` が強制)と **実行時 npm 依存ゼロ**(Node ビルトイン + ブラウザ Web API のみ)。ロードマップ節は未来を見据えた設計図です; v0.4.5 コアは完全に実装され `tests/` でテスト済みです。
+**v0.5.0** の設計リファレンス。以下のすべてのコンポーネントは、このコードベースの 2 つの厳格な制約に従います: **ファイルあたり ≤350 LOC**(`scripts/audit.mjs` が強制)と **実行時 npm 依存ゼロ**(Node ビルトイン + ブラウザ Web API のみ)。ロードマップ節は未来を見据えた設計図です; v0.5.0 コアは完全に実装され `tests/` でテスト済みです。
 
 ## 1. 6 ロールの自律スタック
 
@@ -167,7 +167,7 @@ AI 引き継ぎが保存されたベースラインデフォルト(`[!STATELESS]
 
 ロール別リーダーボード(Architect / Scout / Workhorse / Verifier / Observer)で、ロールごとの **Apex バッジ上限が勝利数 250 / 500 / 2,500**、さらに **MVP & Clutch Save ティッカー**。Sentinel は設計上 MVP スコアリングから除外される: 審判員は競争しない。
 
-## 16. v0.4.5 コア — ディレクター、元帳、抗体、バンディット、リース、タイムラプス
+## 16. v0.4.5 → v0.5.0 コア — ディレクター、元帳、リース、コックピット、クーラム、cartridge
 
 6 つのモジュールすべてが実装・テスト済み(`tests/v045-*.test.js`):
 
@@ -177,18 +177,24 @@ AI 引き継ぎが保存されたベースラインデフォルト(`[!STATELESS]
 - **バンディットルーター**(`extension/bandit-router.js`)— 上限付きテレメトリログ上の UCB1 モデル選択。
 - **リースマネージャー**(`runner/lease-manager.mjs`)— ファイルスコープのマルチプレイヤーリース; 競合は `409 LEASE_CONFLICT` で応答; デフォルト TTL 15 分。
 - **タイムラプスレジャー**(`extension/timelapse-ledger.js`)— Sentinel PASS 判定の上限付きビジュアル再生。
+- **v0.5.0 Pass 1 の新機能**: 永続 TOFU ピン(`tofu-pins.mjs` → `known-peers.json`、0600、CLI `--unpin` のみ)、Discord 自動ダッキング(`audio-bridge.mjs`)、ループバック ゲート付き read-only PWA Web コックピット(`/deck`)。
+- **v0.5.0 Pass 2 の新機能**: クーラム ゲート(`quorum-gate.mjs`、破壊的パスは自動承認绝不)、適応シフト モード(`shift-scheduler.mjs`、`[!SHIFT_ROLE]`、台帳 0600 + ブレーカー)、署名付き Skill Cartridge(`cartridge-loader.mjs` + `fence.js`)、ディレクトリ、`v050-routes.mjs`、`npm run setup`。
 
-## 17. ファイルマップ(v0.4.5)
+## 17. ファイルマップ(v0.5.0)
 
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
                       grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
 runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
-                      + node-registry.mjs + zk-peer-auth.mjs + sandbox-runner.mjs
-                      + lease-manager.mjs + observer-probe.mjs (127.0.0.1:4815)
-scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs
-tests/                26 test files — node --test tests/
+                      + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
+                      + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
+                      + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
+                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,
+                      bump-version.mjs, build-chromium/firefox.mjs
+tests/                28 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

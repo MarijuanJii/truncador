@@ -51,9 +51,18 @@ Tres tiers de escalado, una vista de flota — 👑 **Host** es la máquina que 
 
 ---
 
+### v0.5.0 — del comando al stack listo
+
+`npm run setup` ejecuta el afinador de hardware y el chequeo del stack de una vez (tier GPU, plan de llama-server, URL de `/deck`); luego abre `http://127.0.0.1:4815/deck` para el cockpit web — streams SSE Sentinel/Antibody en vivo, tablero de leases, barra de arrastre Time-Lapse, vistas Topology/Briefing.
+
+- **Cambio de marchas adaptativo** (`[!SHIFT_ROLE]`) hot-swap Workhorse ↔ Architect bajo presión de VRAM — ledger de sesión 0600, tope de 2,400 tokens, breaker.
+- **Quórum y rescate cloud progresivo**: los pasos destructivos requieren quórum 2-of-2; los fallos escalan local → cloud (redactado) → humano, sin reintentos silenciosos.
+
+---
+
 ## Receta 1 — Solo: RTX 4070 Ti 12GB + Frontier Cloud Architect
 
-**Vivo hoy (v0.3.0-dev).** La configuración de referencia: un Workhorse local en una RTX 4070 Ti, un modelo frontier cloud como Architect, Truncador pegándolos.
+**Vivo hoy.** La configuración de referencia: un Workhorse local en una RTX 4070 Ti, un modelo frontier cloud como Architect, Truncador pegándolos.
 
 ### Hardware y roles
 
@@ -94,11 +103,11 @@ node runner/truncador-runner.mjs
 
 ## Receta 2 — Rig multi-GPU desparejado (amigable con risers mineros)
 
-**Núcleo vivo v0.3.0-dev + cola de blueprint.** El registro de nodos, el enrutado de roles 🔒 Locked / 🔄 Dynamic y la sandbox Saboteur `--network=none` están vivos (ARCHITECTURE.md §10); la fijación puerto/rol vía `CUDA_VISIBLE_DEVICES` (§11) es el blueprint restante — el pegamento de federación aún no está entregado.
+**Núcleo vivo + cola de blueprint.** El registro de nodos, el enrutado de roles 🔒 Locked / 🔄 Dynamic y la sandbox Saboteur `--network=none` están vivos (ARCHITECTURE.md §10); la fijación puerto/rol vía `CUDA_VISIBLE_DEVICES` (§11) es el blueprint restante — el pegamento de federación aún no está entregado.
 
 **Rig:** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (riser x4) + GTX 1080 8GB (riser x1). Tres clases distintas de VRAM, tres anchos de lane PCIe — la idea es que Truncador los trata como *tres nodos*, no como una GPU.
 
-### Clúster de nodos vivo (v0.3.0-dev)
+### Clúster de nodos vivo
 
 Los pares vienen de `TRUNCADOR_NODES` (array JSON o URLs separadas por comas) o de `~/.config/truncador/nodes.json`, se sondean por la red (`GET /health` + `/props` de llama-server) y los sirve el runner en `GET /nodes`:
 
@@ -132,11 +141,11 @@ Reglas que hacen funcionar el hardware desparejado:
 
 ## Receta 3 — Away Mode nocturno y Saboteur → Audit → Modularize
 
-**Blueprint v0.2.3-dev.** Tú te vas; el Squad sigue trabajando dentro de los límites y te llama solo cuando necesita una decisión.
+**Vivo (v0.2.3+).** Tú te vas; el Squad sigue trabajando dentro de los límites y te llama solo cuando necesita una decisión.
 
-### Mecánica del Away Mode (blueprint v0.2.3-dev)
+### Mecánica del Away Mode
 
-- **Adaptadores stdin con cwd fijado** *(vivos en v0.2.3-dev)*: cada sesión lanzada queda fijada a su directorio de trabajo (`POST /session/launch`) y se alimenta vía slash commands por stdin — ningún paso puede vagar al árbol de otro proyecto.
+- **Adaptadores stdin con cwd fijado**: cada sesión lanzada queda fijada a su directorio de trabajo (`POST /session/launch`) y se alimenta vía slash commands por stdin — ningún paso puede vagar al árbol de otro proyecto.
 - **Auto-KV Reset**: cuando el contexto de un nodo cruza su presupuesto, se resetea en duro desde el último Deep Save en vez de degradarse silenciosamente.
 - **Diff-Hash Loop Breaker**: hashea cada diff propuesto; un hash repetido dentro de un paso es un fallo automático (esta es la mitad `diffSignature` del breaker vivo de Escalada de 2 turnos — el Away Mode simplemente lo vuelve no atendido).
 - **Atomic WIP Commits**: cada paso aceptado aterriza como su propio commit, así que un crash nocturno cuesta a lo sumo un paso.
@@ -168,7 +177,7 @@ Nada se ejecuta hasta que se apruebe; la cola se congela (Freeze Dispatch) en ve
 
 ## Receta 4 — Squad de cómputo de grupo de amigos y pooling de spot-rental
 
-**Flujo de invitación vivo (v0.4.0) + blueprint v0.5.0.** Cuatro amigos, cuatro rigs (más GPUs spot rentadas ocasionalmente), un Squad con contabilidad justa.
+**Flujo de invitación vivo + compuerta v0.5.0.** Cuatro amigos, cuatro rigs (más GPUs spot rentadas ocasionalmente), un Squad con contabilidad justa.
 
 ### Vivo hoy: acuña una invitación, tu amigo entra con un comando
 

@@ -57,10 +57,15 @@ ZK 핸드셰이크로 등록됩니다(네이티브 node:crypto; `POST /nodes/zk-
 
 ---
 
+### v0.5.0 — 커맨드에서 준비된 스택으로
+
+`npm run setup`은 튜너와 스택 검진을 한 번에 실행합니다(GPU 티어, llama-server 플랜, `/deck` URL); 이어서 `http://127.0.0.1:4815/deck`을 열어 웹 코크핏으로 — Sentinel/Antibody 라이브 SSE 스트림, 리스 보드, 드래그 지원 Time-Lapse 바, Topology/Briefing 뷰. 적응 시프트 모드(`[!SHIFT_ROLE]`)는 VRAM 압력 하에서 Workhorse ↔ Architect를 핫스왑하고(세션 원장 0600, 2,400 토큰 상한, 서킷 브레이커), 파괴적 스텝은 2-of-2 쿼럼이 필요하며, 실패는 로컬 → 클라우드(마스킹) → 인간으로 에스컬레이션됩니다 — 조용한 재시도 없음.
+
+---
+
 ## 레시피 1 — 솔로: RTX 4070 Ti 12GB + 최전선 클라우드 Architect
 
-**오늘 기준 라이브(v0.3.0-dev).** 참조 설정: RTX 4070 Ti 위의 로컬 Workhorse,
-Architect 역할의 최전선 클라우드 모델, 그리고 둘을 붙이는 Truncador.
+**오늘 기준 라이브.** 참조 설정: RTX 4070 Ti 위의 로컬 Workhorse, Architect 역할의 최전선 클라우드 모델, 그리고 둘을 붙이는 Truncador.
 
 ### 하드웨어 & 역할
 
@@ -111,7 +116,7 @@ node runner/truncador-runner.mjs
 
 ## 레시피 2 — 이기종 멀티 GPU 랙(마이닝 라이저 친화적)
 
-**v0.3.0-dev 라이브 코어 + 청사진 꼬리.** 노드 레지스트리, 🔒 Locked / 🔄 Dynamic
+**라이브 코어 + 청사진 꼬리.** 노드 레지스트리, 🔒 Locked / 🔄 Dynamic
 역할 라우팅, `--network=none` Saboteur 샌드박스는 라이브입니다(ARCHITECTURE.md §10);
 `CUDA_VISIBLE_DEVICES`를 통한 포트/역할 고정(§11)은 남은 청사진 — 연방 글루는 아직
 출시되지 않았습니다.
@@ -120,7 +125,7 @@ node runner/truncador-runner.mjs
 서로 다른 VRAM 등급 세 가지, PCIe 레인 폭 세 가지 — 핵심은 Truncador가 이것들을
 *하나의 GPU가 아니라 세 개의 노드*로 다룬다는 것입니다.
 
-### 라이브 노드 클러스터(v0.3.0-dev)
+### 라이브 노드 클러스터
 
 피어는 `TRUNCADOR_NODES`(JSON 배열 또는 쉼표 구분 URL)나
 `~/.config/truncador/nodes.json`에서 오고, 와이어 위에서 프로브되며(`GET /health` +
@@ -166,12 +171,11 @@ CUDA_VISIBLE_DEVICES=2 node runner/truncador-runner.mjs   # Verifier   → 1080 
 
 ## 레시피 3 — 야간 Away Mode & Saboteur → Audit → Modularize
 
-**청사진 v0.2.3-dev.** 여러분이 떠나도 스쿼드가 경계 안에서 계속 일하고, 결정이
-필요할 때만 전화합니다.
+**라이브(v0.2.3+).** 여러분이 떠나도 스쿼드가 경계 안에서 계속 일하고, 결정이 필요할 때만 전화합니다.
 
-### Away Mode 메커니즘(v0.2.3-dev 청사진)
+### Away Mode 메커니즘
 
-- **cwd 고정 stdin 어댑터** *(v0.2.3-dev에서 라이브)*: 스폰된 모든 세션은 작업
+- **cwd 고정 stdin 어댑터**: 스폰된 모든 세션은 작업
   디렉터리에 고정되고(`POST /session/launch`) stdin 슬래시 명령으로 구동됩니다 —
   어떤 단계도 다른 프로젝트 트리로는 헤매지 않습니다.
 - **Auto-KV Reset**: 노드의 컨텍스트가 예산을 넘으면 조용히 저하되는 대신 마지막
@@ -221,8 +225,7 @@ curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matri
 
 ## 레시피 4 — 친구 그룹 컴퓨팅 스쿼드 & 스팟 임대 풀링
 
-**라이브 초대 흐름(v0.4.0) + 청사진 v0.5.0.** 친구 네 명, 랙 네 대(가끔 임대한
-스팟 GPU 추가), 공정한 계정이 있는 하나의 스쿼드.
+**라이브 초대 흐름 + v0.5.0 게이트.** 친구 네 명, 랙 네 대(가끔 임대한 스팟 GPU 추가), 공정한 계정이 있는 하나의 스쿼드.
 
 ### 오늘 기준 라이브: 초대 발행, 친구는 명령 한 번으로 참여
 
@@ -256,8 +259,7 @@ node scripts/invite.mjs --join=<TOKEN> --self-url=http://friend-box:4815
 
 ### Shadow Architect 크래시 페일오버(v0.5.0)
 
-세션 중간에 Architect의 머신이 죽습니다. 대기 노드가 재입력 없이 인계받습니다
-(ARCHITECTURE.md §13):
+세션 중간에 Architect의 머신이 죽습니다. 대기 노드가 재입력 없이 인계받습니다(ARCHITECTURE.md §13):
 
 1. 대기가 서명된 `#shadow=` 초대를 보유하고, 30초 하트비트 리스로 <10 KB 암호화
    JSON 델타를 동기화합니다.

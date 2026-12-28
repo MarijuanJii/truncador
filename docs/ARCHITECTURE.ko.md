@@ -2,10 +2,10 @@
 
 # Truncador — 아키텍처
 
-**v0.4.5** 설계 참조 문서. 아래의 모든 컴포넌트는 이 코드베이스의 두 가지 엄격한 제약
+**v0.5.0** 설계 참조 문서. 아래의 모든 컴포넌트는 이 코드베이스의 두 가지 엄격한 제약
 을 따릅니다: **파일당 ≤350 LOC**(`scripts/audit.mjs`가 강제) 그리고 **런타임 npm
 의존성 0**(Node 내장 모듈 + 브라우저 Web API만 사용). 로드맵 섹션은 미래 지향적인
-청사진이며, v0.4.5 코어는 `tests/`에서 완전히 구현되고 테스트되었습니다.
+청사진이며, v0.5.0 코어는 `tests/`에서 완전히 구현되고 테스트되었습니다.
 
 ## 1. 6역할 자율 스택
 
@@ -303,7 +303,7 @@ GTX 1080 8GB)가 하나의 거대한 GPU인 척하지 *않으면서* 하나의 �
 **Apex 배지 상한 250 / 500 / 2,500**승과 **MVP & Clutch Save 티커**가 있습니다.
 Sentinel은 설계상 MVP 점수에서 제외됩니다: 심판은 경쟁하지 않습니다.
 
-## 16. v0.4.5 코어 — 디렉터, 원장, 항체, 밴딧, 리스, 타임랩스
+## 16. v0.4.5 → v0.5.0 코어 — 디렉터, 원장, 리스, 코크핏, 쿼럼, cartridge
 
 여섯 모듈 모두 구현되고 테스트되었습니다(`tests/v045-*.test.js`):
 
@@ -320,18 +320,24 @@ Sentinel은 설계상 MVP 점수에서 제외됩니다: 심판은 경쟁하지 �
   `409 LEASE_CONFLICT`로 응답; 기본 TTL 15분.
 - **Time-Lapse Ledger**(`extension/timelapse-ledger.js`) — Sentinel PASS 판정의 유한한
   시각적 재생.
+- **v0.5.0 Pass 1 신규**: 영구 TOFU 핀(`tofu-pins.mjs` → `known-peers.json`, 0600, CLI `--unpin`만), Discord 자동 덕킹(`audio-bridge.mjs`), 루프백 게이트가 있는 read-only PWA 웹 코크핏(`/deck`).
+- **v0.5.0 Pass 2 신규**: 쿼럼 게이트(`quorum-gate.mjs`, 파괴적 경로는 자동 승인 절대 없음), 적응 시프트 모드(`shift-scheduler.mjs`, `[!SHIFT_ROLE]`, 원장 0600 + 서킷 브레이커), 서명된 Skill Cartridge(`cartridge-loader.mjs` + `fence.js`), 디렉터리, `v050-routes.mjs`, `npm run setup`.
 
-## 17. 파일 맵(v0.4.5)
+## 17. 파일 맵(v0.5.0)
 
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
                       grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
 runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
-                      + node-registry.mjs + zk-peer-auth.mjs + sandbox-runner.mjs
-                      + lease-manager.mjs + observer-probe.mjs (127.0.0.1:4815)
-scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs
-tests/                26 test files — node --test tests/
+                      + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
+                      + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
+                      + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
+                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,
+                      bump-version.mjs, build-chromium/firefox.mjs
+tests/                28 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

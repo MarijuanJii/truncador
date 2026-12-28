@@ -1,14 +1,15 @@
 {
   "name": "truncador",
-  "version": "0.4.5",
+  "version": "0.5.0",
   "private": true,
-  "description": "Local-first AI context compression: browser extension + zero-dependency local runner with multi-node capability registry and one-click stack doctor.",
+  "description": "Deterministic Multi-AI Execution Engine & Context Compressor: local-first browser extension + zero-dependency local runner with quorum-gated execution, adaptive role shifting, skill cartridges and a one-click stack doctor.",
   "scripts": {
     "test": "node --test tests/",
     "audit": "node scripts/audit.mjs",
     "audit:logs": "node runner/audit-chain.mjs",
     "bump": "node scripts/bump-version.mjs",
     "doctor": "node scripts/doctor.mjs",
+    "setup": "node scripts/setup.mjs",
     "tune": "node scripts/tune.mjs",
     "invite": "node scripts/invite.mjs",
     "runner": "node runner/truncador-runner.mjs",

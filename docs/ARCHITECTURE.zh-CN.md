@@ -2,7 +2,7 @@
 
 # Truncador — 架构
 
-**v0.4.5** 设计参考。下文每个组件都遵守本代码库的两条硬约束：**每文件 ≤350 LOC**（由 `scripts/audit.mjs` 强制）与**运行时零 npm 依赖**（只用 Node 内置模块 + 浏览器 Web API）。Roadmap 章节是前瞻性蓝图；v0.4.5 核心已完整实现并在 `tests/` 中通过测试。
+**v0.5.0** 设计参考。下文每个组件都遵守本代码库的两条硬约束：**每文件 ≤350 LOC**（由 `scripts/audit.mjs` 强制）与**运行时零 npm 依赖**（只用 Node 内置模块 + 浏览器 Web API）。Roadmap 章节是前瞻性蓝图；v0.5.0 核心已完整实现并在 `tests/` 中通过测试。
 
 ## 1. 六角色自主栈
 
@@ -167,7 +167,7 @@ runner 一侧由 `runner/session-deck.mjs` 掌管会话：
 
 按角色的排行榜（Architect / Scout / Workhorse / Verifier / Observer），每角色 **Apex 徽章上限 250 / 500 / 2,500** 胜，外加 **MVP & Clutch Save ticker**。Sentinel 按设计不参与 MVP 评分：裁判不上场比赛。
 
-## 16. v0.4.5 核心——director、ledger、antibody、bandit、lease、timelapse
+## 16. v0.4.5 → v0.5.0 核心——director、ledger、租约、驾驶舱、法定人数、cartridge
 
 六个模块全部实现并通过测试（`tests/v045-*.test.js`）：
 
@@ -177,18 +177,24 @@ runner 一侧由 `runner/session-deck.mjs` 掌管会话：
 - **Bandit Router**（`extension/bandit-router.js`）—— 在有界遥测日志上做 UCB1 模型选择。
 - **Lease Manager**（`runner/lease-manager.mjs`）—— 文件范围的多用户租约；冲突应答 `409 LEASE_CONFLICT`；默认 TTL 15m。
 - **Time-Lapse Ledger**（`extension/timelapse-ledger.js`）—— Sentinel PASS 裁决的有界视觉回放。
+- **v0.5.0 Pass 1 新增**：持久 TOFU 固定（`tofu-pins.mjs` → `known-peers.json`，0600，仅 CLI `--unpin`）、Discord 自动闪避（`audio-bridge.mjs`）与环回门控的只读 Web 驾驶舱 PWA（`/deck`）。
+- **v0.5.0 Pass 2 新增**：法定人数门（`quorum-gate.mjs`，破坏性路径绝不自动批准）、自适应换挡模式（`shift-scheduler.mjs`、`[!SHIFT_ROLE]`、0600 账本 + 断路器）、签名 Skill Cartridge（`cartridge-loader.mjs` + `fence.js`）、目录、`v050-routes.mjs`、`npm run setup`。
 
-## 17. 文件地图（v0.4.5）
+## 17. 文件地图（v0.5.0）
 
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
                       grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
 runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
-                      + node-registry.mjs + zk-peer-auth.mjs + sandbox-runner.mjs
-                      + lease-manager.mjs + observer-probe.mjs (127.0.0.1:4815)
-scripts/              audit.mjs, doctor.mjs, bump-version.mjs, build-chromium/firefox.mjs
-tests/                26 test files — node --test tests/
+                      + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
+                      + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
+                      + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
+                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,
+                      bump-version.mjs, build-chromium/firefox.mjs
+tests/                28 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

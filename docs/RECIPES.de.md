@@ -51,9 +51,18 @@ Drei Skalierungs-Tiers, eine Flottenansicht — 👑 **Host** ist die Maschine, 
 
 ---
 
+### v0.5.0 — vom Befehl zum fertigen Stack
+
+`npm run setup` führt Hardware-Tuner und Stack-Check in einem Rutsch aus (GPU-Tier, llama-server-Plan, `/deck`-URL); öffne dann `http://127.0.0.1:4815/deck` für das Web-Cockpit — Live-SSE-Streams von Sentinel/Antibody, Lease-Board, ziehbare Time-Lapse-Leiste, Topology-/Briefing-Ansichten.
+
+- **Adaptiver Shift-Modus** (`[!SHIFT_ROLE]`) hot-swap Workhorse ↔ Architect unter VRAM-Druck — Session-Ledger 0600, 2,400-Token-Limit, Breaker.
+- **Quorum & progressives Cloud-Rescue**: destruktive Schritte brauchen ein 2-of-2-Quorum; Fehlschläge eskalieren lokal → Cloud (redigiert) → Mensch, ohne stille Retries.
+
+---
+
 ## Rezept 1 — Solo: RTX 4070 Ti 12GB + Frontier-Cloud-Architect
 
-**Heute live (v0.3.0-dev).** Das Referenz-Setup: ein lokaler Workhorse auf einer RTX 4070 Ti, ein Frontier-Cloud-Modell als Architect, Truncador klebt sie zusammen.
+**Heute live.** Das Referenz-Setup: ein lokaler Workhorse auf einer RTX 4070 Ti, ein Frontier-Cloud-Modell als Architect, Truncador klebt sie zusammen.
 
 ### Hardware & Rollen
 
@@ -95,11 +104,11 @@ node runner/truncador-runner.mjs
 
 ## Rezept 2 — Mismatched Multi-GPU-Rig (mining-riser-freundlich)
 
-**Live-Kern v0.3.0-dev + Blueprint-Schwanz.** Die Node-Registry, das 🔒 Locked / 🔄 Dynamic Rollen-Routing und die `--network=none` Saboteur-Sandbox sind live (ARCHITECTURE.md §10); Port-/Rollen-Pinning via `CUDA_VISIBLE_DEVICES` (§11) ist der verbleibende Blueprint — die Föderations-Kleber ist noch nicht ausgeliefert.
+**Live-Kern + Blueprint-Schwanz.** Die Node-Registry, das 🔒 Locked / 🔄 Dynamic Rollen-Routing und die `--network=none` Saboteur-Sandbox sind live (ARCHITECTURE.md §10); Port-/Rollen-Pinning via `CUDA_VISIBLE_DEVICES` (§11) ist der verbleibende Blueprint — die Föderations-Kleber ist noch nicht ausgeliefert.
 
 **Rig:** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (x4-Riser) + GTX 1080 8GB (x1-Riser). Drei verschiedene VRAM-Klassen, drei PCIe-Lane-Breiten — der Punkt ist: Truncador behandelt sie als *drei Knoten*, nicht als eine GPU.
 
-### Live Node-Cluster (v0.3.0-dev)
+### Live Node-Cluster
 
 Peers kommen aus `TRUNCADOR_NODES` (JSON-Array oder kommagetrennte URLs) oder `~/.config/truncador/nodes.json`, werden über die Wire geprobt (`GET /health` + llama-server `/props`) und vom Runner auf `GET /nodes` ausgeliefert:
 
@@ -133,11 +142,11 @@ Regeln, die mismatched Hardware funktionsfähig machen:
 
 ## Rezept 3 — Overnight Away Mode & Saboteur → Audit → Modularize
 
-**Blueprint v0.2.3-dev.** Du gehst weg; der Squad arbeitet innerhalb der Grenzen weiter und meldet sich nur, wenn er eine Entscheidung braucht.
+**Live (v0.2.3+).** Du gehst weg; der Squad arbeitet innerhalb der Grenzen weiter und meldet sich nur, wenn er eine Entscheidung braucht.
 
-### Away-Mode-Mechanik (v0.2.3-dev Blueprint)
+### Away-Mode-Mechanik
 
-- **cwd-gesperrte stdin-Adapter** *(live in v0.2.3-dev)*: Jede gespawnnte Session ist an ihr Arbeitsverzeichnis gepinnt (`POST /session/launch`) und wird per stdin-Slash-Kommandos gefüttert — kein Schritt kann in den Baum eines anderen Projekts wandern.
+- **cwd-gesperrte stdin-Adapter**: Jede gespawnnte Session ist an ihr Arbeitsverzeichnis gepinnt (`POST /session/launch`) und wird per stdin-Slash-Kommandos gefüttert — kein Schritt kann in den Baum eines anderen Projekts wandern.
 - **Auto-KV-Reset**: Wenn der Kontext eines Knotens sein Budget überschreitet, hard-resetet er vom letzten Deep Save, statt still zu degradieren.
 - **Diff-Hash-Loop-Breaker**: hashet jeden vorgeschlagenen Diff; ein Hash-Doppel im selben Schritt ist ein automatischer Fail (das ist die `diffSignature`-Hälfte des live 2-Turn-Escalation-Breakers — Away Mode macht ihn nur unbeaufsichtigt).
 - **Atomic WIP Commits**: Jeder akzeptierte Schritt landet als eigener Commit, ein Crash über Nacht kostet also höchstens einen Schritt.
@@ -169,7 +178,7 @@ Nichts wird ausgeführt, bis es genehmigt ist; die Queue friert ein (Freeze Disp
 
 ## Rezept 4 — Compute-Squad der Freundesrunde & Spot-Rental-Pooling
 
-**Live Invite-Flow (v0.4.0) + Blueprint v0.5.0.** Vier Freunde, vier Rigs (plus gelegentlich gemietete Spot-GPUs), ein Squad mit fairer Abrechnung.
+**Live Invite-Flow + v0.5.0-Gates.** Vier Freunde, vier Rigs (plus gelegentlich gemietete Spot-GPUs), ein Squad mit fairer Abrechnung.
 
 ### Heute live: Ein Invite prägen, Freund kommt mit einem Befehl bei
 

@@ -22,6 +22,7 @@ import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { createTofuPinStore, resolvePinsFile } from "./tofu-pins.mjs";
 
 export const NODE_ROLES = ["workhorse", "verifier", "observer", "distiller", "scribe", "saboteur", "audio"];
 export const ROLE_MODES = ["locked", "dynamic"];
@@ -209,9 +210,10 @@ export function createGpuTempReader({ execImpl, ttlMs = 5_000 } = {}) {
 
 /**
  * Create the registry. Options: { fetchImpl, nodesFile, envRaw, localUrl,
- * probeTimeoutMs, localRoles }. Auto-registers the local node (127.0.0.1) on
- * boot. Returns { upsert, register, heartbeat, get, list, remove,
- * selectNodeForRole, acquire, release, probePeers, nodes, getPinnedKey, unpin }.
+ * probeTimeoutMs, localRoles, pinsFile, pinStore }. Auto-registers the local
+ * node (127.0.0.1) on boot. Returns { upsert, register, heartbeat, get, list,
+ * remove, selectNodeForRole, acquire, release, probePeers, nodes,
+ * getPinnedKey, unpin }.
  */
 export function createNodeRegistry(opts = {}) {
   const fetchImpl = opts.fetchImpl || globalThis.fetch;
@@ -219,7 +221,9 @@ export function createNodeRegistry(opts = {}) {
   const nodesFile = opts.nodesFile || NODES_FILE_DEFAULT;
   const envRaw = opts.envRaw !== undefined ? opts.envRaw : process.env.TRUNCADOR_NODES;
   const nodes = new Map(); // id → normalized record
-  const pins = new Map(); // id → TOFU-pinned Ed25519 public key hex (survives remove())
+  // v0.5.0: TOFU pins persist via tofu-pins store (inert unless a pins file path is set)
+  const pinStore = opts.pinStore || createTofuPinStore({ file: resolvePinsFile(opts) });
+  const pins = new Map(pinStore.all()); // id → lowercase pinned key; survives remove() + restarts
 
   /** Register or update one node (partial updates merge over the stored record). */
   function upsert(input = {}) {
@@ -233,7 +237,7 @@ export function createNodeRegistry(opts = {}) {
     if (rec.publicKey != null) { // TOFU: first key seen pins the id; a swap is rejected
       if (!PUB_HEX_RE.test(rec.publicKey)) throw new Error(`node-registry: ${id} bad publicKey (need 88 hex chars)`);
       const pinned = pins.get(id);
-      if (pinned == null) pins.set(id, rec.publicKey.toLowerCase());
+      if (pinned == null) { pins.set(id, rec.publicKey.toLowerCase()); pinStore.set(id, rec.publicKey); }
       else if (pinned !== rec.publicKey.toLowerCase()) {
         throw new Error(`node-registry: ${id} Ed25519 key mismatch (TOFU pin)`);
       }
@@ -307,7 +311,11 @@ export function createNodeRegistry(opts = {}) {
   });
 
   const getPinnedKey = (id) => pins.get(String(id)) || null;
-  const unpin = (id) => pins.delete(String(id)); // operator action: accept a rotated key
+  const unpin = (id) => { // operator action: accept a rotated key (CLI-only, no HTTP route)
+    const had = pins.delete(String(id));
+    if (had) pinStore.delete(id);
+    return had;
+  };
 
   return {
     upsert, register: upsert, heartbeat, get, remove, list, selectNodeForRole, release, probePeers, nodes,

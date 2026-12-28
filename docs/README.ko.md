@@ -4,13 +4,30 @@
   <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
 </p>
 
-# Truncador — 자율 AI 워크플로 오케스트레이터 & 컨텍스트 압축기
+# Truncador — 결정론적 멀티 AI 실행 엔진 & 컨텍스트 압축기
 
-**v0.4.0** — 긴 AI 코딩 세션을 위한 로컬 우선 컨텍스트 압축, 시크릿 마스킹, QA 게이팅 — 이제 하드웨어 튜너(`npm run tune`), 친구 컴퓨팅 초대(`npm run invite`), git 없는 프로젝트 부트스트랩, Game Dev lint 게이트(Godot/Unity/Bevy)가 추가되었습니다. 런타임 npm 의존성 0: 러너에는 Node 내장 모듈, 확장에는 브라우저 Web API만 사용합니다.
+**v0.5.0** — 긴 AI 코딩 세션을 위한 로컬 우선 컨텍스트 압축, 시크릿 마스킹, QA 게이팅 — 이제 웹 코크핏(`/deck`), 2-of-2 쿼럼 게이트, 적응형 VRAM 시프트 모드, 서명된 Skill Cartridge, 메타데이터 전용 디렉터리, 원클릭 `npm run setup`이 추가되었습니다. 런타임 npm 의존성 0: 러너에는 Node 내장 모듈, 확장에는 브라우저 Web API만 사용합니다.
 
 Truncador는 컨텍스트 창의 죽음을 살아남습니다. 진행 중인 프로젝트 상태를 마스킹된 체크포인트로 압축하고, **Cloud Architect**(작업을 계획하는 AI)와 **Local Workhorse**(그것을 실행하는 모델) 사이의 원클릭 핸드오프를 만들며, 실패 영수증이 또 한 턴을 태우기 전에 모든 QA 단계를 로컬 Sentinel 심판에게 통과시킵니다.
 
 모든 것은 `chrome.storage.local`와 `127.0.0.1`에 남습니다. 서버 없음, 텔레메트리 없음, 의존성 없음 — 빌드 시점에도 없습니다.
+
+## v0.5.0 새 기능
+
+**Pass 2 — 결정론적 실행과 플릿 스케일링:**
+
+- 🧭 **2-of-2 쿼럼 게이트**(`runner/quorum-gate.mjs`)— 파괴적 작업은 Architect + Sentinel의 합의(PASS/FAIL/TIMEOUT)가 필요; 파괴적 경로 패턴(`.truncador/`, 시크릿, auth)은 자동 승인을 위해 dry-reject.
+- ☁️ **점진적 클라우드 레스큐** — 실패한 로컬 스텝은 Tier 1 로컬 → Tier 2 클라우드(마스킹된 페이로드만)→ Tier 3 인간으로 에스컬레이션; 조용한 재시도 없음.
+- 🔀 **적응형 VRAM 시프트 모드**(`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`)— VRAM 압력 하에서 노드 간 Workhorse ↔ Architect 핫스왑; 세션 원장 0600, 2,400 토큰 상한, 서킷 브레이커 포함.
+- 📦 **서명된 Skill Cartridge**(`runner/cartridge-loader.mjs`)— `truncador-pack.json`은 Ed25519 검증 후에만 로드; 신뢰할 수 없는 지시는 `fence.js`가 무력화, 실행 가능 키는 dry-reject.
+- 🗺️ **옵트인 메타데이터 전용 디렉터리**(`runner/directory-client.mjs`)— Ed25519 서명 하트비트(TTL 60초)로 능력 광고; 메타데이터만, https/루프백 엔드포인트 전용, `TRUNCADOR_DIRECTORY_URL` 없으면 비활성.
+- 🛠️ **`npm run setup`**(`scripts/setup.mjs`)— 하드웨어 튜너 + 스택 체크를 한 명령으로: GPU 티어 감지, llama-server 플랜, `/deck` URL.
+
+**Pass 1 — 코크핏과 보이스:**
+
+- 🖥️ **PWA 웹 코크핏** — 설치 가능한 워크스페이스 `GET /deck`: Sentinel PASS/FAIL + Antibody 라이브 SSE 스트림, `[!LEASE]` 소유 보드, 드래그 지원 Time-Lapse 바, 샌드박스된 StreamSync 서랍(루프백 게이트, 시크릿 제로).
+- 🔐 **영구 TOFU 핀** — 피어의 Ed25519 키는 `~/.config/truncador/known-peers.json`(0600)을 통해 재시작을 넘어 생존; `invite.mjs --unpin`으로 로테이션. 설계상 HTTP unpin 경로 없음.
+- 🎙️ **Discord 자동 덕킹** — 옵트인 덕킹은 Discord 보이스 중 미디어 sink-input을 35% 낮추고 부드럽게 복귀; Win/macOS에서는 no-op.
 
 ## 왜 대부분의 AI 도구는 8GB–16GB 소비자 GPU에서 실패하는가
 
@@ -33,19 +50,14 @@ Truncador는 컨텍스트 창의 죽음을 살아남습니다. 진행 중인 프
 
 ### 6역할 상호작용 맵
 
-```yaml
-  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
-   (plan)                    (code eyes)               (executes)         (two-axis QA)
-     ▲                                                                             │
-     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
-     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
-                                   deterministic gate · X/X DAG barrier
-                                         ▲                ▲
-                      Observer (eyes)    │                │    hands
-         content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
-                                         │                │  reload / click / type drivers
-                                         └──── UI steps from Workhorse ────────────┘
-              Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```diff
+@@ Architect(계획)→ Scout(코드 눈)→ Workhorse(실행)→ Verifier(2축 QA)@@
++ [!STEP_CONFIG]로 작업 분할 · repo/AST 맵 · 스텝별 diff · Severity × Intent 리뷰
+@@ Verifier → Sentinel: 판정 인입, 영수증 방출 — 결정론적 게이트, 절대 프롬프트 아님 @@
++ PASS / FAIL 영수증 ≤180 tok · ISO-8601 스탬프 · X/X DAG 배리어 · 출력 전 마스킹
+@@ Observer(눈)⇄ truncador-runner(손): UI 자기 테스트 루프 @@
++ content.js DOM 맵 + 📸 Snap Tab → 플러거블 reload / click / type 드라이버 → Sentinel이 양쪽 맵 비교
+! Soft-Skip 게이트: 예상치 못한 UI 하네스 오류 → 스텝 SKIPPED + [!TEST_WALKTHROUGH] 체크리스트(턴을 태우지 않음)
 ```
 
 ### 손 + 눈: 자동 UI 자체 테스트
@@ -187,13 +199,14 @@ npm run invite                    # prints a join one-liner for a friend's machi
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## 스케일링 비전(v0.3.0-dev → v0.5.0)
+## 스케일링 비전(진화 로드맵)
 
 - **v0.2.3-dev** — Away Mode: cwd 고정 stdin 어댑터, Auto-KV Reset, Diff-Hash Loop Breaker, 원자적 WIP 커밋, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook 승인.
 - **v0.3.0-dev** — 🔒 Locked / 🔄 Dynamic 역할 라우팅과 팝업 Node Cluster 패널이 있는 멀티노드 클러스터 레지스트리; rootless `--network=none` Saboteur 샌드박스; Observer 시각 프로브; `doctor.mjs` + `bump-version.mjs`.
 - **v0.3.1** — 팝업 출처 푸터(작성자 + 오픈소스 링크), 콘텐츠 스크립트와 팝업 양쪽의 Alt+Shift+K 일시정지/재개 토글 폴백, 수정된 ▶ Start Runner 클립보드 명령.
-- **v0.4.0** *(현재)* — 하드웨어 튜너(`tune.mjs`), ZK 참가 핸드셰이크가 있는 친구 컴퓨팅 초대 토큰(`invite.mjs`), git 없는 프로젝트 이니셜라이저(`POST /project/init`), Game Dev 프리셋 + Scene/Meta/GC lint 게이트(`gamedev-gate.mjs`), Pass 2C 강화: 해시 체인 감사 로그, TOFU 노드 핀, 프로브 상한, 매니페스트 CSP 게이트. 다음: 스쿼드 — 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave.
-- **v0.5.0** — Shadow Architect 페일오버(서명된 `#shadow=` 초대, 30초 하트비트 리스, 암호화 델타 동기화, STANDBY_ARMED 자동 재개), $0 P2P 시그널링, 2-of-2 ZK 영수증. 룸 정책, 중재, 역할별 리더보드가 있는 통합 PWA `/deck` + `/arena`.
+- **v0.4.0** — 하드웨어 튜너(`tune.mjs`), ZK 참가 핸드셰이크가 있는 친구 컴퓨팅 초대 토큰(`invite.mjs`), git 없는 프로젝트 이니셜라이저(`POST /project/init`), Game Dev 프리셋 + Scene/Meta/GC lint 게이트(`gamedev-gate.mjs`), Pass 2C 강화: 해시 체인 감사 로그, TOFU 노드 핀, 프로브 상한, 매니페스트 CSP 게이트.
+- **v0.4.5** — 크로스 레얼리티 보이스 코디렉터(`[!SAY]` / `[!ASK_VOICE]`), 👑 Grand Ledger 체크포인트 머ージャー, 자기 치유형 Antibody 면역 메모리, UCB1 밴딧 라우터, `[!LEASE]` 팀메이트 리스, Sentinel PASS 타임랩스 원장 — 모든 모듈 구현·테스트 완료.
+- **v0.5.0** *(현재)* — Pass 1: 웹 코크핏 PWA(`/deck` 라이브 SSE 스트림 + Time-Lapse), 영구 TOFU 핀, Discord 자동 덕킹. Pass 2: 2-of-2 쿼럼 게이트, 점진적 클라우드 레스큐, 적응형 VRAM 시프트 모드(`[!SHIFT_ROLE]`), 서명된 Skill Cartridge, 옵트인 메타데이터 전용 디렉터리, `npm run setup`. 다음은 스쿼드 — 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave; Shadow Architect 페일오버와 $0 P2P 시그널링은 Still 청사진.
 
 전체 설계: [ARCHITECTURE.md](ARCHITECTURE.ko.md) · 실습 설정:
 [RECIPES.md](RECIPES.ko.md)

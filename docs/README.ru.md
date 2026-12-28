@@ -4,13 +4,30 @@
   <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
 </p>
 
-# Truncador — Оркестратор автономных AI-процессов и компрессор контекста
+# Truncador — Детерминированный мульти-ИИ движок исполнения и сжатия контекста
 
-**v0.4.5** — локальная компрессия контекста, редактирование секретов и QA-гейтинг для длинных сессий AI-кодинга — теперь с Cross-Reality голосовым ко-режиссёром (`[!SAY]` / `[!ASK_VOICE]`), слиянием чекпоинтов 👑 Grand Ledger, самовосстанавливающейся иммунной памятью Antibody, UCB1-бандит-роутингом моделей, multiplayer-арендами файлов (`[!LEASE]`) и визуальным ledger Time-Lapse. Ноль npm-зависимостей во время выполнения: встроенные модули Node в раннере, Web API браузера в расширении, больше ничего.
+**v0.5.0** — локальная компрессия контекста, редактирование секретов и QA-гейтинг для длинных сессий AI-кодинга — теперь с веб-коком (`/deck`), гейтом кворума 2-of-2, адаптивным режимом перестроения передач VRAM, подписанными Skill Cartridges, метадата-директорией и `npm run setup` одной командой. Ноль npm-зависимостей во время выполнения: встроенные модули Node в раннере, Web API браузера в расширении, больше ничего.
 
 Truncador переживает смерть контекстных окон. Он сжимает скользящее состояние проекта в редактируемые чекпоинты, создаёт хэндофф в один клик между **Cloud Architect** (AI, планирующий вашу работу) и **Local Workhorse** (модель, выполняющая её), и пропускает каждый QA-шаг через локального судью Sentinel, прежде чем какому-либо чеку об ошибке разрешат сжечь ещё один ход.
 
 Всё остаётся в `chrome.storage.local` и на `127.0.0.1`. Никаких серверов, никакой телеметрии, никаких зависимостей — даже на этапе сборки. Доступно в **Chrome Web Store** или загрузите сборку из репозитория распакованной (см. *Проверка и загрузка* ниже).
+
+## Что нового в v0.5.0
+
+**Pass 2 — детерминированное исполнение и масштабирование флота:**
+
+- 🧭 **Гейт кворума 2-of-2** (`runner/quorum-gate.mjs`) — деструктивная работа требует согласия Architect + Sentinel (PASS/FAIL/TIMEOUT); деструктивные паттерны путей (`.truncador/`, секреты, auth) отклоняются всухую для авто-одобрения.
+- ☁️ **Прогрессивный облачный rescure** — упавшие локальные шаги эскалируют Tier 1 local → Tier 2 cloud (только редактированные нагрузки) → Tier 3 человек, без тихих повторов.
+- 🔀 **Адаптивный режим перестроения передач VRAM** (`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`) — hot-swap Workhorse ↔ Architect между узлами под давлением VRAM, с сессионным ledger 0600, потолком 2,400 токенов и breaker.
+- 📦 **Подписанный Skill Cartridge** (`runner/cartridge-loader.mjs`) — `truncador-pack.json` загружается только после проверки Ed25519; недоверенные инструкции нейтрализуются `fence.js`, исполняемые ключи отклоняются всухую.
+- 🗺️ **Opt-in метадата-директория** (`runner/directory-client.mjs`) — heartbeats с подписью Ed25519 (TTL 60с), анонсирующие возможности; только метаданные, endpoints https/loopback исключительно, выключена без `TRUNCADOR_DIRECTORY_URL`.
+- 🛠️ **`npm run setup`** (`scripts/setup.mjs`) — тюнер железа + проверка стека одной командой: определение GPU-тира, план llama-server, URL `/deck`.
+
+**Pass 1 — кок и голос:**
+
+- 🖥️ **PWA веб-кок** — устанавливаемое рабочее место `GET /deck`: живые SSE-стримы Sentinel PASS/FAIL + Antibody, доска владения `[!LEASE]`, перетаскиваемая полоса Time-Lapse и песочный ящик StreamSync (loopback-гейт, ноль секретов).
+- 🔐 **Постоянные TOFU-пины** — ключи Ed25519 пиров переживают перезапуски через `~/.config/truncador/known-peers.json` (0600); ротация через `invite.mjs --unpin`. HTTP-пути unpin нет по дизайну.
+- 🎙️ **Авто-дакинг Discord** — опциональный дакинг автоматически снижает media sink-inputs на 35% во время голоса Discord, с плавным восстановлением; no-op на Win/macOS.
 
 ## Что нового в v0.4.5
 
@@ -42,19 +59,14 @@ Truncador переживает смерть контекстных окон. О�
 
 ### Карта взаимодействия 6 ролей
 
-```yaml
-  Architect ──[!STEP_CONFIG]──▶ Scout ──repo/AST map──▶ Workhorse ──diff──▶ Verifier
-   (plan)                    (code eyes)               (executes)         (two-axis QA)
-     ▲                                                                             │
-     │           PASS / FAIL receipt ≤180 tok · ISO-8601 stamped                  │ verdict
-     └────────────────────────────── Sentinel ◀───────────────────────────────────┘
-                                   deterministic gate · X/X DAG barrier
-                                         ▲                ▲
-                      Observer (eyes)    │                │    hands
-         content.js DOM map + 📸 Snap Tab│                │  truncador-runner: pluggable
-                                         │                │  reload / click / type drivers
-                                         └──── UI steps from Workhorse ────────────┘
-              Soft-Skip Gate: unforeseen UI harness errors → [!TEST_WALKTHROUGH]
+```diff
+@@ Architect (планирование) → Scout (глаза кода) → Workhorse (исполняет) → Verifier (QA двух осей) @@
++ [!STEP_CONFIG] делит работу · карта repo/AST · diff за шаг · ревью Severity × Intent
+@@ Verifier → Sentinel: вердикты входят, квитанции выходят — детерминированный гейт, никогда prompting @@
++ Квитанции PASS / FAIL ≤180 tok · штамп ISO-8601 · DAG-барьер X/X · редактирование перед выходом
+@@ Observer (глаза) ⇄ truncador-runner (руки): цикл автотестов UI @@
++ DOM-карта content.js + 📸 Snap Tab → pluggable драйверы reload / click / type → Sentinel сравнивает обе карты
+! Soft-Skip Gate: непредвиденные ошибки UI-harness → шаги SKIPPED + чеклист [!TEST_WALKTHROUGH] (не жжёт ходы)
 ```
 
 ### Руки + глаза: автоматическое самотестирование UI
@@ -199,14 +211,14 @@ npm run invite                    # prints a join one-liner for a friend's machi
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Визия масштабирования (v0.3.0-dev → v0.5.0)
+## Визия масштабирования (эволюционный роадмап)
 
 - **v0.2.3-dev** — Away Mode: stdin-адаптеры с cwd-локом, Auto-KV Reset, Diff-Hash Loop Breaker, атомарные WIP-коммиты, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, утверждения через msmtp/webhook.
 - **v0.3.0-dev** — Реестр кластера узлов с маршрутизацией ролей 🔒 Locked / 🔄 Dynamic и панелью Node Cluster в попапе; rootless-песочница Saboteur `--network=none`; визуальный зонд Observer; `doctor.mjs` + `bump-version.mjs`.
 - **v0.3.1** — Атрибуционный футер в попапе (автор + ссылки на open source), дублирующий переключатель паузы/возобновления Alt+Shift+K в content script и попапе, исправленная буферная команда ▶ Start Runner.
 - **v0.4.0** — Аппаратный тюнер (`tune.mjs`), дружеские токены приглашений к совместным вычислениям с ZK-хендшейком входа (`invite.mjs`), инициализатор проектов без git (`POST /project/init`), пресет Game Dev + lint-гейт Scene/Meta/GC (`gamedev-gate.mjs`) и hardening Pass 2C: хеш-цепочный аудит-лог, TOFU-закрепление узлов, лимиты зондов, CSP-гейты манифеста.
-- **v0.4.5** *(текущая)* — Cross-Reality голосовой ко-режиссёр (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, самовосстанавливающаяся иммунная память Antibody, UCB1-бандит-роутер, аренды владения файлами (`[!LEASE]`) и ledger Time-Lapse — все модули реализованы и протестированы. Далее: отряды — иерархическая федерация из 4–6 узлов, повышение ролей/ребалансировка, условный `[!RACE: n=2]`, `DRAINING_NODE` ⏸ Finish & Leave с живым ETA обратного отсчёта.
-- **v0.5.0** — Failover Shadow Architect (подписанные приглашения `#shadow=`, аренды heartbeat 30с, шифрованная синхронизация дельт, авто-возобновление STANDBY_ARMED), P2P-сигнализация за $0 и ZK-чеки 2-of-2. Единая PWA `/deck` + `/arena` с политиками комнат, модерацией и таблицами лидеров по ролям.
+- **v0.4.5** — Cross-Reality голосовой ко-режиссёр (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, самовосстанавливающаяся иммунная память Antibody, UCB1-бандит-роутер, аренды владения файлами (`[!LEASE]`) и ledger Time-Lapse — все модули реализованы и протестированы.
+- **v0.5.0** *(текущая)* — PWA веб-кок (`/deck`, живые SSE-стримы + Time-Lapse), постоянные TOFU-пины, авто-дакинг Discord; гейт кворума 2-of-2, прогрессивный облачный rescure, адаптивный режим перестроения передач VRAM (`[!SHIFT_ROLE]`), подписанные Skill Cartridges, метадата-директория и `npm run setup`. Далее: отряды — иерархическая федерация из 4–6 узлов, повышение ролей/ребалансировка, условный `[!RACE: n=2]`, `DRAINING_NODE` ⏸ Finish & Leave с живым ETA обратного отсчёта; failover Shadow Architect и P2P-сигнализация за $0 остаются в чертеже.
 
 Полный дизайн: [ARCHITECTURE.md](ARCHITECTURE.ru.md) · Практические сборки:
 [RECIPES.md](RECIPES.ru.md)

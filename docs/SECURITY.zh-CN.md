@@ -1,8 +1,21 @@
 > 🌐 [English](../SECURITY.md) · [README](README.zh-CN.md)
 
-# Truncador — 安全模型（v0.4.5）
+# Truncador — 安全模型（v0.5.0）
 
 Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下文压缩，另附一个可选的本地 runner 守护进程与多节点集群。本文是其安全态势的审计就绪摘要。
+
+## 12 层纵深防御安全地图（v0.5.0）
+
+四个信任区、十二个层级——任何单层被突破，其后的防线依然屹立：
+
+| 信任区 | 层级 |
+| --- | --- |
+| 🟢 **区 1 — 浏览器**（扩展页面与内容脚本） | **L1** 精确站点主机白名单 + 点击授权的可选来源 · **L2** 零动态 HTML sink + `'self'` CSP，无 inline/eval · **L3** 分层脱敏器在存储、剪贴板或导出*之前*清洗密钥 |
+| 🔵 **区 2 — 环回守护进程**（`127.0.0.1:4815`） | **L4** 环回绑定 + Host 头门控（`403 HOST_REJECTED`） · **L5** HMAC-SHA256 请求签名、≤60s 重放窗口、`timingSafeEqual` · **L6** 哈希链追加式审计日志（篡改*可证*） |
+| 🟣 **区 3 — 舰队网格**（LAN / Tailscale 对端） | **L7** Ed25519 TOFU 密钥固定，持久化 0600 `known-peers.json` · **L8** 256 KB 探测体上限 + 对端元数据 ANSI 剥离 · **L9** Rootless Saboteur 沙箱：`--network=none`、只读仓库、512 MB / 1 CPU / 30s |
+| 🟠 **区 4 — 执行门控**（v0.5.0） | **L10** 2-of-2 法定人数门：破坏性路径（`.truncador/`、密钥、认证）绝不自动批准 · **L11** 签名 Skill Cartridge：Ed25519 校验，`fence.js` 中和不可信指令，可执行键硬性拒绝 · **L12** 可选加入的目录仅存元数据，Ed25519 签名心跳，仅限 https/环回端点 |
+
+横切不变量：运行时零 npm 依赖（仅 Node 内置模块）、确定性哈希发布（`SHA256SUMS.txt`），以及每次 spawn 都 `shell: false`——由 `npm run audit` 门控 1–10 在每次发布时强制。
 
 ## 威胁模型 —— 扩展
 
@@ -25,7 +38,7 @@ Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下
 | 未签名或被重放的请求 | 每个非 GET 路由都要求 `X-Truncador-Sig`：对时间戳 + 方法 + 路径 + 体的 HMAC-SHA256，密钥为**每次启动**生成的临时密钥，经带外渠道分发（邀请握手）。超出 ≤60s 窗口的时间戳被拒绝；比较用 `timingSafeEqual`。失败返回 `401 BAD_SIGNATURE` 并记入审计。 |
 | 伪造/超大的对端探测响应 | `node-registry.mjs` 经 `readCappedJson` 流式读取探测体，硬上限 256 KB（`MAX_PROBE_BODY_BYTES`）——无界或恶意的 JSON 体会中止该次探测（节点优雅降级、保持在线），而不是耗尽内存。 |
 | 经节点元数据注入终端逃逸 | 对端提供的 `id`、`url`、`label`、`gpu` 字符串在规范化之前先过 `stripAnsi()`（CSI/OSC/孤立 ESC 清除，定点迭代），因此 ANSI 负载永远不会在 `/nodes` 输出或终端日志中重新现身。 |
-| 节点身份交换（MITM 重注册） | Ed25519 **TOFU 密钥固定**：某个 id 首次出现的 `publicKey`（88 个十六进制字符 = SPKI DER）被固定；之后用不同密钥的 upsert 会抛错并在 `POST /nodes` 上表现为 `400`。固定仅存于内存——runner 重启即清除，并可在带外核验指纹后经注册表 API（`unpin`）移除。 |
+| 节点身份交换（MITM 重注册） | Ed25519 **TOFU 密钥固定**：某个 id 首次出现的 `publicKey`（88 个十六进制字符 = SPKI DER）被固定；之后用不同密钥的 upsert 会抛错并在 `POST /nodes` 上表现为 `400`。自 v0.5.0 起固定持久化到 `~/.config/truncador/known-peers.json`（0600，路径可用 `TRUNCADOR_KNOWN_PEERS_PATH` 覆盖），重启无法洗白密钥交换；移除仅是运维动作（带外核验指纹后 `invite.mjs --unpin <nodeId>`）——刻意**没有 HTTP unpin 路由**。 |
 | 审计日志篡改（编辑/删除/重复/重排） | 每条审计行都经 HMAC 哈希链：`{ chain: { prev, mac } }`，其中 `mac = HMAC-SHA256(auditKey, prev + "." + body)`（`runner/audit-chain.mjs`）。校验追溯一个轮转代际并报告第一条断掉的行。见下文局限——这是篡改*证据*，不是预防。 |
 | 密钥文件混淆 | 链密钥是专用的稳定密钥（默认 `runner/audit/audit.key`，权限 0600，已 gitignore；`TRUNCADOR_AUDIT_KEY` 环境变量优先）——刻意**不**用每次启动的 runner 密钥，后者会轮换、无法锚定链。已损坏的现有密钥文件会 fail closed，而不是静默另起一条链。 |
 
@@ -34,6 +47,14 @@ Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下
 - **严格的部分**：内部 `prev`/`mac` 链接。编辑、删除、重复、重排或插入任何一行都会断链，校验会报告确切文件 + 行号 + 原因。链只在持久写入之后才前进，因此失败的追加绝不会留下空洞。
 - **软起点（soft genesis）**：轮转会覆写 `<name>.1.jsonl`，所以经过两次轮转后幸存的头合法地接续一段已丢失的历史。这与被删除的归档无法区分，报告 `fromGenesis:false`（CLI WARN）而不是失败。归档 `runner/audit/` 可恢复完整的起点覆盖。
 - **升级说明**：遗留的未链接 `audit.jsonl`（v0.4.0 之前）在开启链接后校验会失败——升级时删除或轮转它一次即可。
+
+## v0.5.0 增补 —— 法定人数、换挡、弹药盒与目录
+
+- **2-of-2 法定人数门**（`runner/quorum-gate.mjs`）：破坏性工作需 Architect + Sentinel 一致（PASS/FAIL/TIMEOUT）；破坏性路径模式（`.truncador/`、密钥、认证）从自动批准中硬性拒绝。
+- **渐进式云端救援**：失败的本地步骤按 Tier 1 本地 → Tier 2 云端（仅脱敏负载）→ Tier 3 人工升级，绝不静默重试。
+- **自适应 VRAM 换挡模式**（`[!SHIFT_ROLE]`、`runner/shift-scheduler.mjs`）：VRAM 压力下在节点间热交换 Workhorse ↔ Architect，带 0600 会话账本、2,400-token 上限与断路器。
+- **签名 Skill Cartridge**（`runner/cartridge-loader.mjs`）：`truncador-pack.json` 仅在 Ed25519 校验通过后加载；不可信指令被 `fence.js` 中和，可执行键硬性拒绝。
+- **持久 TOFU 固定 + Discord 自动闪避 + Web Cockpit**：`known-peers.json`（0600）跨重启存活；语音期间自动压低媒体音量；`/deck` 只读驾驶舱经环回门控、零密钥。
 
 ## v0.4.5 增补 —— 语音、租约与免疫记忆
 
@@ -79,5 +100,14 @@ Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下
 
 1. **尾部截断没有外部锚点就无法检测。** 有写权限的攻击者可以丢掉最后几行且什么都不重签——链校验到新的尾部为止依然通过。`npm run audit:logs` 打印头部 mac；把它记录到本机之外（或以只读/离机方式运送 `audit.jsonl`）才能检测截断。
 2. **链密钥与日志住在同一台主机上。** root 级攻击者两者都能读，并重新签造一段伪造历史。链抬高了随手篡改的门槛并提供取证证据；它不是远程证明系统。
-3. **TOFU 固定是易失的。** 它们在 runner 重启时清除，因此一次完全发生在重启后同一运行窗口内的密钥交换会被当作首次出现而接受。高保障舰队请配合带外指纹核验。
+3. **TOFU 固定共享主机的信任域。** 固定在 v0.5.0 起跨重启持久，但固定文件住在同一台机器上：root 级攻击者可以读取并替换它。高保障舰队请配合带外指纹核验。
+
+## 报告漏洞
+
+安全问题请**不要**开公开 issue。经以下任一渠道报告：
+
+- ✉️ 邮箱 **marijuanjii@gmail.com**（首选——可应要求提供 PGP），或
+- 🐙 仓库 Security 标签页的 GitHub **Private Vulnerability Reporting**。
+
+请附上复现步骤、受影响版本（popup 页脚或 `package.json`）与影响评估。预计 72 小时内确认；修复经审计门控落地，随下一个补丁版本发布——除非你偏好匿名，否则给予署名。
 4. **遗留日志会失败一次。** 从 v0.4.0 之前升级：在信任校验结果之前，先删除或轮转现有的未链接 `audit.jsonl`。

@@ -7,8 +7,7 @@ marked as such, roadmap tails pointing at [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Hardware → model pairings (copy-paste)
 
-Three proven VRAM classes mapped to stack roles. Every server binds
-`127.0.0.1`; the Sentinel gate caps prompts at each role's preset budget.
+Three proven VRAM classes mapped to stack roles; every server binds `127.0.0.1`.
 
 | VRAM | Rig | Stack role(s) | Model | Budget |
 |---|---|---|---|---|
@@ -24,8 +23,7 @@ llama-server -m Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf \
 # --- 12 GB RTX 4070 Ti / 3060 → Workhorse --------------------------------
 llama-server -m Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf \
   -c 4096 --host 127.0.0.1 --port 4812
-# Rec upgrade: Qwen4-35B-A3B UD-Q4_K_XL (~21 GB) — MoE with 3B active params,
-# so offload experts to RAM (--n-cpu-moe) and decode stays fast on 12 GB.
+# Rec upgrade: Qwen4-35B-A3B UD-Q4_K_XL (~21 GB MoE, 3B active) — offload experts to RAM.
 
 # --- 24 GB 2× RTX 3060 → Local Architect + parallel Workhorses ----------
 # Mode A — Local Architect: Qwen4-35B-A3B UD-Q4_K_XL layer-split across cards
@@ -53,11 +51,22 @@ mesh that register over an Ed25519 ZK handshake (native node:crypto;
 - **Thermal watchdog**: any node reporting `gpuTempC` above 82 °C is routed
   around automatically (`fallbackReason: "thermal_throttle"`); doctor/popup flag hot nodes ⚠️.
 
+### v0.5.0 — one command to a ready stack
+
+`npm run setup` runs tuner + doctor in one shot (GPU tier, llama-server plan,
+`/deck` URL); `http://127.0.0.1:4815/deck` opens the Web Cockpit — SSE
+Sentinel/Antibody feed, lease board, Time-Lapse scrubber, Topology/Briefing.
+
+- **Adaptive Shift Mode** (`[!SHIFT_ROLE]`) hot-swaps Workhorse ↔ Architect
+  under VRAM pressure — 0600 session ledgers, 2,400-token cap, circuit breaker.
+- **Quorum & Graduated Cloud Rescue**: destructive steps need a 2-of-2 quorum;
+  failures escalate Local → Cloud (redacted) → Human, never a silent retry.
+
 ---
 
 ## Recipe 1 — Solo: RTX 4070 Ti 12GB + Frontier Cloud Architect
 
-**Live today (v0.3.0-dev).** The reference setup: a local Workhorse on an
+**Live today.** The reference setup: a local Workhorse on an
 RTX 4070 Ti, a frontier cloud model as Architect, Truncador gluing them.
 
 ### Hardware & roles
@@ -93,15 +102,13 @@ node runner/truncador-runner.mjs
 1. Open the popup (`Alt+T`). Pro → Presets → **Hardware Auto-Configure** →
    `RTX 4070 Ti — 4,096 tokens`. This writes `[!CONSTRAINTS]` and arms the
    chunker budget.
-2. Paste the cloud Architect's plan into the Workhorse tab. If it exceeds
-   4,096 tokens, **Chunk & Send** splits it into `[CHUNK i/N]` (auto mode with
-   1.5s delay; 🛑 or `Alt+Shift+K` cancels mid-stream).
+2. Paste the cloud Architect's plan into the Workhorse tab; over 4,096 tokens,
+   **Chunk & Send** splits it into `[CHUNK i/N]` (🛑 / `Alt+Shift+K` cancels).
 3. Every QA step goes through the Sentinel gate on the runner: PASS is silent,
    FAIL yields a ≤180-token redacted receipt. Two consecutive failures on the
    same `stepId+diffSignature` → `ESCALATION_REQUIRED` (the 3-Strike rule).
-4. Before closing the session: **Deep Save** (≤1,200-token structured schema)
-   or **Compact Send** (≤180 tokens). Next day, paste the handoff into a fresh
-   context — `[!STATELESS]` makes the model re-read instead of trusting memory.
+4. Before closing: **Deep Save** (≤1,200 tok) or **Compact Send** (≤180 tok);
+   next day `[!STATELESS]` makes the model re-read instead of trusting memory.
 5. If an AI handoff overrides your saved defaults, the top-docked **AI Override
    HUD** appears; locked axes are protected and everything auto-reverts.
 
@@ -109,16 +116,14 @@ node runner/truncador-runner.mjs
 
 ## Recipe 2 — Mismatched multi-GPU rig (mining-riser friendly)
 
-**v0.3.0-dev live core + blueprint tail.** The node registry, 🔒 Locked /
-🔄 Dynamic role routing and the `--network=none` Saboteur sandbox are live
-(ARCHITECTURE.md §10); port/role pinning via `CUDA_VISIBLE_DEVICES` (§11) is
-the remaining blueprint — federation glue is not yet shipped.
+**Live core + blueprint tail.** The node registry, 🔒 Locked / 🔄 Dynamic role
+routing and the `--network=none` Saboteur sandbox are live (ARCHITECTURE.md §10);
+port/role pinning via `CUDA_VISIBLE_DEVICES` (§11) is the remaining blueprint.
 
 **Rig:** RTX 4070 Ti 12GB (x16) + RTX 3060 12GB (x4 riser) + GTX 1080 8GB
-(x1 riser). Three different VRAM classes, three PCIe lane widths — the point
-is that Truncador treats them as *three nodes*, not one GPU.
+(x1 riser) — Truncador treats three VRAM classes as *three nodes*, not one GPU.
 
-### Live node cluster (v0.3.0-dev)
+### Live node cluster
 
 Peers come from `TRUNCADOR_NODES` (JSON array or comma-separated URLs) or
 `~/.config/truncador/nodes.json`, are probed over the wire (`GET /health` +
@@ -150,8 +155,7 @@ CUDA_VISIBLE_DEVICES=2 node runner/truncador-runner.mjs   # Verifier   → 1080 
 Rules that make mismatched hardware work:
 
 - **No tensor splitting over PCIe.** The only inter-node payload is <10 KB JSON
-  diffs (checkpoints, receipts, step results). A riser lane's latency never
-  touches model weights.
+  diffs; a riser lane's latency never touches model weights.
 - **Budgets stay per-role.** The Turing node keeps the 1,800-token preset and
   chunks aggressively; the Dispatcher's HardwareFit factor simply routes big
   steps to the 4070 Ti.
@@ -165,14 +169,14 @@ Rules that make mismatched hardware work:
 
 ## Recipe 3 — Overnight Away Mode & Saboteur → Audit → Modularize
 
-**Blueprint v0.2.3-dev.** You leave; the Squad keeps working inside bounds and
-phones you only when it needs a decision.
+**Live (v0.2.3+).** You leave; the Squad keeps working inside bounds and phones
+you only when it needs a decision.
 
-### Away Mode mechanics (v0.2.3-dev blueprint)
+### Away Mode mechanics
 
-- **cwd-locked stdin adapters** *(live in v0.2.3-dev)*: every spawned session
-  is pinned to its working directory (`POST /session/launch`) and fed via
-  stdin slash commands — no step can wander into another project's tree.
+- **cwd-locked stdin adapters**: every spawned session is pinned to its working
+  directory (`POST /session/launch`) and fed via stdin slash commands — no step
+  wanders into another project's tree.
 - **Auto-KV Reset**: when a node's context crosses its budget, it hard-resets
   from the last Deep Save instead of degrading silently.
 - **Diff-Hash Loop Breaker**: hashes each proposed diff; a hash repeat within a
@@ -204,8 +208,7 @@ Nothing executes until approved; the queue freezes (Freeze Dispatch) rather than
 2. **Audit**: triage the receipts — each one is already ≤180 tokens and
    redacted, so the audit is a reading exercise, not an archaeology dig.
 3. **Modularize**: any module that failed twice under sabotage gets split
-   until each piece fits the ≤350 LOC ceiling *and* survives one sabotage
-   replay clean. Small files are the fix; the ceiling enforces it.
+   until each piece fits the ≤350 LOC ceiling *and* survives a clean replay.
 
 ### Disposable sandboxes for hostile experiments
 
@@ -221,7 +224,7 @@ Nothing executes until approved; the queue freezes (Freeze Dispatch) rather than
 
 ## Recipe 4 — Friend-group compute squad & spot-rental pooling
 
-**Live invite flow (v0.4.0) + blueprint v0.5.0.** Four friends, four rigs
+**Live invite flow + v0.5.0 gates.** Four friends, four rigs
 (plus occasionally rented spot GPUs), one Squad with fair accounting.
 
 ### Live today: mint an invite, friend joins in one command
@@ -313,15 +316,13 @@ rules into `[!CONSTRAINTS]`: `gamedev=strict no_per_frame_alloc one_system_per_f
 
 Game logic lives one file per entity/system — `player.gd`, `enemy_spawner.gd`,
 `net_sync.gd` — each under the repo-wide 350 LOC ceiling, so the Cartographer
-never flags a monolith and every Saboteur replay stays cheap. Godot `.gd` files
-are scanned like everything else.
+never flags a monolith. Godot `.gd` files are scanned like everything else.
 
 ### Observer frame QA + Saboteur fuzzing
 
 - **Observer** (`[!VISUAL_ASSERT]`): after each accepted step it grabs frames
-  and asserts invariants — player on ground, no wall clipping, HUD drawn, no
-  black frames. A failed assertion is a ≤180-token redacted receipt, same as
-  any other QA step.
+  and asserts invariants — player on ground, no clipping, HUD drawn. A failed
+  assertion is a ≤180-token redacted receipt, same as any other QA step.
 - **Saboteur** replays input/physics chaos in a `--network=none` sandbox: key
   spam during load, 10× dt spikes, packet-loss injection into the netcode sim.
   Offline degradation must be *proven*, not assumed (Recipe 3's loop).
@@ -345,5 +346,4 @@ The only rented piece is a lightweight **deterministic** authoritative server
 (tick-locked, seed-verified state) on a $5/mo droplet-class VPS. Friends join
 over Tailscale or a direct port; the server never holds secrets — Blind Receipt
 semantics apply to every pooled node. For match-based play, spawn it
-ephemerally and tear it down when the last player leaves (`idleShutdownMinutes`
-style): bills per hour, not per month.
+ephemerally and tear it down when the last player leaves: bills per hour.

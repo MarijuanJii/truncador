@@ -1,8 +1,21 @@
 > 🌐 [English](../SECURITY.md) · [README](README.pt-BR.md)
 
-# Truncador — Modelo de Segurança (v0.4.5)
+# Truncador — Modelo de Segurança (v0.5.0)
 
 Truncador é uma extensão de navegador local-first e zero-dependência para compressão de contexto de IA, mais um daemon runner local opcional e cluster multi-nó. Este documento é o resumo pronto para audit da sua postura de segurança.
+
+## Mapa de defesa em 12 camadas (v0.5.0)
+
+Quatro zonas de confiança, doze camadas — se uma camada individual for comprometida, as defesas seguintes sobrevivem:
+
+| Zona de confiança | Camadas |
+| --- | --- |
+| 🟢 **Zona 1 — Navegador** (páginas da extensão & content scripts) | **L1** allowlist estrita de hosts de página + origens arbitrárias apenas por clique · **L2** zero sinks HTML dinâmicos + CSP `'self'`, sem inline/eval · **L3** redatores multicamada — segredos *removidos* antes de armazenamento, área de transferência & exportação |
+| 🔵 **Zona 2 — Daemon loopback** (`127.0.0.1:4815`) | **L4** bind loopback + gate de cabeçalho Host (`403 HOST_REJECTED`) · **L5** assinaturas de requisição HMAC-SHA256, janela de replay ≤60 s, `timingSafeEqual` · **L6** log de auditoria append-only com cadeia de hash (manipulação *comprovável*) |
+| 🟣 **Zona 3 — Mesh de frota** (pares LAN / Tailscale) | **L7** pins TOFU de chaves Ed25519, persistentes em `known-peers.json` 0600 · **L8** limite de corpo de sonda 256 KB + striping ANSI dos metadados de par · **L9** sandbox Saboteur rootless: `--network=none`, repo somente leitura, 512 MB / 1 CPU / 30 s |
+| 🟠 **Zona 4 — Execution Gateway** (v0.5.0) | **L10** gate de quórum 2-of-2: caminhos destrutivos (`.truncador/`, segredos, auth) nunca auto-aprovados · **L11** Skill Cartridges assinadas: verificação Ed25519, `fence.js` neutraliza instruções não confiáveis, chaves executáveis rejeitadas a seco · **L12** diretório opt-in somente-metadados, heartbeats assinados Ed25519, endpoints https/loopback apenas |
+
+Invariantes transversais: zero dependências npm em runtime (somente módulos nativos do Node), releases com hash determinístico (`SHA256SUMS.txt`), `shell: false` em cada spawn — as portas 1–10 são exigidas a cada release via `npm run audit`.
 
 ## Modelo de ameaça — extensão
 
@@ -25,7 +38,7 @@ O runner local opcional (`runner/truncador-runner.mjs`, padrão `127.0.0.1:4815`
 | Requisições não assinadas ou repetidas (replay) | Toda rota não-GET requer `X-Truncador-Sig`: HMAC-SHA256 sobre timestamp + método + path + corpo, com chave de um segredo efêmero **por boot** distribuído fora de banda (handshake de convite). Timestamps fora de uma janela ≤60 s são rejeitados; a comparação é `timingSafeEqual`. Falhas retornam `401 BAD_SIGNATURE` e são auditadas. |
 | Respostas de sondagem de pares forjadas / acima do tamanho | `node-registry.mjs` transmite corpos de sondagem via `readCappedJson` com teto rígido de 256 KB (`MAX_PROBE_BODY_BYTES`) — um corpo JSON ilimitado ou hostil aborta a sondagem (o nó degrada graciosamente, permanecendo online) em vez de esgotar memória. |
 | Injeção de escape de terminal via metadados do nó | Strings `id`, `url`, `label` e `gpu` fornecidas pelo par passam por `stripAnsi()` (remoção CSI/OSC/ESC-solto, ponto fixo) antes da normalização, para que payloads ANSI nunca ressurjam na saída de `/nodes` ou em logs de terminal. |
-| Troca de identidade do nó (re-registro MITM) | **TOFU key pinning** Ed25519: o primeiro `publicKey` visto para um id (88 caracteres hex = SPKI DER) é fixado; um upsert posterior com chave diferente lança erro e aparece como `400` no `POST /nodes`. Pins são apenas em memória — limpos no reinício do runner e removíveis via API do registro (`unpin`) após verificação de fingerprint fora de banda. |
+| Troca de identidade do nó (re-registro MITM) | **TOFU key pinning** Ed25519: o primeiro `publicKey` visto para um id (88 caracteres hex = SPKI DER) é fixado; um upsert posterior com chave diferente lança erro e aparece como `400` no `POST /nodes`. Desde v0.5.0 os pins são persistentes em `~/.config/truncador/known-peers.json` (0600, sobrescrevível via `TRUNCADOR_KNOWN_PEERS_PATH`), de modo que reinícios não lavam mais a troca de chaves; a remoção é uma operação de ops (`invite.mjs --unpin <nodeId>`, após verificação de fingerprint fora de banda) — **sem rota HTTP de unpin**, por design. |
 | Adulteração do log de audit (editar / deletar / duplicar / reordenar) | Toda linha de audit é encadeada por hash HMAC: `{ chain: { prev, mac } }` onde `mac = HMAC-SHA256(auditKey, prev + "." + body)` (`runner/audit-chain.mjs`). A verificação segue uma geração de rotação e reporta a primeira linha quebrada. Veja as limitações abaixo — isto é *evidência* de adulteração, não prevenção. |
 | Confusão de arquivo de chave | A chave da cadeia é um segredo estável dedicado (padrão `runner/audit/audit.key`, modo 0600, gitignored; a env `TRUNCADOR_AUDIT_KEY` vence) — deliberadamente **não** o segredo do runner por boot, que rotaciona e não pode ancorar uma cadeia. Um arquivo de chave existente corrompido falha fechado em vez de iniciar silenciosamente uma nova cadeia. |
 
@@ -34,6 +47,14 @@ O runner local opcional (`runner/truncador-runner.mjs`, padrão `127.0.0.1:4815`
 - **Estrito**: vinculação interna `prev`/`mac`. Editar, deletar, duplicar, reordenar ou inserir qualquer linha quebra a cadeia e a verificação reporta o arquivo + linha + motivo exatos. A cadeia avança somente após uma escrita durável, então um append falho nunca deixa lacuna.
 - **Gênese suave**: a rotação sobrescreve `<name>.1.jsonl`, então após duas rotações a cabeça sobrevivente legitimamente continua uma história perdida. Isso é indistinguível de um arquivo arquivado deletado e reporta `fromGenesis:false` (WARN da CLI) em vez de falhar. Arquive `runner/audit/` para restaurar cobertura gênese completa.
 - **Nota de upgrade**: um `audit.jsonl` legado sem cadeia (pré-v0.4.0) falha na verificação quando o encadeamento é ligado — delete-o ou rotacione-o uma vez no upgrade.
+
+## Adendo v0.5.0 — quórum, modo shift, cartridges, diretório
+
+- **Gate de quórum 2-of-2** (`runner/quorum-gate.mjs`): trabalho destrutivo exige consenso Architect + Sentinel (PASS/FAIL/TIMEOUT); padrões de caminho destrutivo (`.truncador/`, segredos, auth) são rejeitados a seco para auto-aprovação.
+- **Resgate cloud progressivo**: passos locais com falha eskalam Tier 1 local → Tier 2 nuvem (apenas payloads redigidos) → Tier 3 humano; nunca retry silencioso.
+- **Modo de shift VRAM adaptativo** (`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`): hot-swap Workhorse ↔ Architect entre nós sob pressão de VRAM; ledger de sessão 0600, teto de 2.400 tokens e circuit breaker incluídos.
+- **Skill Cartridges assinadas** (`runner/cartridge-loader.mjs`): `truncador-pack.json` só carrega após verificação Ed25519; instruções não confiáveis neutralizadas pelo `fence.js`, chaves executáveis rejeitadas a seco.
+- **Pins TOFU persistentes + auto-ducking do Discord + cockpit Web**: `known-peers.json` (0600) sobrevive a reinícios; volumes de mídia abaixam automaticamente durante a voz; o cockpit `/deck` somente leitura tem gate loopback e zero segredos.
 
 ## Adendo v0.4.5 — voz, leases & memória imune
 
@@ -79,5 +100,14 @@ Dez gates automatizados impõem as restrições duras; os relevantes para segura
 
 1. **Truncamento de cauda é indetectável sem uma âncora externa.** Um atacante com acesso de escrita pode descartar as últimas linhas e não carimbar nada — a cadeia ainda verifica até a nova cauda. `npm run audit:logs` imprime o mac da cabeça; registre-o fora da máquina (ou publique `audit.jsonl` somente leitura / fora do host) para detectar truncamento.
 2. **A chave da cadeia vive no mesmo host que o log.** Um atacante em nível de root pode ler ambos e re-assinar uma história forjada. A cadeia eleva a barra para adulteração casual e fornece evidência forense; não é um sistema de atestação remota.
-3. **Pins TOFU são voláteis.** Eles são limpos no reinício do runner, então uma troca de chave que acontece inteiramente dentro de uma única janela de uptime após um reinício é aceita como first-seen. Combine com verificações de fingerprint fora de banda para frotas de alta confiança.
+3. **Pins TOFU compartilham o domínio de confiança do host.** Desde v0.5.0 os pins persistem entre reinícios, mas o arquivo de pins vive na mesma máquina: um atacante de nível root pode lê-lo e substituí-lo. Combine com verificações de fingerprint fora de banda para frotas de alta confiança.
 4. **Logs legados falham uma vez.** Ao fazer upgrade de pré-v0.4.0: delete ou rotacione o `audit.jsonl` existente sem cadeia antes de confiar nos resultados da verificação.
+
+## Reportar uma vulnerabilidade
+
+Não abra **nenhuma** issue pública para problemas de segurança. Reporte por um destes canais:
+
+- ✉️ E-mail para **marijuanjii@gmail.com** (preferido — PGP sob solicitação), ou
+- 🐙 GitHub **Private Vulnerability Reporting** na aba Security do repositório.
+
+Inclua passos de reprodução, versão afetada (rodapé do popup ou `package.json`) e uma avaliação de impacto. Confirmação esperada em até 72 h; correções chegam gateadas por auditoria com o próximo patch — com crédito, a menos que você prefira anonimato.

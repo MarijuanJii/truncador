@@ -52,14 +52,17 @@ Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新�
 
 ### 六角色互動圖
 
-```diff
-@@ Architect (規劃) → Scout (程式碼之眼) → Workhorse (執行) → Verifier (雙軸 QA) @@
-+ [!STEP_CONFIG] 拆解工作 · repo/AST 地圖 · 單步 diff · Severity × Intent 評審
-@@ Verifier → Sentinel：裁決進、憑證出——確定性閘道，絕非提示詞 @@
-+ PASS / FAIL 憑證 ≤180 tok · ISO-8601 打點 · X/X DAG 屏障 · 出口前去識別化
-@@ Observer (眼) ⇄ truncador-runner (手)：UI 自我測試迴圈 @@
-+ content.js DOM 地圖 + 📸 Snap Tab → 可插拔 reload / click / type 驅動 → Sentinel 比對雙圖
-! Soft-Skip Gate：預期的 UI harness 錯誤 → SKIPPED 步驟 + [!TEST_WALKTHROUGH] 清單（不燒回合）
+```mermaid
+flowchart LR
+  A["<b>Architect</b><br/><i>規劃</i>"] -->|"[!STEP_CONFIG]"| S["<b>Scout</b><br/><i>程式碼之眼</i>"]
+  S -->|"repo/AST 地圖"| W["<b>Workhorse</b><br/><i>執行</i>"]
+  W -->|"diff"| V["<b>Verifier</b><br/><i>雙軸 QA</i>"]
+  V -->|"裁決"| G["<b>Sentinel</b><br/><i>確定性閘道 · X/X DAG 屏障</i>"]
+  G -->|"PASS / FAIL 憑證 ≤180 tok"| A
+  O["<b>Observer</b><br/><i>DOM 地圖 + 📸 Snap Tab</i>"] -->|"UI diff"| G
+  H["<b>Hands</b><br/><i>可插拔 reload / click / type 驅動</i>"] -->|"DOM 狀態"| O
+  W -.->|"UI 步驟"| H
+  H -.->|"Soft-Skip Gate → [!TEST_WALKTHROUGH]"| G
 ```
 
 ### 手 + 眼：自動 UI 自我測試
@@ -143,15 +146,15 @@ Simple 模式只有一個畫面：**Target AI**、**Checkpoint Depth**、**Proje
 
 沒有中央伺服器、沒有帳號、沒有雲端中介——一個「工作室」只是用邀請權杖加入某台主機註冊表的朋友們的機器：
 
-```
-   you (host rig)                        peer rigs (invite-joined)
-  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
-  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
-  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
-  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
-  └────────────────────┘  + SSE events  └──────────────────────────┘
-        every request signed · every node Ed25519 TOFU-pinned ·
-        every audit line chained — history is tamper-evident, not trusted
+```mermaid
+flowchart LR
+  subgraph Host["<b>你（主機 rig）</b>"]
+    H1["<b>Architect + Sentinel</b><br/><i>/nodes 註冊表 · 雜湊鏈稽核</i>"]
+  end
+  subgraph Peers["<b>對等 rig（邀請加入）</b>"]
+    P1["<b>Workhorse</b> <i>(12GB 本地 LLM)</i><br/><b>Verifier · Observer · Scout</b> <i>(備用 GPU 機器)</i>"]
+  end
+  Host <-->|"ZK handshake · HMAC 簽章 POST /nodes<br/><i>SSE 事件 · Ed25519 TOFU 釘定 · 防篡改鏈</i>"| Peers
 ```
 
 熱插拔手冊（工作階段中途換入/換出朋友的機器而不遺失角色覆蓋）：[RECIPES.md](RECIPES.zh-TW.md) § Hot-Swap Cluster。

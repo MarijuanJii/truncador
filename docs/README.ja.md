@@ -61,14 +61,17 @@ Truncador はコンテキスト窓の死を生き延びます。進行中のプ�
 
 ### 6 ロールの相互作用マップ
 
-```diff
-@@ Architect(計画)→ Scout(コードの目)→ Workhorse(実行)→ Verifier(2 軸 QA)@@
-+ [!STEP_CONFIG] で仕事を分割 · repo/AST マップ · ステップごとの diff · Severity × Intent レビュー
-@@ Verifier → Sentinel: 判定が入り、領収書が出る — 決定論的ゲート、prompting 绝不是 @@
-+ PASS / FAIL 領収書 ≤180 tok · ISO-8601 スタンプ · X/X DAG バリア · 出力前に秘匿化
-@@ Observer(目)⇄ truncador-runner(手): UI 自己テスト ループ @@
-+ content.js の DOM マップ + 📸 Snap Tab → プラガブルな reload / click / type ドライバー → Sentinel が両マップを比較
-! Soft-Skip ゲート: 予期しない UI ハーネス エラー → ステップ SKIPPED + [!TEST_WALKTHROUGH] チェックリスト(ターンを燃やさない)
+```mermaid
+flowchart LR
+  A["<b>Architect</b><br/><i>計画</i>"] -->|"[!STEP_CONFIG]"| S["<b>Scout</b><br/><i>コードの目</i>"]
+  S -->|"repo/AST マップ"| W["<b>Workhorse</b><br/><i>実行</i>"]
+  W -->|"diff"| V["<b>Verifier</b><br/><i>2 軸 QA</i>"]
+  V -->|"判定"| G["<b>Sentinel</b><br/><i>決定論的ゲート · X/X DAG バリア</i>"]
+  G -->|"PASS / FAIL 領収書 ≤180 tok"| A
+  O["<b>Observer</b><br/><i>DOM マップ + 📸 Snap Tab</i>"] -->|"UI diff"| G
+  H["<b>Hands</b><br/><i>プラガブルな reload / click / type ドライバー</i>"] -->|"DOM 状態"| O
+  W -.->|"UI ステップ"| H
+  H -.->|"Soft-Skip Gate → [!TEST_WALKTHROUGH]"| G
 ```
 
 ### 手 + 目: 自動 UI セルフテスト
@@ -152,15 +155,15 @@ Simple モードは 1 画面です: **Target AI**、**Checkpoint Depth**、**Pro
 
 中央サーバーなし、アカウントなし、クラウド仲介なし — 「スタジオ」とは招待トークンでホストのレジストリに加わる友人のマシンのことだけ:
 
-```
-   you (host rig)                        peer rigs (invite-joined)
-  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
-  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
-  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
-  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
-  └────────────────────┘  + SSE events  └──────────────────────────┘
-        every request signed · every node Ed25519 TOFU-pinned ·
-        every audit line chained — history is tamper-evident, not trusted
+```mermaid
+flowchart LR
+  subgraph Host["<b>あなた（ホスト rig）</b>"]
+    H1["<b>Architect + Sentinel</b><br/><i>/nodes レジストリ · ハッシュチェーン監査</i>"]
+  end
+  subgraph Peers["<b>ピア rig（招待参加）</b>"]
+    P1["<b>Workhorse</b> <i>(12GB ローカル LLM)</i><br/><b>Verifier · Observer · Scout</b> <i>(余剰 GPU 機)</i>"]
+  end
+  Host <-->|"ZK handshake · HMAC 署名 POST /nodes<br/><i>SSE イベント · Ed25519 TOFU ピニング · 改ざん検知チェーン</i>"| Peers
 ```
 
 ホットスワップマニュアル(セッション途中で友人のマシンを入れ替えてもロール上書きを失わない): [RECIPES.md](RECIPES.ja.md) § Hot-Swap Cluster。

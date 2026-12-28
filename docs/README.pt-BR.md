@@ -52,14 +52,17 @@ Toda sessão abre com o **handshake de prontidão pré-voo em 3 etapas**: auto-s
 
 ### Mapa de interação dos 6 papéis
 
-```diff
-@@ Architect (planejamento) → Scout (olhos do código) → Workhorse (execução) → Verifier (QA de dois eixos) @@
-+ [!STEP_CONFIG] divide o trabalho · mapa repo/AST · diff por passo · revisão Severity × Intent
-@@ Verifier → Sentinel: vereditos entra, recibos sai — gate determinístico, nunca um prompt @@
-+ recibos PASS / FAIL ≤180 tok · carimbados ISO-8601 · barreira DAG X/X · redação antes da saída
-@@ Observer (olhos) ⇄ truncador-runner (mãos): loop de auto-teste de UI @@
-+ mapa DOM do content.js + 📸 Snap Tab → drivers plugáveis de reload / click / type → Sentinel compara os dois mapas
-! Gate Soft-Skip: erros inesperados do harness de UI → passo SKIPPED + checklist [!TEST_WALKTHROUGH] (não queima turnos)
+```mermaid
+flowchart LR
+  A["<b>Architect</b><br/><i>planejamento</i>"] -->|"[!STEP_CONFIG]"| S["<b>Scout</b><br/><i>olhos do código</i>"]
+  S -->|"mapa repo/AST"| W["<b>Workhorse</b><br/><i>execução</i>"]
+  W -->|"diff"| V["<b>Verifier</b><br/><i>QA de dois eixos</i>"]
+  V -->|"vereditos"| G["<b>Sentinel</b><br/><i>gate determinístico · barreira DAG X/X</i>"]
+  G -->|"recibos PASS / FAIL ≤180 tok"| A
+  O["<b>Observer</b><br/><i>mapa DOM + 📸 Snap Tab</i>"] -->|"UI diff"| G
+  H["<b>Hands</b><br/><i>drivers plugáveis de reload / click / type</i>"] -->|"estado do DOM"| O
+  W -.->|"passos de UI"| H
+  H -.->|"Gate Soft-Skip → [!TEST_WALKTHROUGH]"| G
 ```
 
 ### Mãos + olhos: auto-teste de UI automático
@@ -143,15 +146,15 @@ O prefixo de comando é configurável: `[!` canônico, `::` e `@trunc:` aceitos.
 
 Sem servidor central, sem contas, sem intermediários na nuvem — um "estúdio" são apenas as máquinas dos seus amigos entrando no registro do host com um token de convite:
 
-```
-   you (host rig)                        peer rigs (invite-joined)
-  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
-  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
-  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
-  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
-  └────────────────────┘  + SSE events  └──────────────────────────┘
-        every request signed · every node Ed25519 TOFU-pinned ·
-        every audit line chained — history is tamper-evident, not trusted
+```mermaid
+flowchart LR
+  subgraph Host["<b>Você (rig anfitrião)</b>"]
+    H1["<b>Architect + Sentinel</b><br/><i>registro /nodes · auditoria em cadeia de hashes</i>"]
+  end
+  subgraph Peers["<b>Rigs pares (por convite)</b>"]
+    P1["<b>Workhorse</b> <i>(LLM local de 12GB)</i><br/><b>Verifier · Observer · Scout</b> <i>(GPU reserva)</i>"]
+  end
+  Host <-->|"handshake ZK · POST /nodes assinado com HMAC<br/><i>eventos SSE · Ed25519 fixado TOFU · cadeia à prova de adulteração</i>"| Peers
 ```
 
 Manual de hot-swap (trocar máquinas de amigos no meio da sessão sem perder overrides de papel): [RECIPES.md](RECIPES.pt-BR.md) § Hot-Swap Cluster.

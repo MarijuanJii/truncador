@@ -52,14 +52,17 @@ Truncador는 컨텍스트 창의 죽음을 살아남습니다. 진행 중인 프
 
 ### 6역할 상호작용 맵
 
-```diff
-@@ Architect(계획)→ Scout(코드 눈)→ Workhorse(실행)→ Verifier(2축 QA)@@
-+ [!STEP_CONFIG]로 작업 분할 · repo/AST 맵 · 스텝별 diff · Severity × Intent 리뷰
-@@ Verifier → Sentinel: 판정 인입, 영수증 방출 — 결정론적 게이트, 절대 프롬프트 아님 @@
-+ PASS / FAIL 영수증 ≤180 tok · ISO-8601 스탬프 · X/X DAG 배리어 · 출력 전 마스킹
-@@ Observer(눈)⇄ truncador-runner(손): UI 자기 테스트 루프 @@
-+ content.js DOM 맵 + 📸 Snap Tab → 플러거블 reload / click / type 드라이버 → Sentinel이 양쪽 맵 비교
-! Soft-Skip 게이트: 예상치 못한 UI 하네스 오류 → 스텝 SKIPPED + [!TEST_WALKTHROUGH] 체크리스트(턴을 태우지 않음)
+```mermaid
+flowchart LR
+  A["<b>Architect</b><br/><i>계획</i>"] -->|"[!STEP_CONFIG]"| S["<b>Scout</b><br/><i>코드 눈</i>"]
+  S -->|"repo/AST 맵"| W["<b>Workhorse</b><br/><i>실행</i>"]
+  W -->|"diff"| V["<b>Verifier</b><br/><i>2축 QA</i>"]
+  V -->|"판정"| G["<b>Sentinel</b><br/><i>결정론적 게이트 · X/X DAG 배리어</i>"]
+  G -->|"PASS / FAIL 영수증 ≤180 tok"| A
+  O["<b>Observer</b><br/><i>DOM 맵 + 📸 Snap Tab</i>"] -->|"UI diff"| G
+  H["<b>Hands</b><br/><i>플러거블 reload / click / type 드라이버</i>"] -->|"DOM 상태"| O
+  W -.->|"UI 스텝"| H
+  H -.->|"Soft-Skip Gate → [!TEST_WALKTHROUGH]"| G
 ```
 
 ### 손 + 눈: 자동 UI 자체 테스트
@@ -143,15 +146,15 @@ Simple 모드는 하나의 화면입니다: **Target AI**, **Checkpoint Depth**,
 
 중앙 서버 없음, 계정 없음, 클라우드 중개자 없음 — "스튜디오"란 초대 토큰으로 호스트 레지스트리에 참여하는 친구들의 머신들일 뿐이다:
 
-```
-   you (host rig)                        peer rigs (invite-joined)
-  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
-  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
-  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
-  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
-  └────────────────────┘  + SSE events  └──────────────────────────┘
-        every request signed · every node Ed25519 TOFU-pinned ·
-        every audit line chained — history is tamper-evident, not trusted
+```mermaid
+flowchart LR
+  subgraph Host["<b>당신 (호스트 레그)</b>"]
+    H1["<b>Architect + Sentinel</b><br/><i>/nodes 레지스트리 · 해시 체인 감사</i>"]
+  end
+  subgraph Peers["<b>피어 레그 (초대 참여)</b>"]
+    P1["<b>Workhorse</b> <i>(12GB 로컬 LLM)</i><br/><b>Verifier · Observer · Scout</b> <i>(여분 GPU 머신)</i>"]
+  end
+  Host <-->|"ZK handshake · HMAC 서명 POST /nodes<br/><i>SSE 이벤트 · Ed25519 TOFU 고정 · 위조 방지 체인</i>"| Peers
 ```
 
 핫스왑 매뉴얼(세션 중 친구 머신을 교체해도 역할 오버라이드 손실 없음): [RECIPES.md](RECIPES.ko.md) § Hot-Swap Cluster.

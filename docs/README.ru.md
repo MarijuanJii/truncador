@@ -61,14 +61,17 @@ Truncador переживает смерть контекстных окон. О�
 
 ### Карта взаимодействия 6 ролей
 
-```diff
-@@ Architect (планирование) → Scout (глаза кода) → Workhorse (исполняет) → Verifier (QA двух осей) @@
-+ [!STEP_CONFIG] делит работу · карта repo/AST · diff за шаг · ревью Severity × Intent
-@@ Verifier → Sentinel: вердикты входят, квитанции выходят — детерминированный гейт, никогда prompting @@
-+ Квитанции PASS / FAIL ≤180 tok · штамп ISO-8601 · DAG-барьер X/X · редактирование перед выходом
-@@ Observer (глаза) ⇄ truncador-runner (руки): цикл автотестов UI @@
-+ DOM-карта content.js + 📸 Snap Tab → pluggable драйверы reload / click / type → Sentinel сравнивает обе карты
-! Soft-Skip Gate: непредвиденные ошибки UI-harness → шаги SKIPPED + чеклист [!TEST_WALKTHROUGH] (не жжёт ходы)
+```mermaid
+flowchart LR
+  A["<b>Architect</b><br/><i>план</i>"] -->|"[!STEP_CONFIG]"| S["<b>Scout</b><br/><i>глаза кода</i>"]
+  S -->|"карта repo/AST"| W["<b>Workhorse</b><br/><i>исполняет</i>"]
+  W -->|"diff"| V["<b>Verifier</b><br/><i>QA двух осей</i>"]
+  V -->|"вердикты"| G["<b>Sentinel</b><br/><i>детерминированный гейт · DAG-барьер X/X</i>"]
+  G -->|"квитанции PASS / FAIL ≤180 tok"| A
+  O["<b>Observer</b><br/><i>DOM-карта + 📸 Snap Tab</i>"] -->|"UI-diff"| G
+  H["<b>Hands</b><br/><i>pluggable драйверы reload / click / type</i>"] -->|"состояние DOM"| O
+  W -.->|"UI-шаги"| H
+  H -.->|"Soft-Skip Gate → [!TEST_WALKTHROUGH]"| G
 ```
 
 ### Руки + глаза: автоматическое самотестирование UI
@@ -155,15 +158,15 @@ Simple mode — это один экран: **Target AI**, **Checkpoint Depth**,
 
 Никакого центрального сервера, никаких аккаунтов, никаких облачных посредников — «студия» это просто машины ваших друзей, присоединившиеся к реестру хоста по пригласительному токену:
 
-```
-   you (host rig)                        peer rigs (invite-joined)
-  ┌────────────────────┐  ZK handshake  ┌──────────────────────────┐
-  │ Architect + Sentinel│◀─────────────▶│ Workhorse (12GB local LLM)│
-  │ /nodes registry     │  HMAC-signed   │ Verifier · Observer      │
-  │ hash-chained audit  │  POST /nodes   │ Scout (spare GPU box)    │
-  └────────────────────┘  + SSE events  └──────────────────────────┘
-        every request signed · every node Ed25519 TOFU-pinned ·
-        every audit line chained — history is tamper-evident, not trusted
+```mermaid
+flowchart LR
+  subgraph Host["<b>Вы (host-риг)</b>"]
+    H1["<b>Architect + Sentinel</b><br/><i>реестр /nodes · аудит с хеш-цепочкой</i>"]
+  end
+  subgraph Peers["<b>Пир-риги (по инвайтам)</b>"]
+    P1["<b>Workhorse</b> <i>(локальная LLM на 12GB)</i><br/><b>Verifier · Observer · Scout</b> <i>(запасной GPU)</i>"]
+  end
+  Host <-->|"ZK handshake · HMAC-подписанный POST /nodes<br/><i>SSE-события · Ed25519 TOFU-pinned · цепочка с доказательством подделки</i>"| Peers
 ```
 
 Руководство по hot-swap (подмена машин друзей посреди сессии без потери оверрайдов ролей): [RECIPES.md](RECIPES.ru.md) § Hot-Swap Cluster.

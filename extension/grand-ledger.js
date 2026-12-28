@@ -96,7 +96,14 @@
 
   async function loadTree() {
     const all = await D.getJson(CHECKPOINTS_KEY, []);
-    return mergeHierarchy(Array.isArray(all) ? all : []);
+    const list = Array.isArray(all) ? all : [];
+    // Active-project scope: when a Checkpoints project pill is selected (not All
+    // Projects), Merge All Checkpoints folds only that project. Pill labels use
+    // popup-checkpoints' "(none)" bucket for blank projects, so match on that.
+    const active = globalThis.TruncadorCheckpoints && globalThis.TruncadorCheckpoints.getActiveProject
+      ? globalThis.TruncadorCheckpoints.getActiveProject() : null;
+    if (!active) return mergeHierarchy(list);
+    return mergeHierarchy(list.filter((c) => (String((c && c.project) || "").trim() || "(none)") === active));
   }
 
   function init(deps) {

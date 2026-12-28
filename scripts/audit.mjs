@@ -15,8 +15,9 @@
  *   3. All ten locale bundles keep identical key sets, {{var}} parity,
  *      byte-identical [!DIRECTIVE] tokens and non-empty values vs English.
  *   4. Dual-icon wiring: bracket-slice.svg (toolbar/sidebar, via generated
- *      16/32/48/128 PNGs) + triad.svg (PWA /arena & /deck hero badge) exist,
- *      every manifest icon path resolves on disk, sentinel-shield.svg is gone.
+ *      16/32/48/128 PNGs) + triad.svg (PWA /arena & /deck hero badge) +
+ *      logo-t.svg (slashed-T README banner) exist, every manifest icon path
+ *      resolves on disk, sentinel-shield.svg is gone.
  *   5. Hint-key coverage: every <button>/<select> in popup.html carries a
  *      non-empty data-hint-key, and every "hint.*" key referenced from the
  *      extension HTML/JS exists in ALL TEN locale bundles.
@@ -34,11 +35,13 @@
  *      wildcards (<all_urls>, scheme://host-star) only allowed under optional_host_permissions.
  *  11. Store description: manifest "description" (literal, or __MSG_...__ resolved
  *      across all ten locale bundles) stays within the Chrome Web Store's 132-char cap.
+ *  12. Privacy: no personal /home/ paths in shipped extension files (locales, JS,
+ *      HTML, CSS); test fixtures legitimately keep them and stay out of scope.
  * Exits non-zero on any violation.
  */
 
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { join, relative, sep, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
@@ -133,7 +136,7 @@ ok(`${LANGS.length} locale bundles in parity (${enKeys.size} keys each: vars, di
 
 // --- 4. Dual-icon wiring -----------------------------------------------------------
 const ICONS = join(EXT, "icons");
-for (const icon of ["bracket-slice.svg", "triad.svg",
+for (const icon of ["bracket-slice.svg", "triad.svg", "logo-t.svg",
   "icon16.png", "icon32.png", "icon48.png", "icon128.png"]) {
   if (!existsSync(join(ICONS, icon))) fail(`icons/${icon} is missing`);
 }
@@ -203,7 +206,7 @@ for (const d of drifts) {
 }
 if (!drifts.length) {
   const pkgVer = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
-  ok(`version lockstep: all 5 versioned files carry v${pkgVer}`);
+  ok(`version lockstep: all 6 versioned files carry v${pkgVer}`);
 }
 
 // --- 8. No shell escape hatches in runner/ or scripts/ ---------------------------------
@@ -274,6 +277,22 @@ if (!descViolations) {
   ok(`store description within the ${DESC_CAP}-char Chrome Web Store cap (${detail})`);
 }
 
+// --- 12. Privacy: no personal home-dir paths in shipped extension files ----------------
+// redactor.js is exempt: its home-dir anonymizer pattern (/(\/home\/)(?!Guest\/)…/)
+// must contain the literal to strip real usernames before anything is saved.
+const PRIVACY_EXEMPT = new Set(["redactor.js"]);
+let privacyViolations = 0;
+for (const file of walk(EXT).filter((f) => /\.(js|json|html|css)$/.test(f))) {
+  if (PRIVACY_EXEMPT.has(basename(file))) continue;
+  readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+    if (line.includes("/home/")) {
+      privacyViolations++;
+      fail(`${relative(ROOT, file)} (line ${i + 1}): personal home path — use a /workspace placeholder`);
+    }
+  });
+}
+if (!privacyViolations) ok("no /home/ personal paths in extension locales, JS, HTML or CSS");
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks, store-description cap.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks, store-description cap, privacy paths.");

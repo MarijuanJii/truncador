@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Truncador — atomic release version bumper (scripts/bump-version.mjs)
- * v0.3.0-dev Pass 2: validates a SemVer target and updates all five
+ * v0.3.0-dev Pass 2: validates a SemVer target and updates all six
  * versioned files in lockstep — package.json, extension/manifest.json,
- * extension/popup.js, extension/protocol.js and runner/truncador-runner.mjs.
+ * extension/popup.js, extension/protocol.js, runner/truncador-runner.mjs and
+ * the popup.html version badge (v0.6.0-dev).
  * scripts/audit.mjs re-checks the same lockstep on every release (it imports
  * findVersionDrift from here) so any drift fails the audit immediately.
  * Usage: npm run bump -- 0.3.1   |   node scripts/bump-version.mjs 0.3.1-dev
@@ -16,13 +17,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const SEMVER_RE = /^\d+\.\d+\.\d+(-[a-z0-9.-]+)?$/;
 
-/** The five files that must always carry the identical version string. */
+/** The six files that must always carry the identical version string. */
 export const VERSIONED_FILES = [
   { file: "package.json", pattern: /("version"\s*:\s*")([^"]+)(")/ },
   { file: "extension/manifest.json", pattern: /("version"\s*:\s*")([^"]+)(")/ },
   { file: "extension/popup.js", pattern: /(version:\s*")([^"]+)(")/ },
   { file: "extension/protocol.js", pattern: /(const VERSION = ")([^"]+)(")/ },
   { file: "runner/truncador-runner.mjs", pattern: /(RUNNER_VERSION = ")([^"]+)(")/ },
+  { file: "extension/popup.html", pattern: /(<span class="version version-badge">v)([^<]+)(<\/span>)/ },
 ];
 
 /** True for a valid SemVer target like "0.3.0" or "0.3.1-dev". */

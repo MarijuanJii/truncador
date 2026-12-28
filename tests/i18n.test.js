@@ -57,11 +57,11 @@ test("SUPPORTED_LANGS lists exactly the ten shipped languages", () => {
   for (const l of LANGS) assert.ok(existsSync(join(LOCALES, `${l}.json`)), `locales/${l}.json missing`);
 });
 
-test("every bundle has the exact 395-key English key set", () => {
-  assert.equal(enKeys.length, 395); // 376 through v0.4.4 + 14 voice/ledger UI keys + 5 hint keys (v0.4.5 Pass 1)
+test("every bundle has the exact 398-key English key set", () => {
+  assert.equal(enKeys.length, 398); // 376 through v0.4.4 + 14 voice/ledger UI keys + 5 hint keys (v0.4.5 Pass 1) − lab.gridNote stub + deck/cockpit & ledger-note keys (v0.6.0-dev)
   for (const l of LANGS) {
     const keys = Object.keys(load(l));
-    assert.equal(keys.length, 395, `${l} has ${keys.length} keys`);
+    assert.equal(keys.length, 398, `${l} has ${keys.length} keys`);
     assert.deepEqual([...keys].sort(), [...enKeys].sort(), `${l} key set differs from en`);
   }
 });

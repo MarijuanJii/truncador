@@ -1,12 +1,12 @@
 /**
- * Truncador — checkpoint surface + bridge/lab panels (popup-checkpoints.js)
+ * Truncador — checkpoint surface + bridge panel (popup-checkpoints.js)
  *
  * Zero-dependency popup module (browser global + Node export). Owns the
  * Checkpoints drawer panel: quick capture, project-grouped pills with a sort
  * toggle (Newest / Project A-Z / Pinned), 📸 Snap Tab, Deep Save vs Compact
- * Send (≤180 tokens), and the saved-checkpoint list — plus the Bridge and Lab
- * panels moved out of popup-pro.js. DOM via createElement/textContent only;
- * all persisted/copied data goes through TruncadorRedactor first. */
+ * Send (≤180 tokens), and the saved-checkpoint list — plus the Bridge panel
+ * moved out of popup-pro.js (the Deck tab lives in popup-deck.js). DOM via
+ * createElement/textContent only; all persisted data goes through TruncadorRedactor. */
 
 "use strict";
 
@@ -18,7 +18,6 @@
   const SORT_MODES = ["newest", "project", "pinned"];
 
   let D = null; // deps injected by popup.js: $, on, el, t, setStatus, copyText, getJson, store, SETTINGS_KEY
-  const P = () => globalThis.TruncadorProtocol;
   const PF = () => globalThis.TruncadorProfiles; // Pass 3: profiles + annotated slice UI
   const $ = (id) => document.getElementById(id);
 
@@ -27,13 +26,6 @@
     Object.assign(s, patch);
     await D.store.set({ [D.SETTINGS_KEY]: s });
     return s;
-  };
-
-  const patchDirectives = async (fn) => {
-    const s = await D.getJson(D.SETTINGS_KEY, {});
-    const d = s.directives || {};
-    fn(d);
-    await saveSettings({ directives: d });
   };
 
   // --- Pure helpers (unit-tested in Node; no DOM/redactor access) ----------------
@@ -281,31 +273,6 @@
     $("bridge-sendnow").checked = Boolean(inject.sendNow);
   }
 
-  // --- Lab panel: [!CADENCE:] Working Style Card (moved from popup-pro.js) --------------
-
-  function updateCadenceCount() {
-    $("cadence-count").textContent = `${P().countTokens($("cadence-card").value)} / ${P().CADENCE_MAX_TOKENS}`;
-  }
-
-  function wireLab() {
-    D.on("cadence-card", "input", updateCadenceCount);
-    D.on("cadence-save", "click", async () => {
-      const card = P().clampCadence($("cadence-card").value);
-      await patchDirectives((d) => { d.cadence = { enabled: $("cadence-enable").checked, card }; });
-      $("cadence-card").value = card;
-      updateCadenceCount();
-      D.setStatus($("cadence-status"), D.t("lab.cadenceSaved", { tokens: P().countTokens(card) }));
-    });
-  }
-
-  async function loadLab() {
-    const s = await D.getJson(D.SETTINGS_KEY, {});
-    const cad = (s.directives || {}).cadence || {};
-    $("cadence-enable").checked = Boolean(cad.enabled);
-    $("cadence-card").value = cad.card || "";
-    updateCadenceCount();
-  }
-
   // --- Init --------------------------------------------------------------------------------
 
   globalThis.TruncadorCheckpoints = {
@@ -317,6 +284,8 @@
       const all = await D.getJson(CHECKPOINTS_KEY, []);
       return all.find((c) => c.id === selectedCheckpointId) || sortCheckpoints(all, "newest")[0] || null;
     },
+    /** Active project pill filter (null = All Projects); read by grand-ledger.js. */
+    getActiveProject: () => activeProject,
     reset() {
       selectedCheckpointId = null; activeProject = null;
       searchQuery = "";
@@ -331,8 +300,7 @@
       PF().ensureChrome(); // insert cp-note input + filter strip + profile card once
       wireList(); wireSnapTab();
       wireQuickCapture(); wireBridge();
-      wireLab();
-      loadBridge(); loadLab();
+      loadBridge();
     },
   };
 

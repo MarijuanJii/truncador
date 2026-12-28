@@ -196,7 +196,7 @@
   // --- Handoff payload building -------------------------------------------------------------
 
   function buildGlobalSection(profile) {
-    if (!profile) return "## Global Profile\n(no profile saved)";
+    if (!profile) return "## Global Profile\n" + t("ledger.noProfile");
     const lines = ["## Global Profile"];
     for (const [key, label] of [["os", "OS"], ["shell", "Shell"], ["hardware", "Hardware"], ["aiStack", "AI stack"]]) {
       if (profile[key]) lines.push(`- ${label}: ${profile[key]}`);
@@ -209,7 +209,7 @@
   }
 
   function buildCapturePrompt(cp) {
-    if (!cp) return "## Checkpoint\n(no checkpoint saved yet)";
+    if (!cp) return "## Checkpoint\n" + t("ledger.noCheckpoints");
     const lines = [`## Checkpoint: ${cp.name} (${depthLabel(cp.depth || "standard")})`];
     for (const [field, mark] of [["added", "+"], ["changed", "~"], ["gotchas", "!"]]) {
       if (!cp[field]) continue;

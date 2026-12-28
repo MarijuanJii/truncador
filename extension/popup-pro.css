@@ -152,7 +152,7 @@ body.halted .halted-badge { animation: halted-pulse 1.2s ease-in-out infinite; }
 .cp-pin.pinned { border-color: #f9ab00; }
 .cp-pin:hover { border-color: var(--accent); }
 
-.snap-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.snap-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 8px; }
 .snap-row button { flex: 1; }
 
 /* --- Hardware Auto-Configure presets ----------------------------------------- */

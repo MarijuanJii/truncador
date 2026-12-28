@@ -2,8 +2,8 @@
  * Truncador — Simple/Pro mode UI + Pro drawer (popup-pro.js)
  *
  * Zero-dependency popup extension. Owns: mode switch, dismissible badge note,
- * 📌 Dock pin, 4-tab Pro drawer shell (Checkpoints/Bridge/Lab panels are wired
- * by popup-checkpoints.js), STEP_CONFIG axes + locks, Critic stances, Roadmap,
+ * 📌 Dock pin, 4-tab Pro drawer shell (Checkpoints/Bridge panels wired by
+ * popup-checkpoints.js, Deck panel by popup-deck.js), STEP_CONFIG axes + locks, Critic stances, Roadmap,
  * hardware presets, [!AUTO_DECIDE] + ⚡ chip, Preview drawer. popup.js injects
  * helpers via init(deps); DOM via createElement/textContent — never innerHTML.
  */
@@ -274,7 +274,8 @@
       wireSimple(); wirePreviewHandlers();
       wireDrawerTabs(); wirePresets();
       wireHardware(); wireAutoDecide();
-      if (globalThis.TruncadorCheckpoints) globalThis.TruncadorCheckpoints.init(deps); // checkpoints + bridge + lab panels
+      if (globalThis.TruncadorCheckpoints) globalThis.TruncadorCheckpoints.init(deps); // checkpoints + bridge panels
+      if (globalThis.TruncadorDeck) globalThis.TruncadorDeck.init(deps); // Deck tab: Working Style Card + /deck cockpit
       if (globalThis.TruncadorGrandLedger) globalThis.TruncadorGrandLedger.init(deps); // 👑 Grand Ledger merge/copy
       if (globalThis.TruncadorPopupVoice) globalThis.TruncadorPopupVoice.init(deps); // 🔊/⏹/🎤 voice co-director buttons
       D.on("mode-simple", "click", () => { applyMode("simple"); saveSettings({ mode: "simple" }); });

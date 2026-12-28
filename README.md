@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
+  <img src="extension/icons/logo-t.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
 > 🌐 **English** · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Português (Brasil)](docs/README.pt-BR.md)

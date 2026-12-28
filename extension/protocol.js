@@ -31,7 +31,6 @@
     { name: "AUTO_DECIDE", colon: true },
     { name: "THINKING", colon: true },
   ];
-
   const STEP_AXES = ["persona", "mod", "depth"];
 
   // Closed enums for the STEP_CONFIG axes; values match case/separator-insensitively.
@@ -342,6 +341,7 @@
     THINKING_LEVELS,
     formatThinking,
     parseThinkingLevel,
+    primer: () => (globalThis.TruncadorPrimer ? globalThis.TruncadorPrimer.build() : ""),
   };
 
   global.TruncadorProtocol = api;

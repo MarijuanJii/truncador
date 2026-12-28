@@ -32,6 +32,8 @@
  *      unsafe-inline/eval/hashes, and connect-src keeps the loopback runner reachable.
  *  10. Host permissions: required host_permissions are exact sites — host-part
  *      wildcards (<all_urls>, scheme://host-star) only allowed under optional_host_permissions.
+ *  11. Store description: manifest "description" (literal, or __MSG_...__ resolved
+ *      across all ten locale bundles) stays within the Chrome Web Store's 132-char cap.
  * Exits non-zero on any violation.
  */
 
@@ -252,6 +254,26 @@ for (const p of manifest.host_permissions || []) {
 }
 if (!hostViolations) ok("required host_permissions are exact sites; wildcards live in optional_host_permissions only");
 
+// --- 11. Store description fits the Chrome Web Store 132-char cap -------------------
+const DESC_CAP = 132;
+const descRaw = String(manifest.description ?? "");
+const msgRef = /^__MSG_(\w+)__$/.exec(descRaw);
+const descTexts = msgRef
+  ? LANGS.map((lang) => [lang, at(bundles.get(lang), msgRef[1])])
+  : [["manifest", descRaw]];
+let descViolations = 0;
+for (const [where, text] of descTexts) {
+  const len = String(text ?? "").length;
+  if (!len || len > DESC_CAP) {
+    descViolations++;
+    fail(`store description (${where}) is ${len} chars — Chrome Web Store allows 1–${DESC_CAP}`);
+  }
+}
+if (!descViolations) {
+  const detail = msgRef ? `__MSG_${msgRef[1]}__ resolved in all ${LANGS.length} locales` : `${descRaw.length} chars, literal`;
+  ok(`store description within the ${DESC_CAP}-char Chrome Web Store cap (${detail})`);
+}
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks, store-description cap.");

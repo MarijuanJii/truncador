@@ -4,19 +4,19 @@
 
 > 🌐 **English** · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Português (Brasil)](docs/README.pt-BR.md)
 
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.5.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+
 # Truncador — Deterministic Multi-AI Execution Engine & Context Compressor
 
 **v0.5.0** — local-first context compression, secret redaction, and QA gating for
 long AI coding sessions — now with **2-of-2 Quorum & Graduated Cloud Rescue**,
 Adaptive Shift Mode (`[!SHIFT_ROLE]`), signed Skill Cartridges, an opt-in
-metadata-only Directory, `npm run setup`, the `/deck` Web Cockpit PWA and
-persistent TOFU pinning. Zero runtime npm dependencies.
+metadata-only Directory, `npm run setup`, the `/deck` Web Cockpit PWA and persistent TOFU pinning. Zero runtime npm dependencies.
 
 Truncador survives the death of context windows. It compresses rolling project
 state into redacted checkpoints, produces one-click handoffs between a **Cloud
 Architect** (the AI planning your work) and a **Local Workhorse** (the model
-executing it), and gates every QA step through a local Sentinel referee before
-any failure receipt is allowed to burn another turn.
+executing it), and gates every QA step through a local Sentinel referee before any failure receipt is allowed to burn another turn.
 
 Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no
 telemetry, no dependencies — not even at build time. Available on the **Chrome

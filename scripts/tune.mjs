@@ -42,6 +42,19 @@ export function recommendTier(gpus) {
   return { ...TIERS.find((t) => totalMiB >= t.minVramMiB), totalVramMiB: totalMiB };
 }
 
+/**
+ * v0.6.1: hardware-aware parallel subagent cap. VRAM tiers gate the base
+ * fan-out; extra sidecar nodes (activeNodes) scale it up, hard-capped at 6.
+ *   ≤8 GiB → 1 · ≤14 GiB → 2 (3 when a sidecar VRAM node is active)
+ *   >14 GiB or activeNodes ≥ 3 → clamp(activeNodes + 1, 3, 6)
+ */
+export function computeMaxParallelSubagents({ vramMb = 0, activeNodes = 1 } = {}) {
+  const n = Math.max(1, Math.floor(Number(activeNodes)) || 1);
+  if (n >= 3 || vramMb > 14_336) return Math.min(6, Math.max(3, n + 1));
+  if (vramMb <= 8_192) return 1;
+  return n >= 2 ? 3 : 2; // ≤14 GiB tier: 2 slots, or 3 with sidecar VRAM
+}
+
 /** Ready-to-copy llama-server command for a tier (single-slot local stack). */
 export function buildServerCommand(tier, { port = 8081, ctxOverride = null } = {}) {
   const ctx = Number.isFinite(ctxOverride) && ctxOverride > 0 ? ctxOverride : tier.ctx;
@@ -92,19 +105,20 @@ export async function benchLlama(url, timeoutMs = 30_000) {
 }
 
 /** Full tuning pass: GPU census → tier → live probe → optional bench. */
-export async function runTune({ url = DEFAULT_LLAMA_URL, bench = false, port = 8081 } = {}) {
+export async function runTune({ url = DEFAULT_LLAMA_URL, bench = false, port = 8081, activeNodes = 1 } = {}) {
   const smi = await runCli("nvidia-smi",
     ["--query-gpu=name,temperature.gpu,memory.free,memory.total", "--format=csv,noheader,nounits"], 2_000);
   const gpus = smi.ok ? parseNvidiaSmi(smi.out) : [];
   const gpuNote = smi.ok ? null : (/not found|ENOENT/i.test(smi.out) ? "nvidia-smi not found" : smi.out.split("\n")[0]);
   const tier = recommendTier(gpus);
   const llama = await probeLlama(url);
-  const result = { gpus, gpuNote, tier, llama, command: buildServerCommand(tier, { port }) };
+  const result = { gpus, gpuNote, tier, llama, command: buildServerCommand(tier, { port }),
+    maxParallelSubagents: computeMaxParallelSubagents({ vramMb: tier.totalVramMiB, activeNodes }) };
   if (bench) result.bench = llama.up ? await benchLlama(url) : { ok: false, error: "llama-server not up" };
   return result;
 }
 
-function printReport({ gpus, gpuNote, tier, llama, command, bench }) {
+function printReport({ gpus, gpuNote, tier, llama, command, bench, maxParallelSubagents }) {
   console.log(`🎛️  Truncador hardware tuner`);
   if (gpus.length) {
     for (const g of gpus) console.log(`   GPU: ${g.name} — ${g.tempC}°C, ${g.freeMiB}/${g.totalMiB} MiB VRAM free`);
@@ -114,6 +128,7 @@ function printReport({ gpus, gpuNote, tier, llama, command, bench }) {
   console.log(`\n📦 Recommended tier: ${tier.tier} (${tier.label}, ${tier.totalVramMiB} MiB total VRAM)`);
   console.log(`   Model: ${tier.model}   (alt: ${tier.altModel})`);
   console.log(`   Context: ${tier.ctx}   Token budget: ≤${tier.maxTokens.toLocaleString("en-US")} tokens per request`);
+  console.log(`   Parallel subagents: max_parallel=${maxParallelSubagents}`);
   if (llama.up) {
     const slots = llama.totalSlots ? `, total_slots=${llama.totalSlots}` : "";
     console.log(`\n🔌 llama-server: up at ${DEFAULT_LLAMA_URL}${slots}${llama.ctx ? `, n_ctx=${llama.ctx}` : ""}`);
@@ -134,10 +149,12 @@ const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv
 if (isMain) {
   const urlArg = process.argv.find((a) => a.startsWith("--url="));
   const portArg = process.argv.find((a) => a.startsWith("--port="));
+  const nodesArg = process.argv.find((a) => a.startsWith("--nodes="));
   const result = await runTune({
     url: urlArg ? urlArg.slice(6) : DEFAULT_LLAMA_URL,
     bench: process.argv.includes("--bench"),
     port: portArg ? Number(portArg.slice(7)) || 8081 : 8081,
+    activeNodes: nodesArg ? Number(nodesArg.slice(8)) || 1 : 1,
   });
   if (process.argv.includes("--json")) console.log(JSON.stringify(result, null, 2));
   else printReport(result);

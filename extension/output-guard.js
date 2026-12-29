@@ -216,10 +216,11 @@
    * weight trailing instructions heaviest, so the hard constraints survive
    * long contexts instead of drowning in the middle.
    */
-  function appendTailConstraints(prompt, constraintsSummary) {
+  function appendTailConstraints(prompt, constraintsSummary, maxParallel) {
     const summary = normalizeSmartPunctuation(String(constraintsSummary == null ? "" : constraintsSummary)).trim();
     const budget = TAIL_TOKEN_BUDGET * 4;
-    const clipped = summary.length > budget ? `${summary.slice(0, budget - 1)}…` : summary;
+    let clipped = summary.length > budget ? `${summary.slice(0, budget - 1)}…` : summary;
+    if (Number.isFinite(maxParallel) && maxParallel > 0) clipped += `\nmax_parallel=${Math.floor(maxParallel)}`; // v0.6.1 fan-out cap
     return `${String(prompt == null ? "" : prompt)}\n\n[!CONSTRAINTS]\n${clipped}\n`;
   }
 

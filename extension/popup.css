@@ -328,6 +328,7 @@ button.danger:hover { background: var(--danger); color: #fff; }
 /* Simple mode hides Pro-only chrome; Pro mode hides the simple view. */
 body.mode-simple .pro-only { display: none !important; }
 body.mode-pro #simple-view { display: none !important; }
+body.mode-deck #simple-view, body.mode-deck #pro-drawer, #deck-view[hidden] { display: none !important; } /* v0.6.1 */
 
 #pro-drawer { border-top: 1px solid var(--border); }
 

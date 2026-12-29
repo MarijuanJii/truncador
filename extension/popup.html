@@ -10,7 +10,7 @@
 <body class="mode-simple">
   <header class="topbar">
     <div class="topbar-row"><h1><img class="brand-icon" src="icons/bracket-slice.svg" width="28" height="28" alt="" /> Truncador</h1>
-      <div class="topbar-actions"><span class="version version-badge">v0.6.0</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button></div>
+      <div class="topbar-actions"><span class="version version-badge">v0.6.1</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button></div>
     </div>
     <div class="topbar-kill-row"><button id="kill-btn" class="kill-btn" data-i18n="kill.compact" data-i18n-title="kill.title" data-hint-key="hint.killBtn" title="Emergency stop (Alt+Shift+K)">🛑 Kill</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span><span id="model-pill" class="autoai-pill autoai-off" title="Live model status">⚪ No model in use</span></div>
     <p class="tagline" data-i18n="app.tagline">Deterministic multi-AI execution engine &amp; context compressor</p>
@@ -24,6 +24,7 @@
   <div class="mode-switch" role="group" aria-label="UI mode">
     <button id="mode-simple" class="mode-btn active" data-i18n="mode.simple" data-hint-key="hint.modeSimple">Simple</button>
     <button id="mode-pro" class="mode-btn" data-i18n="mode.pro" data-hint-key="hint.modePro">Pro</button>
+    <button id="mode-deck" class="mode-btn" data-i18n="pro.deck" data-hint-key="hint.tabDeck" title="Working Style Card + /deck Web Cockpit">Deck</button>
     <button id="dock-btn" class="mode-btn dock-btn" data-i18n="dock.open" data-i18n-title="dock.title" data-hint-key="hint.dockBtn" title="Open Truncador in the persistent side panel">📌 Dock</button>
   </div>
 
@@ -52,7 +53,6 @@
       <button class="pro-tab active" data-ptab="presets" role="tab" aria-selected="true" data-i18n="pro.presets" data-hint-key="hint.tabPresets">Presets</button>
       <button class="pro-tab" data-ptab="checkpoints" role="tab" aria-selected="false" data-i18n="pro.checkpoints" data-hint-key="hint.tabCheckpoints">Checkpoints</button>
       <button class="pro-tab" data-ptab="bridge" role="tab" aria-selected="false" data-i18n="pro.bridge" data-hint-key="hint.tabBridge">Bridge</button>
-      <button class="pro-tab" data-ptab="deck" role="tab" aria-selected="false" data-i18n="pro.deck" data-hint-key="hint.tabDeck">Deck</button>
     </nav>
 
     <!-- Presets: STEP_CONFIG axes + locks, CRITIQUE stance, ROADMAP, Global Profile -->
@@ -197,6 +197,7 @@
       <div class="row">
         <span id="draft-revision" class="count"></span>
         <button id="copy-draft" data-i18n="preview.copy" data-hint-key="hint.copyDraft">Copy Redacted Payload</button>
+        <button id="clear-draft" data-i18n="draft.clear" data-hint-key="hint.clearDraft" title="Clear the draft and its saved copy">Clear Draft</button>
         <span id="draft-status" class="status" role="status"></span>
       </div>
 
@@ -277,25 +278,25 @@
       <h3 data-i18n="backup.danger">Danger zone</h3>
       <button id="wipe-all" class="danger" data-i18n="backup.wipe" data-hint-key="hint.wipeAll">Wipe all local Truncador data</button>
     </section>
-
-    <!-- Deck: [!CADENCE:] Working Style Card + /deck Web Cockpit -->
-    <section id="ptab-deck" class="panel pro-panel">
-      <h2 data-i18n="deck.title">Deck</h2>
-      <div class="row"><button id="deck-open" data-i18n="deck.openCockpit" data-hint-key="hint.deckOpenCockpit">Open /deck Web Cockpit</button></div>
-      <h3 data-i18n="deck.cadence">Working Style Card ([!CADENCE:])</h3>
-      <p class="hint" data-i18n="deck.cadenceHint">Opt-in, ≤90 tokens. Travels with handoffs when enabled.</p>
-      <label class="checkbox-row">
-        <input id="cadence-enable" type="checkbox" data-hint-key="hint.cadenceEnable" />
-        <span data-i18n="deck.cadenceEnable">Include Working Style Card</span>
-      </label>
-      <textarea id="cadence-card" rows="3" data-i18n-placeholder="deck.cadencePlaceholder" data-hint-key="hint.cadenceCard" placeholder="e.g. Terse diffs, test-first, no drive-by refactors…"></textarea>
-      <div class="row">
-        <span id="cadence-count" class="count"></span>
-        <button id="cadence-save" data-i18n="deck.cadenceSave" data-hint-key="hint.cadenceSave">Save Card</button>
-        <span id="cadence-status" class="status" role="status"></span>
-      </div>
-    </section>
   </div>
+
+  <!-- ============ Deck mode (v0.6.1 top-level tab): [!CADENCE:] Working Style Card + /deck Web Cockpit ============ -->
+  <section id="deck-view" hidden>
+    <h2 data-i18n="deck.title">Deck</h2>
+    <div class="row"><button id="deck-open" data-i18n="deck.openCockpit" data-hint-key="hint.deckOpenCockpit">Open /deck Web Cockpit</button></div>
+    <h3 data-i18n="deck.cadence">Working Style Card ([!CADENCE:])</h3>
+    <p class="hint" data-i18n="deck.cadenceHint">Opt-in, ≤90 tokens. Travels with handoffs when enabled.</p>
+    <label class="checkbox-row">
+      <input id="cadence-enable" type="checkbox" data-hint-key="hint.cadenceEnable" />
+      <span data-i18n="deck.cadenceEnable">Include Working Style Card</span>
+    </label>
+    <textarea id="cadence-card" rows="3" data-i18n-placeholder="deck.cadencePlaceholder" data-hint-key="hint.cadenceCard" placeholder="e.g. Terse diffs, test-first, no drive-by refactors…"></textarea>
+    <div class="row">
+      <span id="cadence-count" class="count"></span>
+      <button id="cadence-save" data-i18n="deck.cadenceSave" data-hint-key="hint.cadenceSave">Save Card</button>
+      <span id="cadence-status" class="status" role="status"></span>
+    </div>
+  </section>
 
   <!-- ============ Preview Raw Payload drawer ============ -->
   <div id="preview-overlay" class="preview-overlay" hidden>

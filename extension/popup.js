@@ -1,8 +1,7 @@
 /**
- * Truncador — popup logic (popup.js)
- * Zero dependencies. DOM updates use createElement/textContent only, never
- * innerHTML on untrusted strings. Data persists in chrome.storage.local and is
- * secret-redacted before saving/exporting. Wire tags stay English; UI labels go through i18n.t().
+ * Truncador — popup logic (popup.js). Zero dependencies; DOM updates use only
+ * createElement/textContent, never innerHTML on untrusted strings. Data persists in
+ * chrome.storage.local, secret-redacted before saving/exporting; wire tags stay English.
  */
 
 "use strict";
@@ -70,9 +69,8 @@
     setStatus($("profile-status"), t("profile.saved"));
   });
   // --- Checkpoints -------------------------------------------------------------------
-  // List rendering, Deep Save, Compact Send, project pills, sort and 📸 Snap Tab
-  // live in popup-checkpoints.js (wired through TruncadorPopupPro.init). Only the
-  // payload-side helper stays here.
+  // List rendering, Deep Save, Compact Send, pills, sort and 📸 Snap Tab live in
+  // popup-checkpoints.js; only the payload-side helper stays here.
 
   const depthLabel = (d) => (d === "deep" ? "Deep" : d === "compact" ? "Compact" : "Standard");
 
@@ -116,15 +114,13 @@
   async function haltTruncador() {
     if (chunkSignal) chunkSignal.cancel(); // abort any in-flight chunk queue
     try { await chrome.runtime.sendMessage({ type: "truncador:halt" }); } catch (err) {} // broadcast HALTED to tabs
-    await store.set({ [HALTED_KEY]: true });
-    applyHaltedUI(true);
+    await store.set({ [HALTED_KEY]: true }); applyHaltedUI(true);
     setStatus($("handoff-status"), t("kill.halted"));
   }
 
   async function resumeTruncador() {
     try { await chrome.runtime.sendMessage({ type: "truncador:resume" }); } catch (err) {} // worker clears halted state
-    await store.remove(HALTED_KEY);
-    applyHaltedUI(false);
+    await store.remove(HALTED_KEY); applyHaltedUI(false);
     setStatus($("handoff-status"), t("kill.resumed"));
   }
 
@@ -165,7 +161,6 @@
     renderCheckpoints();
   });
   // --- Prompt Draft Vault (1s debounce + revision conflict guard) --------------------------
-
   let draftBaseRev = 0, draftTimer = null;
   const updateDraftRevLabel = () => { $("draft-revision").textContent = `rev ${draftBaseRev}`; };
 
@@ -192,6 +187,12 @@
     const r = TruncadorRedactor.redact($("draft-vault").value);
     const ok = await copyText(r.redactedText);
     setStatus($("draft-status"), ok ? t("draft.copied") : t("checkpoints.clipboardBlocked"), !ok);
+  });
+  // v0.6.1: Clear Draft wipes the textarea AND the saved draft so autosave can't resurrect it.
+  on("clear-draft", "click", async () => {
+    clearTimeout(draftTimer); $("draft-vault").value = "";
+    draftBaseRev = 0; updateDraftRevLabel();
+    await store.remove(DRAFT_KEY); setStatus($("draft-status"), t("draft.cleared"));
   });
   // --- Handoff payload building -------------------------------------------------------------
 
@@ -267,7 +268,7 @@
   on("export-backup", "click", async () => {
     const data = await store.get(null);
     const backup = TruncadorRedactor.redactDeep({
-      app: "truncador", version: "0.6.0", exportedAt: new Date().toISOString(), data,
+      app: "truncador", version: "0.6.1", exportedAt: new Date().toISOString(), data,
     }).value;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -339,8 +340,7 @@
       .catch(() => {}); // HUD must never block popup boot
   }
 
-  // Kick off all independent initializers (each handles its own errors).
-  // Checkpoints render only after i18n resolves so localized labels never flash raw keys.
+  // Kick off independent initializers; checkpoints render only after i18n resolves.
   for (const fn of [loadProfile, loadSettings, loadDraft, showLastGrabHint]) fn();
   initI18n().then(() => {
     renderCheckpoints();

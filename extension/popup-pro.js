@@ -32,14 +32,17 @@
   // --- Mode switch (Simple default / Pro opt-in) ---------------------------------
 
   function applyMode(mode) {
-    const pro = mode === "pro";
+    const pro = mode === "pro", deck = mode === "deck"; // v0.6.1: Deck is a top-level mode, not a Pro sub-tab
     document.body.classList.toggle("mode-pro", pro);
-    document.body.classList.toggle("mode-simple", !pro);
-    $("mode-simple").classList.toggle("active", !pro);
+    document.body.classList.toggle("mode-simple", mode === "simple");
+    document.body.classList.toggle("mode-deck", deck);
+    $("mode-simple").classList.toggle("active", mode === "simple");
     $("mode-pro").classList.toggle("active", pro);
-    // Mutually exclusive views: exactly one of simple-view / pro-drawer is shown.
-    $("simple-view").hidden = pro;
+    $("mode-deck").classList.toggle("active", deck);
+    // Mutually exclusive views: exactly one of simple-view / pro-drawer / deck-view is shown.
+    $("simple-view").hidden = mode !== "simple";
     $("pro-drawer").hidden = !pro;
+    $("deck-view").hidden = !deck;
   }
 
   // --- Preview Raw Payload drawer --------------------------------------------------
@@ -280,6 +283,7 @@
       if (globalThis.TruncadorPopupVoice) globalThis.TruncadorPopupVoice.init(deps); // 🔊/⏹/🎤 voice co-director buttons
       D.on("mode-simple", "click", () => { applyMode("simple"); saveSettings({ mode: "simple" }); });
       D.on("mode-pro", "click", () => { applyMode("pro"); saveSettings({ mode: "pro" }); });
+      D.on("mode-deck", "click", () => { applyMode("deck"); saveSettings({ mode: "deck" }); });
       D.on("note-dismiss", "click", () => { $("badge-note").hidden = true; saveSettings({ noteDismissed: true }); });
       D.on("dock-btn", "click", dockOpen);
       hideDockIfSidePanel();

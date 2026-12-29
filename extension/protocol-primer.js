@@ -69,6 +69,20 @@
         + "\"Working style: <body>\" — keep it terse; it rides every prompt.",
     },
     {
+      token: "max_parallel=N",
+      detail: "Hard cap on simultaneously running subagents, computed by "
+        + "scripts/tune.mjs computeMaxParallelSubagents from VRAM + active "
+        + "sidecar nodes. The parent must never dispatch more than N children "
+        + "at once; the rest wait for a free slot.",
+    },
+    {
+      token: "subagent_checklist",
+      detail: "Batch protocol for parallel runs: dispatch in batches of at most "
+        + "max_parallel, every child reports progress as checklist i/N..N/N, and "
+        + "a timed-out or failed child marks the batch RETRY_REQUIRED — never a "
+        + "parent completion.",
+    },
+    {
       token: "[!SHIFT_ROLE]",
       detail: "Role demotion directive (runner/capability-envelope.mjs): drops an "
         + "Architect to Workhorse and removes the web+shell capabilities. Narrowing "

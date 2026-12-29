@@ -167,8 +167,119 @@
     return findings;
   }
 
+  /* ---------- v0.6.0-dev Pass 1: normalize / completeness / constraints / handoff ---------- */
+
+  /** Smart-punctuation → ASCII map applied in order (quotes, dashes, zero-width, NBSP). */
+  const SMART_PUNCT_MAP = [
+    [/[\u201C\u201D]/g, '"'], [/[\u2018\u2019]/g, "'"],
+    [/\u2014/g, "--"], [/\u2013/g, "-"],
+    [/[\u200B\u200C\u200D\uFEFF]/g, ""], [/\u00A0/g, " "],
+  ];
+
+  /** Curly quotes/dashes and zero-width/NBSP chars become plain ASCII. */
+  function normalizeSmartPunctuation(text) {
+    let out = String(text == null ? "" : text);
+    for (const [re, sub] of SMART_PUNCT_MAP) out = out.replace(re, sub);
+    return out;
+  }
+
+  /**
+   * Structural completeness: every {} [] () balanced outside code fences and
+   * every ``` fence closed. Fenced blocks are stripped before bracket counting
+   * so code samples never cause false alarms; prose brackets still must match.
+   */
+  function checkStructuralCompleteness(text) {
+    const src = String(text == null ? "" : text);
+    const issues = [];
+    const fenceLines = (src.match(/^[ \t]*```/gm) || []).length;
+    if (fenceLines % 2 !== 0) issues.push("UNCLOSED_FENCE");
+    const prose = src.replace(/^[ \t]*```[^\n]*\n[\s\S]*?^[ \t]*```[ \t]*$/gm, "");
+    const openers = "{[(";
+    const closers = "}])";
+    const pairOf = { "}": "{", "]": "[", ")": "(" };
+    const stack = [];
+    for (const ch of prose) {
+      if (openers.includes(ch)) stack.push(ch);
+      else if (closers.includes(ch)) {
+        if (stack.pop() !== pairOf[ch]) { issues.push(`UNBALANCED_${ch}`); break; }
+      }
+    }
+    if (stack.length) issues.push("UNCLOSED_BRACKETS");
+    return { ok: issues.length === 0, issues };
+  }
+
+  /** ~4 chars per token; the pinned footer never exceeds 80 tokens. */
+  const TAIL_TOKEN_BUDGET = 80;
+
+  /**
+   * Pin a [!CONSTRAINTS] footer at the very END of a Workhorse prompt: models
+   * weight trailing instructions heaviest, so the hard constraints survive
+   * long contexts instead of drowning in the middle.
+   */
+  function appendTailConstraints(prompt, constraintsSummary) {
+    const summary = normalizeSmartPunctuation(String(constraintsSummary == null ? "" : constraintsSummary)).trim();
+    const budget = TAIL_TOKEN_BUDGET * 4;
+    const clipped = summary.length > budget ? `${summary.slice(0, budget - 1)}…` : summary;
+    return `${String(prompt == null ? "" : prompt)}\n\n[!CONSTRAINTS]\n${clipped}\n`;
+  }
+
+  /**
+   * Extract [!STAGE_HANDOFF] blocks (optional label=... on the marker line,
+   * closed by [/STAGE_HANDOFF] or end-of-text) into { cleaned, staged }.
+   * `cleaned` is the prompt with those blocks removed — nested Mermaid/code
+   * fences travel to the vault verbatim instead of corrupting the prompt.
+   */
+  function extractStagedHandoffs(text) {
+    const lines = String(text == null ? "" : text).split("\n");
+    const staged = [];
+    const kept = [];
+    let current = null;
+    for (const line of lines) {
+      if (!current && /^\s*\[!STAGE_HANDOFF\]/.test(line)) {
+        const m = /label=([^\s\]]+)/.exec(line);
+        current = { label: m ? m[1] : "handoff", rawText: [] };
+        continue;
+      }
+      if (current && /^\s*\[\/STAGE_HANDOFF\]/.test(line)) {
+        staged.push({ label: current.label, rawText: current.rawText.join("\n") });
+        current = null;
+        continue;
+      }
+      if (current) current.rawText.push(line);
+      else kept.push(line);
+    }
+    if (current) staged.push({ label: current.label, rawText: current.rawText.join("\n") }); // unclosed marker still stages
+    return { cleaned: kept.join("\n"), staged };
+  }
+
+  /**
+   * Extract + (optionally) POST each staged handoff to the daemon's
+   * /handoff/stage route. Pure extraction when no stageUrl is given; network
+   * staging needs an explicit stageUrl and a fetch implementation.
+   */
+  async function stageHandoffs(text, { stageUrl, fetchImpl } = {}) {
+    const { cleaned, staged } = extractStagedHandoffs(text);
+    const results = [];
+    if (stageUrl) {
+      const doFetch = fetchImpl || (typeof global.fetch === "function" ? global.fetch : null);
+      for (const item of staged) {
+        try {
+          const res = await doFetch(stageUrl, {
+            method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(item),
+          });
+          results.push({ ok: Boolean(res && res.ok), status: res ? res.status : 0 });
+        } catch (err) {
+          results.push({ ok: false, status: 0, error: String((err && err.message) || err) });
+        }
+      }
+    }
+    return { cleaned, staged, results };
+  }
+
   const api = {
     scanText, scanRenderedAssistantOutput, renderGuardBadge, boot,
+    normalizeSmartPunctuation, checkStructuralCompleteness, appendTailConstraints,
+    extractStagedHandoffs, stageHandoffs, TAIL_TOKEN_BUDGET,
     KINDS: ["truncated-url", "broken-badge", "unclosed-quote", "trailing-escape", "bash-in-fish"],
   };
 

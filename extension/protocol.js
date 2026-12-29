@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  const VERSION = "0.5.0";
+  const VERSION = "0.6.0";
 
   // Configurable command prefix. "[!" is canonical; "::" and "@trunc:" also accepted.
   const DEFAULT_PREFIX = "[!";
@@ -31,7 +31,6 @@
     { name: "AUTO_DECIDE", colon: true },
     { name: "THINKING", colon: true },
   ];
-
   const STEP_AXES = ["persona", "mod", "depth"];
 
   // Closed enums for the STEP_CONFIG axes; values match case/separator-insensitively.
@@ -342,6 +341,7 @@
     THINKING_LEVELS,
     formatThinking,
     parseThinkingLevel,
+    primer: () => (globalThis.TruncadorPrimer ? globalThis.TruncadorPrimer.build() : ""),
   };
 
   global.TruncadorProtocol = api;

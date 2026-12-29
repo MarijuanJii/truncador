@@ -51,12 +51,13 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 ---
 
-### v0.5.0 — コマンドから完成スタックへ
+### v0.5.0 → v0.6.0 — コマンドから完成スタックへ
 
 `npm run setup` はハードウェア チューナーとスタック チェックを一度に実行する(GPU ティア、llama-server プラン、`/deck` URL); その後 `http://127.0.0.1:4815/deck` を開いて Web コックピットへ — Sentinel/Antibody のライブ SSE ストリーム、リース ボード、ドラッグ対応 Time-Lapse バー、Topology/Briefing ビュー。
 
 - **適応シフト モード**(`[!SHIFT_ROLE]`)は VRAM 圧下で Workhorse ↔ Architect をホットスワップ — セッション台帳 0600、2,400 トークン上限、ブレーカー。
 - **クーラムと漸進クラウド レスキュー**: 破壊的ステップは 2-of-2 クーラムを要する; 失敗は ローカル → クラウド(秘匿化)→ 人間 へエスカレート、サイレント リトライなし。
+- **v0.6.0**: クラッシュ再開ステップジャーナル、`/arena` ベンチマーカー、対照的 Top-2 教訓蒸留 + 署名済み cartridge エクスポート(`POST /architect/cartridge/export`)。
 
 ---
 
@@ -178,13 +179,13 @@ curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matri
 
 ## レシピ 4 — 友人グループの計算スワッド & スポットレンタルプール
 
-**ライブの招待フロー + v0.5.0 ゲート。** 4 人の友人、4 台のラグ(時々レンタルのスポット GPU 加えて)、公正な会計を伴う 1 つの Squad。
+**ライブの招待フロー + v0.6.0 ゲート。** 4 人の友人、4 台のラグ(時々レンタルのスポット GPU 加えて)、公正な会計を伴う 1 つの Squad。
 
 ### 今日から稼働: 招待を発行し、友人は 1 コマンドで参加
 
 ```sh
-# Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# Host: mints a base64url token (host URL, node id, ZK keypair, runner secret,
+# expiry) + prints the join line; --stream=<room> adds live step commentary.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.

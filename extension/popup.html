@@ -10,7 +10,7 @@
 <body class="mode-simple">
   <header class="topbar">
     <div class="topbar-row"><h1><img class="brand-icon" src="icons/bracket-slice.svg" width="28" height="28" alt="" /> Truncador</h1>
-      <div class="topbar-actions"><span class="version version-badge">v0.4.5</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button></div>
+      <div class="topbar-actions"><span class="version version-badge">v0.6.0</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button></div>
     </div>
     <div class="topbar-kill-row"><button id="kill-btn" class="kill-btn" data-i18n="kill.compact" data-i18n-title="kill.title" data-hint-key="hint.killBtn" title="Emergency stop (Alt+Shift+K)">🛑 Kill</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span><span id="model-pill" class="autoai-pill autoai-off" title="Live model status">⚪ No model in use</span></div>
     <p class="tagline" data-i18n="app.tagline">Deterministic multi-AI execution engine &amp; context compressor</p>
@@ -52,7 +52,7 @@
       <button class="pro-tab active" data-ptab="presets" role="tab" aria-selected="true" data-i18n="pro.presets" data-hint-key="hint.tabPresets">Presets</button>
       <button class="pro-tab" data-ptab="checkpoints" role="tab" aria-selected="false" data-i18n="pro.checkpoints" data-hint-key="hint.tabCheckpoints">Checkpoints</button>
       <button class="pro-tab" data-ptab="bridge" role="tab" aria-selected="false" data-i18n="pro.bridge" data-hint-key="hint.tabBridge">Bridge</button>
-      <button class="pro-tab" data-ptab="lab" role="tab" aria-selected="false" data-i18n="pro.lab" data-hint-key="hint.tabLab">Lab</button>
+      <button class="pro-tab" data-ptab="deck" role="tab" aria-selected="false" data-i18n="pro.deck" data-hint-key="hint.tabDeck">Deck</button>
     </nav>
 
     <!-- Presets: STEP_CONFIG axes + locks, CRITIQUE stance, ROADMAP, Global Profile -->
@@ -101,7 +101,7 @@
       <p class="hint" data-i18n="profile.hint">Saved locally in <code>chrome.storage.local</code>. Included in every handoff.</p>
 
       <label for="profile-os" data-i18n="profile.os">OS</label>
-      <input id="profile-os" type="text" data-hint-key="hint.profileOs" data-i18n-placeholder="profile.osPlaceholder" placeholder="e.g. Fedora 43 Linux" />
+      <input id="profile-os" type="text" data-hint-key="hint.profileOs" data-i18n-placeholder="profile.osPlaceholder" placeholder="e.g. Arch Linux" />
 
       <label for="profile-shell" data-i18n="profile.shell">Shell</label>
       <input id="profile-shell" type="text" data-hint-key="hint.profileShell" data-i18n-placeholder="profile.shellPlaceholder" placeholder="e.g. fish 4.x" />
@@ -278,21 +278,20 @@
       <button id="wipe-all" class="danger" data-i18n="backup.wipe" data-hint-key="hint.wipeAll">Wipe all local Truncador data</button>
     </section>
 
-    <!-- Lab: [!CADENCE:] Working Style Card + rollout note -->
-    <section id="ptab-lab" class="panel pro-panel">
-      <h2 data-i18n="lab.title">Lab</h2>
-      <p class="hint" data-i18n="lab.gridNote">Local Grid is rolling out incrementally — nothing to configure yet.</p>
-
-      <h3 data-i18n="lab.cadence">Working Style Card ([!CADENCE:])</h3>
-      <p class="hint" data-i18n="lab.cadenceHint">Opt-in, ≤90 tokens. Travels with handoffs when enabled.</p>
+    <!-- Deck: [!CADENCE:] Working Style Card + /deck Web Cockpit -->
+    <section id="ptab-deck" class="panel pro-panel">
+      <h2 data-i18n="deck.title">Deck</h2>
+      <div class="row"><button id="deck-open" data-i18n="deck.openCockpit" data-hint-key="hint.deckOpenCockpit">Open /deck Web Cockpit</button></div>
+      <h3 data-i18n="deck.cadence">Working Style Card ([!CADENCE:])</h3>
+      <p class="hint" data-i18n="deck.cadenceHint">Opt-in, ≤90 tokens. Travels with handoffs when enabled.</p>
       <label class="checkbox-row">
         <input id="cadence-enable" type="checkbox" data-hint-key="hint.cadenceEnable" />
-        <span data-i18n="lab.cadenceEnable">Include Working Style Card</span>
+        <span data-i18n="deck.cadenceEnable">Include Working Style Card</span>
       </label>
-      <textarea id="cadence-card" rows="3" data-i18n-placeholder="lab.cadencePlaceholder" data-hint-key="hint.cadenceCard" placeholder="e.g. Terse diffs, test-first, no drive-by refactors…"></textarea>
+      <textarea id="cadence-card" rows="3" data-i18n-placeholder="deck.cadencePlaceholder" data-hint-key="hint.cadenceCard" placeholder="e.g. Terse diffs, test-first, no drive-by refactors…"></textarea>
       <div class="row">
         <span id="cadence-count" class="count"></span>
-        <button id="cadence-save" data-i18n="lab.cadenceSave" data-hint-key="hint.cadenceSave">Save Card</button>
+        <button id="cadence-save" data-i18n="deck.cadenceSave" data-hint-key="hint.cadenceSave">Save Card</button>
         <span id="cadence-status" class="status" role="status"></span>
       </div>
     </section>
@@ -327,11 +326,13 @@
   </footer>
   <script src="redactor.js"></script>
   <script src="protocol.js"></script>
+  <script src="protocol-primer.js"></script>
   <script src="i18n.js"></script>
   <script src="chunker.js"></script>
   <script src="popup-copilot.js"></script>
   <script src="popup-project-profiles.js"></script>
   <script src="popup-checkpoints.js"></script>
+  <script src="popup-deck.js"></script>
   <script src="grand-ledger.js"></script>
   <script src="popup-voice.js"></script>
   <script src="popup-pro.js"></script>

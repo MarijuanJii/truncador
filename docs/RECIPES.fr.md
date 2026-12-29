@@ -53,12 +53,13 @@ Trois tiers de mise à l'échelle, une vue de flotte — 👑 **Host** est la ma
 
 ## Recette 1 — Solo : RTX 4070 Ti 12GB + Architect cloud Frontier
 
-### v0.5.0 — de la commande au stack prêt
+### v0.5.0 → v0.6.0 — une commande pour une pile prête
 
 `npm run setup` exécute le tuneur matériel et le check du stack d'un coup (tier GPU, plan llama-server, URL `/deck`) ; puis ouvrez `http://127.0.0.1:4815/deck` pour le cockpit web — streams SSE Sentinel/Antibody en direct, tableau des baux, barre Time-Lapse glissable, vues Topology/Briefing.
 
 - **Shift adaptatif** (`[!SHIFT_ROLE]`) hot-swap Workhorse ↔ Architect sous pression VRAM — ledger de session 0600, plafond de 2 400 tokens, breaker.
 - **Quorum & rescue cloud progressif** : les étapes destructives exigent un quorum 2-of-2 ; les échecs eskalivent local → cloud (redigé) → humain, sans retries silencieux.
+- **v0.6.0** : journal d'étapes crash-resume, benchmarker `/arena`, distillation contrastive des leçons Top-2 + export de cartridge signé (`POST /architect/cartridge/export`).
 
 ---
 
@@ -178,13 +179,13 @@ Rien ne s'exécute tant que ce n'est pas approuvé ; la file gèle (Freeze Dispa
 
 ## Recette 4 — Squad de calcul entre amis & pooling de spot-rental
 
-**Flux d'invitation en vie + gates v0.5.0.** Quatre amis, quatre rigs (plus occasionnellement des GPU spot loués), un Squad avec une comptabilité équitable.
+**Flux d'invitation en vie + gates v0.6.0.** Quatre amis, quatre rigs (plus occasionnellement des GPU spot loués), un Squad avec une comptabilité équitable.
 
 ### En vie aujourd'hui : frapper une invitation, l'ami rejoint en une commande
 
 ```sh
-# Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# Host: mints a base64url token (host URL, node id, ZK keypair, runner secret,
+# expiry) + prints the join line; --stream=<room> adds live step commentary.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.

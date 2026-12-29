@@ -1,10 +1,10 @@
-# Truncador — Security Model (v0.5.0)
+# Truncador — Security Model (v0.6.0)
 
 Truncador is a local-first, zero-dependency browser extension for AI context
 compression, plus an optional local runner daemon and multi-node cluster. This
 document is the audit-ready summary of its security posture.
 
-## 12-Layer Defense-in-Depth Security Map (v0.5.0)
+## 12-Layer Defense-in-Depth Security Map (v0.6.0)
 
 Four trust zones, twelve layers — a breach of any single layer still leaves
 the ones behind it standing:
@@ -14,7 +14,7 @@ the ones behind it standing:
 | 🟢 **Zone 1 — Browser** (extension pages & content scripts) | **L1** Exact-site host allowlist + click-to-grant optional origins · **L2** Zero dynamic HTML sinks + `'self'` CSP, no inline/eval · **L3** Tiered redactor scrubs secrets *before* storage, clipboard or export |
 | 🔵 **Zone 2 — Loopback daemon** (`127.0.0.1:4815`) | **L4** Loopback bind + Host-header gate (`403 HOST_REJECTED`) · **L5** HMAC-SHA256 request signatures, ≤60s replay window, `timingSafeEqual` · **L6** Hash-chained append-only audit log (tamper-*evident*) |
 | 🟣 **Zone 3 — Fleet mesh** (LAN / Tailscale peers) | **L7** Ed25519 TOFU key pinning, persistent 0600 `known-peers.json` · **L8** 256 KB probe-body cap + ANSI stripping on peer metadata · **L9** Rootless Saboteur sandbox: `--network=none`, read-only repo, 512 MB / 1 CPU / 30s |
-| 🟠 **Zone 4 — Execution gates** (v0.5.0) | **L10** 2-of-2 Quorum Gate: destructive paths (`.truncador/`, secrets, auth) never auto-approved · **L11** Signed Skill Cartridges: Ed25519-verified, `fence.js` neutralizes untrusted directives, executable keys hard-rejected · **L12** Opt-in Directory is metadata-only, Ed25519-signed heartbeats, https/loopback endpoints only |
+| 🟠 **Zone 4 — Execution gates** (v0.5.0 → v0.6.0) | **L10** 2-of-2 Quorum Gate: destructive paths (`.truncador/`, secrets, auth) never auto-approved · **L11** Signed Skill Cartridges: Ed25519-verified, `fence.js` neutralizes untrusted directives, executable keys hard-rejected · **L12** Opt-in Directory is metadata-only, Ed25519-signed heartbeats, https/loopback endpoints only |
 
 Cross-cutting invariants: zero runtime npm dependencies (Node built-ins
 only), deterministic hashed releases (`SHA256SUMS.txt`), and `shell: false`
@@ -157,6 +157,22 @@ Ten automated gates enforce the hard constraints; the security-relevant ones:
 - `protocol.js` defines the canonical wire tags (`[!FOCUS:]`, `[!CHECKPOINT]`,
   …) that are **always English** regardless of UI language; `i18n.js` localizes
   only human-facing labels.
+
+## v0.6.0 addendum — Architect memory & cartridge export
+
+- **Signed contrastive cartridge export** (`POST /architect/cartridge/export`):
+  only lessons with `weight >= 0.65` are eligible, and every exported pattern is
+  run through the tiered redactor *before* signing — secrets can never ride a
+  pack. The Ed25519 private key comes from `TRUNCADOR_CARTRIDGE_PRIVKEY` (PEM or
+  base64 seed); if unset the route mints an ephemeral keypair and returns only
+  the public half. Export is fail-closed: an archive with no verified lessons
+  answers `424 NO_VERIFIED_LESSONS` rather than shipping a near-empty pack.
+- **Architect archive privacy**: the JSONL archive lives at
+  `~/.config/truncador/architect-archive.jsonl` with mode `0600` and never
+  leaves the machine except through the verified export above; `[!POTENTIAL_PATTERN]`
+  captures store redacted anti/fix pattern pairs, not raw transcripts.
+- **Crash-resume step journal** is likewise local-only (loopback daemon), so a
+  mid-session crash replays without any state crossing the network.
 
 ## Known limitations (honest list)
 

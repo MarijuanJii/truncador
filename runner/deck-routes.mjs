@@ -19,7 +19,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { TIMELAPSE_MAX_ENTRIES } from "./timelapse-ledger.mjs";
-import { topologyNodes, antibodyRules, latestSentinelPass } from "./v050-routes.mjs"; // shared sanitized projections
+import { topologyNodes, antibodyRules, latestSentinelPass } from "./v050-routes.mjs"; // shared sanitize
+import { loadContracts, verifyContracts, collectSourceTexts } from "./contract-guard.mjs";
+import { createArchitectMemory } from "./architect-memory.mjs";
+import { sharedHandoffVault } from "./handoff-vault.mjs"; // same RAM vault the signed /handoff routes use
 
 const DECK_DIR = join(dirname(fileURLToPath(import.meta.url)), "deck");
 
@@ -60,6 +63,10 @@ const NODE_FIELDS = ["id", "label", "os", "tier", "status", "roles", "roleMode",
 const FEED_FIELDS = ["at", "type", "stepId", "status", "nodeId", "leaseId", "scope", "released", "killed"];
 const LEASE_FIELDS = ["leaseId", "nodeId", "scope", "acquiredAt", "ttlMs", "expiresAt"];
 const FRAME_FIELDS = ["sha", "stepId", "summary", "say", "tokens", "at"]; // thumbnail stripped: may be a path
+
+/** Unsigned JSON card endpoints the deck client hydrates via loadCard(). */
+const DECK_JSON_ROUTES = new Set(["/deck/state", "/deck/topology", "/deck/briefing", "/deck/handoff",
+  "/deck/policy", "/deck/archive"]);
 
 const NODE_ACTIONS = new Set(["register", "heartbeat", "update"]);
 const LEASE_EVENTS = new Set(["acquire", "renew", "release"]);
@@ -122,6 +129,7 @@ function sendJson(res, status, obj) {
 export function createDeckRoutes(deps = {}) {
   const version = String(deps.version || "");
   const sseClients = deps.sseClients;
+  const handoffVault = deps.vault || sharedHandoffVault; // tests inject an isolated vault
 
   function serveAsset(req, res, [routePath, fileName, type]) {
     let body;
@@ -175,9 +183,33 @@ export function createDeckRoutes(deps = {}) {
     return { latestSentinelPass: latestSentinelPass(deps.audit), activeLeases: leases.length, antibodyRules: antibodyRules(deps.antibodies) };
   }
 
+  /** v0.6.0-dev Pass 2 card: contract lock status (counts only, never source text). */
+  function policySnapshot() {
+    const root = deps.repoRoot || process.cwd();
+    let contracts = null;
+    try { contracts = loadContracts({ repoRoot: root }); } catch (err) { /* no lockfile in this checkout */ }
+    let verify = { ok: true, checked: 0, violations: [] };
+    if (contracts) {
+      try { verify = verifyContracts({ contracts, sourceTexts: collectSourceTexts({ repoRoot: root }) }); } catch (err) { /* keep defaults */ }
+    }
+    return {
+      contracts: contracts && { routes: contracts.routes.length, directives: contracts.directives.length, responseKeys: contracts.responseKeys.length },
+      verify: { ok: !!verify.ok, checked: verify.checked | 0, violations: (verify.violations || []).slice(0, 12) },
+    };
+  }
+
+  /** v0.6.0-dev Pass 2 card: architect archive — metadata only, never note bodies. */
+  function archiveSnapshot() {
+    let notes = [];
+    try { notes = createArchitectMemory({ env: deps.env }).liveNotes(); } catch (err) { /* no archive yet */ }
+    const rows = notes.slice().sort((a, b) => b.weight - a.weight).slice(0, 12)
+      .map((n) => ({ id: String(n.id).slice(0, 32), tags: (n.tags || []).slice(0, 6).map(String), weight: Number(n.weight) || 0 }));
+    return { notes: rows, count: notes.length };
+  }
+
   return async function deckRoutes(req, res, pathname) {
     const asset = ASSET_TABLE.find(([p]) => p === pathname);
-    const jsonRoute = pathname === "/deck/state" || pathname === "/deck/topology" || pathname === "/deck/briefing";
+    const jsonRoute = DECK_JSON_ROUTES.has(pathname);
     if (!asset && !jsonRoute && pathname !== "/deck/events") return false;
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD", "content-type": "application/json" });
@@ -188,6 +220,9 @@ export function createDeckRoutes(deps = {}) {
     if (pathname === "/deck/state") { sendJson(res, 200, snapshot()); return true; }
     if (pathname === "/deck/topology") { sendJson(res, 200, topologySnapshot()); return true; }
     if (pathname === "/deck/briefing") { sendJson(res, 200, briefingSnapshot()); return true; }
+    if (pathname === "/deck/handoff") { sendJson(res, 200, { handoff: handoffVault.latest() }); return true; }
+    if (pathname === "/deck/policy") { sendJson(res, 200, policySnapshot()); return true; }
+    if (pathname === "/deck/archive") { sendJson(res, 200, archiveSnapshot()); return true; }
     openStream(req, res);
     return true;
   };

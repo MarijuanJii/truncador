@@ -1,35 +1,40 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![从 Chrome 网上应用店安装](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.5.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![从 Chrome 网上应用店安装](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
-  <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
+  <img src="../extension/icons/logo-t.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
 # Truncador — 确定性多 AI 执行引擎与上下文压缩器
 
-**v0.5.0** —— 面向长时间 AI 编程会话的本地优先上下文压缩、密钥脱敏与 QA 门控——现已加入 Web 驾驶舱（`/deck`）、2-of-2 法定人数门、自适应 VRAM 换挡模式、签名 Skill Cartridge、仅元数据目录，以及一键 `npm run setup`。运行时零 npm 依赖：runner 只用 Node 内置模块，扩展只用浏览器 Web API，别无其他。
+**v0.6.0** —— 面向长时间 AI 编程会话的本地优先上下文压缩、密钥脱敏与 QA 门控——现已加入**对比式 Top-2 突破记忆**、Ed25519 签名 cartridge 导出、崩溃恢复步骤日志、多标签页云端路由、Selector Doctor 与 `/arena` 基准测试器。运行时零 npm 依赖：runner 只用 Node 内置模块，扩展只用浏览器 Web API，别无其他。
 
 Truncador 让上下文窗口的"死亡"不再致命。它把滚动的项目状态压缩成脱敏检查点，在 **Cloud Architect**（规划工作的 AI）与 **Local Workhorse**（执行工作的模型）之间生成一键交接，并让每个 QA 步骤都经过本地 Sentinel 裁判门控——任何失败回执都不允许再烧掉一个回合。
 
 一切数据只留在 `chrome.storage.local` 和 `127.0.0.1` 上。没有服务器、没有遥测、没有依赖——连构建时也没有。
 
-## v0.5.0 新功能
+## 神经系统一览
 
-**Pass 2 —— 确定性执行与舰队扩展：**
+| 器官 | 组件 | 作用 |
+|---|---|---|
+| 👀 **眼与手** | Observer（`content.js` + 📸 Snap Tab）· runner 驱动器 | 看见 DOM、重载/点击/输入——无需人工介入即可自检 UI。 |
+| 👄 **口与耳** | Voice Co-Director（`[!SAY]` / `[!ASK_VOICE]`） | 本地 TTS 朗读脱敏文本；STT 聆听一条口头回答。 |
+| 🧠 **工作记忆** | 检查点、Deep Save、崩溃恢复步骤日志 | ≤180/≤1,200-token 状态，既扛得住上下文窗口之死*也*扛得住进程崩溃。 |
+| 📚 **长期记忆** | Architect archive（教训 + `[!POTENTIAL_PATTERN]`）、👑 Grand Ledger | 加权教训与对比式突破，可导出为签名 cartridge。 |
+| 🛡️ **免疫系统** | 自愈抗体 + Sentinel 门 | 从每一张 FAIL 回执中学习；确定性裁判绝不烧掉第三回合。 |
 
-- 🧭 **2-of-2 法定人数门**（`runner/quorum-gate.mjs`）—— 破坏性工作需 Architect + Sentinel 一致（PASS/FAIL/TIMEOUT）；破坏性路径模式（`.truncador/`、密钥、认证）硬性拒绝自动批准。
-- ☁️ **渐进式云端救援** —— 失败的本地步骤按 Tier 1 本地 → Tier 2 云端（仅脱敏负载）→ Tier 3 人工升级，绝不静默重试。
-- 🔀 **自适应 VRAM 换挡模式**（`[!SHIFT_ROLE]`、`runner/shift-scheduler.mjs`）—— VRAM 压力下在节点间热交换 Workhorse ↔ Architect，带 0600 会话账本、2,400-token 上限与断路器。
-- 📦 **签名 Skill Cartridge**（`runner/cartridge-loader.mjs`）—— `truncador-pack.json` 仅在 Ed25519 校验通过后加载；不可信指令被 `fence.js` 中和，可执行键硬性拒绝。
-- 🗺️ **可选加入的仅元数据目录**（`runner/directory-client.mjs`）—— Ed25519 签名心跳（60s TTL）广播能力；仅元数据、仅限 https/环回端点，不设 `TRUNCADOR_DIRECTORY_URL` 即关闭。
-- 🛠️ **`npm run setup`**（`scripts/setup.mjs`）—— 硬件调优器 + 栈体检一条命令：GPU 档位检测、llama-server 计划、`/deck` URL。
+## v0.6.0 新功能
 
-**Pass 1 —— 驾驶舱与语音：**
+- 📈 **单调能力包络** —— 角色预算在执行中途只向上棘轮；降级需要显式 `[!LESSON_OVERRIDE]`，绝不静默重置。
+- 🔁 **无围栏阶段交接** —— `[!STAGE_HANDOFF]...[/STAGE_HANDOFF]` 在阶段间搬运原始工作，零围栏逃逸；`/deck` 保留 Raw Handoff Vault。
+- 🛡️ **输出守卫 + 契约锁** —— Smart-Quote 与完整性守卫拦截截断回答；`[!API_LOCK]` 为整轮运行冻结 API 契约。
+- 🧬 **对比式记忆** —— Architect archive 无界，蒸馏 `{ antiPattern, fixPattern }` 突破（Sentinel FAIL 上 top-2 召回），把已验证教训（`weight ≥ 0.65`）导出为 Ed25519 签名 cartridge 包。
+- 📓 **崩溃恢复步骤日志** —— 每一步都记入日志；死掉的 runner 从停下的地方精确续跑，`[!LEASE]` 作用域完好。
+- 🗂️ **多标签页云端路由** —— 云端槽位跨标签页路由，到达标签页上限时自动 DOM 滚动；一键 **Selector Doctor** 修复损坏的 harness 选择器。
+- 🏟️ **`/arena` 基准测试器 + Project & Doctor API** —— UCB1 驱动的正面交锋排行榜；`POST /project/scan` 按你的技术栈匹配 cartridge，`POST /doctor/repair` 应用安全修复，`npm run invite --stream` 为每张邀请附上经校验的 StreamSync 房间链接。
 
-- 🖥️ **Web 驾驶舱 PWA** —— 可安装的 `GET /deck` 工作台：SSE Sentinel PASS/FAIL + Antibody 实时流、`[!LEASE]` 所有权板、Time-Lapse 拖拽条与沙箱化 StreamSync 抽屉（环回门控、零密钥）。
-- 🔐 **持久 TOFU 固定** —— 对端 Ed25519 密钥经 `~/.config/truncador/known-peers.json`（0600）跨重启存活；用 `invite.mjs --unpin` 轮换。按设计没有 HTTP unpin 路由。
-- 🎙️ **Discord 语音自动闪避** —— 可选闪避在 Discord 语音期间把媒体 sink-input 压低 35%，平滑恢复；Win/macOS 上为空操作。
+*（v0.5.0 的一切——`/deck` PWA、TOFU 固定、法定人数门、云端救援、`[!SHIFT_ROLE]`、cartridge 加载、`npm run setup`——保持现行；见下方变更日志。）*
 
 ## 为什么大多数 AI 工具在 8GB–16GB 消费级 GPU 上失败
 
@@ -204,13 +209,14 @@ npm run invite                    # prints a join one-liner for a friend's machi
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## 扩展愿景（演进路线）
+## 扩展愿景（v0.2.3 → v0.6.0 已交付）
 
 - **v0.2.3-dev** —— Away Mode：cwd 锁定的 stdin 适配器、Auto-KV Reset、Diff-Hash Loop Breaker、原子 WIP 提交、⏸ Pause & Shelve → ▶ Resume、VRAM Yield + Anti-Cheat Safe-Mode、msmtp/webhook 审批。
 - **v0.3.0-dev** —— 多节点集群注册表，带 🔒 Locked / 🔄 Dynamic 角色路由与弹出式 Node Cluster 面板；rootless `--network=none` Saboteur 沙箱；Observer 视觉探针；`doctor.mjs` + `bump-version.mjs`。
 - **v0.3.1** —— 弹出页署名页脚（作者 + 开源链接）、内容脚本与弹窗中的 Alt+Shift+K 暂停/恢复切换回退，以及修复后的 ▶ Start Runner 剪贴板命令。
 - **v0.4.0** —— 硬件调优器（`tune.mjs`）、带 ZK 加入握手的好友算力邀请令牌（`invite.mjs`）、零 git 项目引导器（`POST /project/init`）、Game Dev 预设 + Scene/Meta/GC lint 门控（`gamedev-gate.mjs`），以及 Pass 2C 加固：哈希链审计日志、TOFU 节点固定、探针上限、清单 CSP 门控。
-- **v0.5.0** *（当前）* —— Web 驾驶舱 PWA（`/deck`，SSE 实时流 + Time-Lapse）、持久 TOFU 固定、Discord 自动闪避；2-of-2 法定人数门、渐进式云端救援、自适应 VRAM 换挡模式（`[!SHIFT_ROLE]`）、签名 Skill Cartridge、仅元数据目录与 `npm run setup`。下一步：squads——4–6 节点层级联邦、角色晋升/重平衡、条件 `[!RACE: n=2]`、带实时倒计时 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave；Shadow Architect 故障切换与 `$0` P2P 信令仍在蓝图。
+- **v0.5.0** —— Web 驾驶舱 PWA（`/deck`，SSE 实时流 + Time-Lapse）、持久 TOFU 固定、Discord 自动闪避；2-of-2 法定人数门、渐进式云端救援、自适应 VRAM 换挡模式（`[!SHIFT_ROLE]`）、签名 Skill Cartridge、仅元数据目录与 `npm run setup`。下一步：squads——4–6 节点层级联邦、角色晋升/重平衡、条件 `[!RACE: n=2]`、带实时倒计时 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave；Shadow Architect 故障切换与 `$0` P2P 信令仍在蓝图。
+- **v0.6.0** *（当前）* —— 单调能力包络、无围栏 `[!STAGE_HANDOFF]` + Raw Handoff Vault、输出守卫与 `[!API_LOCK]`、带对比式 top-2 蒸馏与签名 cartridge 导出的无界 Architect archive、崩溃恢复日志、多标签页云端路由、Selector Doctor、`/arena` 基准测试器、`/project/scan` + `/doctor/repair`、`invite --stream`。下一步：Shadow Architect 故障切换（签名 `#shadow=` 邀请）、$0 P2P 信令、2-of-2 ZK 回执。
 
 完整设计：[ARCHITECTURE.md](ARCHITECTURE.zh-CN.md) · 实战搭建：
 [RECIPES.md](RECIPES.zh-CN.md)

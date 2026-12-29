@@ -10,6 +10,8 @@
  * registers via POST /nodes. Zero runtime npm dependencies. Usage:
  *   host : node scripts/invite.mjs [--host=http://127.0.0.1:4815]
  *          [--roles=verifier,observer,audio] [--name=friend-box] [--ttl-minutes=60]
+ *          [--stream=<room> | --stream <room>]  (v0.6.0-dev Pass 2: also prints a
+ *          StreamSync room link so the friend watches the run while they join)
  *   join : node scripts/invite.mjs --join=<TOKEN> [--self-url=http://<tailscale-ip>:4815]
  *   pin  : node scripts/invite.mjs --unpin <nodeId>   (v0.5.0: drop a persisted
  *          TOFU key from known-peers.json after out-of-band fingerprint checks —
@@ -22,11 +24,27 @@ import { findRunnerSecret } from "./doctor.mjs";
 import { signRequest } from "../runner/truncador-runner.mjs";
 import { generatePeerKeyPair, signChallenge } from "../runner/zk-peer-auth.mjs";
 import { createTofuPinStore, resolvePinsFile } from "../runner/tofu-pins.mjs";
+import { STREAMSYNC_URL } from "../runner/deck-routes.mjs";
 
 export const INVITE_VERSION = 1;
 export const DEFAULT_SIDECAR_ROLES = ["verifier", "observer", "audio"];
 export const DEFAULT_TTL_MINUTES = 60;
 export const DEFAULT_HOST_URL = "http://127.0.0.1:4815";
+
+/** Stream room ids: alphanumeric/-/_ only, 1–64 chars (URL-safe by construction). */
+export const STREAM_ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * v0.6.0-dev Pass 2: combined invite line — the peer join token PLUS a
+ * StreamSync room link so the friend can watch the host run while joining.
+ * Throws on a malformed room id (never interpolates free text into a URL).
+ */
+export function buildStreamInvite({ token, room }) {
+  const safeRoom = String(room || "").trim();
+  if (!STREAM_ROOM_RE.test(safeRoom)) throw new Error(`invalid --stream room "${safeRoom.slice(0, 40)}" (use [A-Za-z0-9_-], 1–64 chars)`);
+  const link = `${STREAMSYNC_URL}#room=${encodeURIComponent(safeRoom)}`;
+  return { room: safeRoom, link, combined: `${buildJoinCommand(token)}\n${link}` };
+}
 
 /** Mint an invite token: base64url(JSON payload). Throws when no runner secret exists. */
 export function createInvite({ host = DEFAULT_HOST_URL, roles = DEFAULT_SIDECAR_ROLES, name = "",
@@ -142,12 +160,19 @@ if (isMain) {
     } catch (err) { console.error(`❌ join failed: ${err.message}`); process.exit(1); }
   } else { // host side: mint a token and print the copy-pasteable join line
     const roles = String(arg("roles", DEFAULT_SIDECAR_ROLES.join(","))).split(",").map((s) => s.trim()).filter(Boolean);
+    const streamIdx = process.argv.indexOf("--stream"); // space-separated: --stream <room>
+    const streamRoom = streamIdx !== -1 ? process.argv[streamIdx + 1] : arg("stream", "");
     try {
       const ttl = Number(arg("ttl-minutes", DEFAULT_TTL_MINUTES)) || DEFAULT_TTL_MINUTES;
       const token = createInvite({ host: arg("host", DEFAULT_HOST_URL), roles, name: arg("name", ""), ttlMinutes: ttl });
       const exp = new Date(parseInvite(token).exp).toISOString();
       console.log(`🎟️  Truncador sidecar invite — roles: ${roles.join(", ")} · expires ${exp}`);
-      console.log(`\n📋 Send your friend this one line to run inside their truncador checkout:\n\n${buildJoinCommand(token)}\n`);
+      if (streamRoom) { // Pass 2: combined peer invite + StreamSync room link
+        const stream = buildStreamInvite({ token, room: streamRoom });
+        console.log(`\n📋 Send your friend these two lines (join + watch room "${stream.room}"):\n\n${stream.combined}\n`);
+      } else {
+        console.log(`\n📋 Send your friend this one line to run inside their truncador checkout:\n\n${buildJoinCommand(token)}\n`);
+      }
     } catch (err) { console.error(`❌ ${err.message}`); process.exit(1); }
   }
 }

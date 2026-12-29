@@ -38,7 +38,7 @@ import { REPLAY_WINDOW_MS, signRequest, verifySignature } from "./http-auth.mjs"
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveBootSecret, signRequest, verifySignature, REPLAY_WINDOW_MS }; // extracted modules keep their public surface
-export const RUNNER_VERSION = "0.5.0";
+export const RUNNER_VERSION = "0.6.0";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const DEFAULT_WATCHDOG_MS = 20_000; // token-stall watchdog

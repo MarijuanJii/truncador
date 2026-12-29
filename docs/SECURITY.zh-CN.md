@@ -1,10 +1,10 @@
 > 🌐 [English](../SECURITY.md) · [README](README.zh-CN.md)
 
-# Truncador — 安全模型（v0.5.0）
+# Truncador — 安全模型（v0.6.0）
 
 Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下文压缩，另附一个可选的本地 runner 守护进程与多节点集群。本文是其安全态势的审计就绪摘要。
 
-## 12 层纵深防御安全地图（v0.5.0）
+## 12 层纵深防御安全地图（v0.6.0）
 
 四个信任区、十二个层级——任何单层被突破，其后的防线依然屹立：
 
@@ -13,7 +13,7 @@ Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下
 | 🟢 **区 1 — 浏览器**（扩展页面与内容脚本） | **L1** 精确站点主机白名单 + 点击授权的可选来源 · **L2** 零动态 HTML sink + `'self'` CSP，无 inline/eval · **L3** 分层脱敏器在存储、剪贴板或导出*之前*清洗密钥 |
 | 🔵 **区 2 — 环回守护进程**（`127.0.0.1:4815`） | **L4** 环回绑定 + Host 头门控（`403 HOST_REJECTED`） · **L5** HMAC-SHA256 请求签名、≤60s 重放窗口、`timingSafeEqual` · **L6** 哈希链追加式审计日志（篡改*可证*） |
 | 🟣 **区 3 — 舰队网格**（LAN / Tailscale 对端） | **L7** Ed25519 TOFU 密钥固定，持久化 0600 `known-peers.json` · **L8** 256 KB 探测体上限 + 对端元数据 ANSI 剥离 · **L9** Rootless Saboteur 沙箱：`--network=none`、只读仓库、512 MB / 1 CPU / 30s |
-| 🟠 **区 4 — 执行门控**（v0.5.0） | **L10** 2-of-2 法定人数门：破坏性路径（`.truncador/`、密钥、认证）绝不自动批准 · **L11** 签名 Skill Cartridge：Ed25519 校验，`fence.js` 中和不可信指令，可执行键硬性拒绝 · **L12** 可选加入的目录仅存元数据，Ed25519 签名心跳，仅限 https/环回端点 |
+| 🟠 **区 4 — 执行门控**（v0.5.0 → v0.6.0） | **L10** 2-of-2 法定人数门：破坏性路径（`.truncador/`、密钥、认证）绝不自动批准 · **L11** 签名 Skill Cartridge：Ed25519 校验，`fence.js` 中和不可信指令，可执行键硬性拒绝 · **L12** 可选加入的目录仅存元数据，Ed25519 签名心跳，仅限 https/环回端点 |
 
 横切不变量：运行时零 npm 依赖（仅 Node 内置模块）、确定性哈希发布（`SHA256SUMS.txt`），以及每次 spawn 都 `shell: false`——由 `npm run audit` 门控 1–10 在每次发布时强制。
 
@@ -96,11 +96,18 @@ Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下
 - `background` ↔ `content`：capture/checkpoint/insert-prompt 消息；content script 只在白名单来源上运行。
 - `protocol.js` 定义规范线路标签（`[!FOCUS:]`、`[!CHECKPOINT]` 等），无论 UI 语言如何**永远是英文**；`i18n.js` 只本地化面向人的标签。
 
+## v0.6.0 附录 —— Architect 记忆与 cartridge 导出
+
+- **签名对比式 cartridge 导出**（`POST /architect/cartridge/export`）：仅 `weight >= 0.65` 的教训有资格导出，且每个导出的模式在签名*之前*都先过分层脱敏器——密钥永远搭不上车。Ed25519 私钥来自 `TRUNCADOR_CARTRIDGE_PRIVKEY`（PEM 或 base64 seed）；未设置时该路由铸造临时密钥对、只返回公钥半（`publicKeyPem`，可用 `TRUNCADOR_CARTRIDGE_PUBKEY` 核验）。导出是 fail-closed 的：没有已验证教训的 archive 应答 `424 NO_VERIFIED_LESSONS`，而不是发一个近乎空的包。
+- **Architect archive 隐私**：JSONL archive 位于 `~/.config/truncador/architect-archive.jsonl`（模式 0600），除上述经校验的导出外绝不离开本机；`[!POTENTIAL_PATTERN]` 捕获存储的是脱敏后的 anti/fix 模式对，不是原始转录。
+- **崩溃恢复步骤日志**同样仅本地（环回守护进程），因此会话中途崩溃后的重放不会有任何状态越过网络。
+
 ## 已知局限（诚实清单）
 
 1. **尾部截断没有外部锚点就无法检测。** 有写权限的攻击者可以丢掉最后几行且什么都不重签——链校验到新的尾部为止依然通过。`npm run audit:logs` 打印头部 mac；把它记录到本机之外（或以只读/离机方式运送 `audit.jsonl`）才能检测截断。
 2. **链密钥与日志住在同一台主机上。** root 级攻击者两者都能读，并重新签造一段伪造历史。链抬高了随手篡改的门槛并提供取证证据；它不是远程证明系统。
-3. **TOFU 固定共享主机的信任域。** 固定在 v0.5.0 起跨重启持久，但固定文件住在同一台机器上：root 级攻击者可以读取并替换它。高保障舰队请配合带外指纹核验。
+3. **TOFU 固定共享主机的信任域。** 固定在 v0.5.0 起跨重启持久，但固定文件住在同一台机器上：有写权限的 root 级攻击者可改写 `known-peers.json` 为被调包的密钥背书。高保障舰队请配合带外指纹核验。
+4. **遗留日志会失败一次。** 从 v0.4.0 之前升级：在信任校验结果之前，先删除或轮转现有的未链接 `audit.jsonl`。
 
 ## 报告漏洞
 
@@ -110,4 +117,3 @@ Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下
 - 🐙 仓库 Security 标签页的 GitHub **Private Vulnerability Reporting**。
 
 请附上复现步骤、受影响版本（popup 页脚或 `package.json`）与影响评估。预计 72 小时内确认；修复经审计门控落地，随下一个补丁版本发布——除非你偏好匿名，否则给予署名。
-4. **遗留日志会失败一次。** 从 v0.4.0 之前升级：在信任校验结果之前，先删除或轮转现有的未链接 `audit.jsonl`。

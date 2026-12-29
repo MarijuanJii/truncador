@@ -1,18 +1,42 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![從 Chrome 線上應用商店安裝](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.5.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![從 Chrome 線上應用商店安裝](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
-  <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
+  <img src="../extension/icons/logo-t.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
 # Truncador — 確定性多 AI 執行引擎與上下文壓縮器
 
-**v0.5.0** —— 為長時間 AI 程式開發會話打造的本端優先上下文壓縮、金鑰去識別化與 QA 閘道——現在加入 Web 駕駛艙（`/deck`）、2-of-2 法定人數閘、自適應 VRAM 換擋模式、簽章 Skill Cartridge、僅後設資料目錄，以及一鍵 `npm run setup`。執行期零 npm 相依：runner 只用 Node 內建模組，擴充功能只用瀏覽器 Web API，別無其他。
+**v0.6.0** —— 為長時間 AI 程式開發會話打造的本端優先上下文壓縮、金鑰去識別化與 QA 閘道——現在加入**對比式 top-2 突破記憶**、Ed25519 簽章 cartridge 匯出、當機續跑步驟日誌、多分頁雲端路由、Selector Doctor 與 `/arena` 跑分器。執行期零 npm 相依：runner 只用 Node 內建模組，擴充功能只用瀏覽器 Web API，別無其他。
 
 Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新的專案狀態壓縮成去識別化的檢查點，在 **Cloud Architect**（規劃工作的 AI）與 **Local Workhorse**（執行工作的模型）之間產出一鍵交接，並且讓每個 QA 步驟都通過本地 Sentinel 裁判閘道——任何失敗憑證都不准再燒掉一個回合。
 
 所有資料只留在 `chrome.storage.local` 與 `127.0.0.1` 上。沒有伺服器、沒有遙測、沒有相依套件——連建置時也沒有。
+
+已上架 **Chrome 線上應用商店**，或以未封裝方式載入本組建（見下方*驗證與載入*）。
+
+## 神經系統一覽
+
+| 器官 | 元件 | 作用 |
+|---|---|---|
+| 👀 **眼睛與手** | Observer（`content.js` + 📸 Snap Tab）· runner 驅動程式 | 看見 DOM、重載/點擊/輸入——無需人工介入即可自我測試 UI。 |
+| 👄 **嘴巴與耳朵** | Voice Co-Director（`[!SAY]` / `[!ASK_VOICE]`） | 本機 TTS 朗讀已去識別化的文字；STT 聆聽一則口頭回答。 |
+| 🧠 **工作記憶** | Checkpoint、Deep Save、當機續跑步驟日誌 | ≤180/≤1,200-token 狀態，撐過上下文視窗之死*與*程序當機。 |
+| 📚 **長期記憶** | Architect archive（教訓 + `[!POTENTIAL_PATTERN]`）、👑 Grand Ledger | 加權教訓與對比式突破，可匯出為簽章 cartridge。 |
+| 🛡️ **免疫系統** | Self-Healing Antibodies + Sentinel gate | 從每個 FAIL 憑證學習；決定性裁判絕不燒掉第三個回合。 |
+
+## v0.6.0 新功能
+
+- 📈 **單調能力封套（Monotonic Capability Envelopes）** —— 角色預算在執行中只向上棘輪；降級需要明確的 `[!LESSON_OVERRIDE]`，絕不靜默重設。
+- 🔁 **無圍欄階段交接** —— `[!STAGE_HANDOFF]...[/STAGE_HANDOFF]` 在各階段間搬運原始工作，零圍欄逸出；`/deck` 保有 Raw Handoff Vault。
+- 🛡️ **輸出保衛 + 契約鎖定** —— Smart-Quote 與完整性保衛擋下截斷的回答；`[!API_LOCK]` 為整個執行凍結 API 契約。
+- 🧬 **對比式記憶** —— Architect archive 無上限，並蒸餾 `{ antiPattern, fixPattern }` 突破（Sentinel FAIL 時 top-2 召回），將已驗證教訓（`weight ≥ 0.65`）匯出為 Ed25519 簽章 cartridge 包。
+- 📓 **當機續跑步驟日誌** —— 每個步驟都寫入日誌；死掉的 runner 從停止處精確恢復，`[!LEASE]` 範圍完好如初。
+- 🗂️ **多分頁雲端路由** —— 雲端 slot 跨分頁路由，到達分頁上限時自動 DOM 接力；一鍵 **Selector Doctor** 修復損壞的測試框架選擇器。
+- 🏟️ **`/arena` 跑分器 + 專案與 Doctor API** —— UCB1 餵入的排行榜供對戰執行；`POST /project/scan` 將 cartridge 對應到你的堆疊，`POST /doctor/repair` 套用安全修復，`npm run invite --stream` 為每張邀請加上已驗證的 StreamSync 房間連結。
+
+*（v0.5.0 的一切——`/deck` PWA、TOFU 釘定、法定人數閘、雲端救援、`[!SHIFT_ROLE]`、cartridge 載入、`npm run setup`——維持現行；見下方變更記錄。）*
 
 ## v0.5.0 新功能
 
@@ -198,19 +222,25 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 # v0.4.0: hardware tuner + friend invite minting
 npm run tune                      # tier recommendation + llama-server command (--bench to measure)
 npm run invite                    # prints a join one-liner for a friend's machine
+npm run setup                     # v0.5.0：tuner + doctor 組合——一條命令到就緒堆疊
+
+# 一行跨作業系統網格：每台機器裝 Tailscale（Windows/macOS/Linux），
+# 然後 `npm run invite` —— peer 經 tailnet 以 Ed25519 ZK 握手加入；無需連接埠轉發。
 
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## 擴展藍圖（演進路線）
+## 擴展藍圖（v0.2.3 → v0.6.0 已出貨）
 
 - **v0.2.3-dev** —— Away Mode：cwd 鎖定的 stdin 介面卡、Auto-KV Reset、Diff-Hash Loop Breaker、原子 WIP 提交、⏸ Pause & Shelve → ▶ Resume、VRAM Yield + Anti-Cheat Safe-Mode、msmtp/webhook 核准。
 - **v0.3.0-dev** —— 多節點叢集註冊表，附 🔒 Locked / 🔄 Dynamic 角色路由與彈出式 Node Cluster 面板；rootless `--network=none` Saboteur 沙箱；Observer 視覺探測；`doctor.mjs` + `bump-version.mjs`。
 - **v0.3.1** —— 彈出頁署名頁腳（作者 + 開源連結）、內容腳本與彈出視窗中的 Alt+Shift+K 暫停/恢復切換備援，以及修正後的 ▶ Start Runner 剪貼簿指令。
 - **v0.4.0** —— 硬體調校器（`tune.mjs`）、附 ZK 加入握手的好友算力邀請權杖（`invite.mjs`）、零 git 專案引導器（`POST /project/init`）、Game Dev 預設 + Scene/Meta/GC lint 閘道（`gamedev-gate.mjs`），以及 Pass 2C 加固：雜湊鏈稽核日誌、TOFU 節點釘定、探測上限、manifest CSP 閘道。
-- **v0.5.0** *（目前）* —— Web 駕駛艙 PWA（`/deck`，SSE 即時串流 + Time-Lapse）、持久 TOFU 釘選、Discord 自動閃避；2-of-2 法定人數閘、漸進式雲端救援、自適應 VRAM 換擋模式（`[!SHIFT_ROLE]`）、簽章 Skill Cartridge、僅後設資料目錄與 `npm run setup`。下一步：squads——4–6 節點階層式聯邦、角色晉升/再平衡、條件式 `[!RACE: n=2]`、附即時倒數 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave；Shadow Architect 故障轉移與 `$0` P2P 訊號傳遞仍在藍圖。
+- **v0.4.5** —— Voice Co-Director（`[!SAY]` / `[!ASK_VOICE]`）、👑 Grand Ledger 檢查點合併器、Self-Healing Antibody 免疫記憶、UCB1 bandit 路由、`[!LEASE]` 隊友租約與 Sentinel PASS timelapse 帳本。
+- **v0.5.0** —— Web 駕駛艙 PWA（`/deck`，SSE 即時串流 + Time-Lapse）、持久 TOFU 釘選、Discord 自動閃避；2-of-2 法定人數閘、漸進式雲端救援、自適應 VRAM 換擋模式（`[!SHIFT_ROLE]`）、簽章 Skill Cartridge、僅後設資料目錄與 `npm run setup`。
+- **v0.6.0** *（目前）* —— 單調能力封套、無圍欄 `[!STAGE_HANDOFF]` + Raw Handoff Vault、輸出保衛 + `[!API_LOCK]`、無上限 Architect archive 附對比式 top-2 蒸餾與簽章 cartridge 匯出、當機續跑步驟日誌、多分頁雲端路由、Selector Doctor、`/arena` 跑分器、`/project/scan` + `/doctor/repair`、`invite --stream`。下一步：Shadow Architect 故障轉移（簽章 `#shadow=` 邀請）、`$0` P2P 訊號傳遞、2-of-2 ZK 收據。
 
 完整設計：[ARCHITECTURE.md](ARCHITECTURE.zh-TW.md) · 實戰搭建：
 [RECIPES.md](RECIPES.zh-TW.md)

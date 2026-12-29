@@ -2,7 +2,7 @@
 
 # Truncador — Arquitetura
 
-**v0.5.0** referência de design. Cada componente abaixo obedece às duas restrições duras deste codebase: **≤350 LOC por arquivo** (imposto por `scripts/audit.mjs`) e **zero dependências npm em runtime** (somente built-ins do Node + Web APIs do navegador). As seções de roadmap são blueprints prospectivos; o núcleo v0.5.0 está totalmente implementado e testado em `tests/`.
+**v0.6.0** referência de design. Cada componente abaixo obedece às duas restrições duras deste codebase: **≤350 LOC por arquivo** (imposto por `scripts/audit.mjs`) e **zero dependências npm em runtime** (somente built-ins do Node + Web APIs do navegador). As seções de roadmap são blueprints prospectivos; a v0.6.0 (Passes 1–2) está totalmente implementada e testada em `tests/`.
 
 ## 1. A stack autônoma de 6 papéis
 
@@ -167,9 +167,9 @@ Um host de sala pode conceder controle temporário de uma superfície de entrada
 
 Leaderboards por papel (Architect / Scout / Workhorse / Verifier / Observer) com **tetos de badge Apex em 250 / 500 / 2,500** vitórias por papel, mais um **ticker de MVP & Clutch Save**. Sentinels são excluídos da pontuação de MVP por design: o árbitro não compete.
 
-## 16. Núcleo v0.4.5 → v0.5.0 — diretor, ledger, lease, cockpit, quórum, cartridges
+## 16. Núcleo v0.4.5 → v0.6.0 — diretor, ledger, leases, cockpit, quórum, cartridges, memória contrastiva
 
-Todos os seis módulos estão implementados e testados (`tests/v045-*.test.js`):
+Todos os módulos abaixo estão implementados e testados (`tests/v045-*`, `tests/v050-*`):
 
 - **Voice Co-Director** (`extension/voice-director.js`) — analisa `[!SAY:]` / `[!ASK_VOICE:]` em respostas de IA; redige toda utterance antes de falar; o runner expõe as costuras assinadas `/audio/speak` + `/voice/note`.
 - **Grand Ledger** (`extension/grand-ledger.js`) — mescla checkpoints compartilhados em uma árvore projeto → pinned-first com roll-ups por projeto deduplicados.
@@ -179,22 +179,26 @@ Todos os seis módulos estão implementados e testados (`tests/v045-*.test.js`):
 - **Time-Lapse Ledger** (`extension/timelapse-ledger.js`) — replay visual limitado de vereditos PASS do Sentinel.
 - **Novidades v0.5.0 Pass 1**: pins TOFU persistentes (`tofu-pins.mjs` → `known-peers.json`, 0600, apenas CLI `--unpin`), auto-ducking do Discord (`audio-bridge.mjs`), cockpit web PWA somente leitura (`/deck`) com gate loopback.
 - **Novidades v0.5.0 Pass 2**: gate de quórum (`quorum-gate.mjs`, caminhos destrutivos nunca auto-aprovados), modo shift adaptativo (`shift-scheduler.mjs`, `[!SHIFT_ROLE]`, ledger 0600 + circuit breaker), Skill Cartridges assinadas (`cartridge-loader.mjs` + `fence.js`), diretório, `v050-routes.mjs`, `npm run setup`.
+- **Novidades v0.6.0** (`tests/v060-*`, todas verdes): Monotonic Capability Envelopes; `[!STAGE_HANDOFF]` fence-free + Raw Handoff Vault no `/deck`; output guards Smart-Quote & Completeness; contract guard `[!API_LOCK]`; arquivo do Architect ilimitado (`architect-memory.mjs`) com destilação contrastiva top-2 de `{antiPattern, fixPattern}` e exportação de cartridge assinada Ed25519 (`POST /architect/cartridge/export`); step journal crash-resume (`step-journal.mjs`); roteamento multi-aba de slots cloud + DOM rollover (`tab-orchestrator.js`, `v060-routes.mjs`, `v060-pass2-routes.mjs`); Selector Doctor; benchmarker `/arena`; `POST /project/scan`; `POST /doctor/repair`; `npm run invite --stream`.
 
-## 17. Mapa de arquivos (v0.5.0)
+## 17. Mapa de arquivos (v0.6.0)
 
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
-                      grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
-  icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
+                      grand-ledger, antibody-store, bandit-router, timelapse-ledger,
+                      popup-deck, selectors, tab-orchestrator…)
+  icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg,
+                      logo-t.svg (banner do README)
 runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
                       + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
                       + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
                       + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
                       + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
-                      (127.0.0.1:4815)
+                      + architect-memory.mjs + step-journal.mjs + v060-routes.mjs
+                      + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,
                       bump-version.mjs, build-chromium/firefox.mjs
-tests/                28 test files — node --test tests/
+tests/                31 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

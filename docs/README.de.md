@@ -1,18 +1,40 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![Im Chrome Web Store installieren](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.5.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Im Chrome Web Store installieren](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
-  <img src="../extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
+  <img src="../extension/icons/logo-t.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
 # Truncador — Deterministische Multi-KI-Ausführungs-Engine & Kontext-Kompressor
 
-**v0.5.0** — lokale-first Kontextkompression, Secret-Redaction und QA-Gating für lange KI-Coding-Sessions — jetzt mit dem Web-Cockpit (`/deck`), dem 2-of-2-Quorum-Gate, dem adaptiven VRAM-Shift-Modus, signierten Skill Cartridges, einem Nur-Metadaten-Directory und `npm run setup` in einem Befehl. Null npm-Laufzeitabhängigkeiten: Node-Built-ins im Runner, Browser-Web-APIs in der Extension, sonst nichts.
+**v0.6.0** — lokale-first Kontextkompression, Secret-Redaction und QA-Gating für lange KI-Coding-Sessions — jetzt mit kontrastivem Top-2-Durchbruchs-Gedächtnis, Ed25519-signiertem Cartridge-Export, Crash-Resume-Schritt-Journal, Multi-Tab-Cloud-Routing, dem Selector Doctor und dem `/arena`-Benchmarker. Null npm-Laufzeitabhängigkeiten: Node-Built-ins im Runner, Browser-Web-APIs in der Extension, sonst nichts.
 
 Truncador überlebt den Tod von Kontextfenstern. Es komprimiert rollenden Projektzustand in redigierte Checkpoints, erzeugt One-Click-Handoffs zwischen einem **Cloud Architect** (der KI, die Ihre Arbeit plant) und einem **Local Workhorse** (dem Modell, das sie ausführt), und schickt jeden QA-Schritt durch einen lokalen Sentinel-Schiedsrichter, bevor ein Fehlerbeleg überhaupt einen weiteren Turn verbrennen darf.
 
 Alles bleibt in `chrome.storage.local` und auf `127.0.0.1`. Keine Server, keine Telemetrie, keine Abhängigkeiten — nicht einmal zur Build-Zeit. Im **Chrome Web Store** erhältlich oder als Repo-Build entpackt laden (siehe *Verifizieren & laden* unten).
+
+## Das Nervensystem auf einen Blick
+
+| Organ | Komponente | Was es tut |
+|---|---|---|
+| 👀 **Augen & Hände** | Observer (`content.js` + 📸 Snap Tab) · Runner-Treiber | Sieht den DOM, reloadet/klickt/tippt — selbsttestet UI ohne menschlichen Eingriff. |
+| 👄 **Mund & Ohren** | Voice-Co-Director (`[!SAY]` / `[!ASK_VOICE]`) | Lokale TTS spricht redigierte Text vor; STT lauscht auf eine gesprochenen Antwort. |
+| 🧠 **Arbeitsgedächtnis** | Checkpoints, Deep Save, Crash-Resume-Schritt-Journal | ≤180/≤1,200-Token-Zustand, der den Tod von Kontextfenstern *und* Prozess-Abstürzen überlebt. |
+| 📚 **Langzeitgedächtnis** | Architect-Archiv (Lessons + `[!POTENTIAL_PATTERN]`), 👑 Grand Ledger | Gewichtete Lessons und kontrastive Durchbrüche, exportierbar als signierte Cartridges. |
+| 🛡️ **Immunsystem** | Selbstheilende Antibodies + Sentinel-Gate | Lernt aus jedem FAIL-Beleg; der deterministische Schiedsrichter verbrennt nie einen dritten Turn. |
+
+## Neu in v0.6.0
+
+- 📈 **Monotone Capability Envelopes** — Rollen-Budgets rasten mid-run nur aufwärts ein; ein Downgrade braucht ein explizites `[!LESSON_OVERRIDE]`, nie ein stills Reset.
+- 🔁 **Fence-freier Stage-Handoff** — `[!STAGE_HANDOFF]...[/STAGE_HANDOFF]` bewegt rohe Arbeit zwischen Stages ohne Fence-Escaping; `/deck` behält einen Raw Handoff Vault.
+- 🛡️ **Output Guards + Contract Lock** — Smart-Quote- & Completeness-Guards stoppen abgeschnittene Antworten; `[!API_LOCK]` friert einen API-Contract für den ganzen Run ein.
+- 🧬 **Kontrastives Gedächtnis** — das Architect-Archiv ist unbegrenzt und destilliert `{ antiPattern, fixPattern }`-Durchbrüche (Top-2-Recall bei Sentinel-FAIL) und exportiert verifizierte Lessons (`weight ≥ 0.65`) als Ed25519-signierte Cartridge-Packs.
+- 📓 **Crash-Resume-Schritt-Journal** — jeder Schritt wird journalisiert; ein toter Runner setzt exakt dort wieder auf, wo er stehen geblieben ist, `[!LEASE]`-Scopes inklusive.
+- 🗂️ **Multi-Tab-Cloud-Routing** — Cloud-Slots routen über Tabs mit automatischem DOM-Rollover am Tab-Deckel; ein Klick auf den **Selector Doctor** repariert kaputte Harness-Selektoren.
+- 🏟️ **`/arena`-Benchmarker + Projekt- & Doctor-APIs** — UCB1-gespeistes Leaderboard für Head-to-Head-Runs; `POST /project/scan` matcht Cartridges zu deinem Stack, `POST /doctor/repair` wendet sichere Fixes an, `npm run invite --stream` hängt einen validierten StreamSync-Room-Link an jede Einladung.
+
+*(Alles aus v0.5.0 — `/deck` PWA, TOFU-Pins, Quorum Gate, Cloud Rescue, `[!SHIFT_ROLE]`, Cartridge-Loading, `npm run setup` — bleibt aktuell; siehe Changelog unten.)*
 
 ## Neu in v0.5.0
 
@@ -216,14 +238,15 @@ npm run invite                    # prints a join one-liner for a friend's machi
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Scaling-Vision (Evolution-Roadmap)
+## Scaling-Vision (v0.2.3 → v0.6.0 ausgeliefert)
 
 - **v0.2.3-dev** — Away Mode: cwd-gesperrte stdin-Adapter, Auto-KV Reset, Diff-Hash Loop Breaker, atomare WIP-Commits, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook-Freigaben.
 - **v0.3.0-dev** — Multi-Knoten-Cluster-Registry mit 🔒 Locked / 🔄 Dynamic Rollen-Routing und Node-Cluster-Panel im Popup; rootless `--network=none` Saboteur-Sandbox; Observer-Visusonde; `doctor.mjs` + `bump-version.mjs`.
 - **v0.3.1** — Attributions-Footer im Popup (Autor + Open-Source-Links), Alt+Shift+K Pause/Resume-Toggle-Fallback in Content-Script und Popup, korrigierter ▶ Start Runner Zwischenablage-Befehl.
 - **v0.4.0** — Hardware-Tuner (`tune.mjs`), Computing-Einladungstokens für Freunde mit ZK-Join-Handshake (`invite.mjs`), Git-freier Projekt-Initialisierer (`POST /project/init`), Game-Dev-Preset + Scene/Meta/GC-Lint-Gate (`gamedev-gate.mjs`) und Pass-2C-Härtung: Hash-gekettestes Audit-Log, TOFU-Knoten-Pinning, Sonden-Limits, Manifest-CSP-Gates.
 - **v0.4.5** — Cross-Reality-Voice-Co-Director (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, selbstheilendes Antibody-Immungedächtnis, UCB1-Bandit-Router, Datei-Eigentums-Leases (`[!LEASE]`) und Time-Lapse-Ledger — alle Module implementiert und getestet.
-- **v0.5.0** *(aktuell)* — Pass 1: Web-Cockpit-PWA (`/deck` mit Live-SSE-Streams + Time-Lapse), persistentes TOFU-Pinning, Discord Auto-Ducking. Pass 2: 2-of-2-Quorum-Gate, progressives Cloud-Rescue, adaptiver VRAM-Shift-Modus (`[!SHIFT_ROLE]`), signierte Skill Cartridges, Opt-in-Nur-Metadaten-Directory, `npm run setup`. Als Nächstes: Squads — hierarchische Föderation aus 4–6 Knoten, Rollen-Promotion/Rebalancing, bedingtes `[!RACE: n=2]`, `DRAINING_NODE` ⏸ Finish & Leave mit Live-Countdown-ETA; Shadow-Architect-Failover und $0-P2P-Signaling bleiben Blueprint.
+- **v0.5.0** — Pass 1: Web-Cockpit-PWA (`/deck` mit Live-SSE-Streams + Time-Lapse), persistentes TOFU-Pinning, Discord Auto-Ducking. Pass 2: 2-of-2-Quorum-Gate, progressives Cloud-Rescue, adaptiver VRAM-Shift-Modus (`[!SHIFT_ROLE]`), signierte Skill Cartridges, Opt-in-Nur-Metadaten-Directory, `npm run setup`. Als Nächstes: Squads — hierarchische Föderation aus 4–6 Knoten, Rollen-Promotion/Rebalancing, bedingtes `[!RACE: n=2]`, `DRAINING_NODE` ⏸ Finish & Leave mit Live-Countdown-ETA; Shadow-Architect-Failover und $0-P2P-Signaling bleiben Blueprint.
+- **v0.6.0** *(aktuell)* — Monotone Capability Envelopes, fence-freier `[!STAGE_HANDOFF]` + Raw Handoff Vault, Output Guards + `[!API_LOCK]`, unbegrenztes Architect-Archiv mit kontrastiver Top-2-Destillation & signiertem Cartridge-Export, Crash-Resume-Journal, Multi-Tab-Cloud-Routing, Selector Doctor, `/arena`-Benchmarker, `/project/scan` + `/doctor/repair`, `invite --stream`. Als Nächstes: Shadow-Architect-Failover (signierte `#shadow=`-Einladungen), $0-P2P-Signaling, 2-of-2-ZK-Belege.
 
 Vollständiges Design: [ARCHITECTURE.md](ARCHITECTURE.de.md) · Praktische Setups:
 [RECIPES.md](RECIPES.de.md)

@@ -51,7 +51,7 @@ mesh that register over an Ed25519 ZK handshake (native node:crypto;
 - **Thermal watchdog**: any node reporting `gpuTempC` above 82 °C is routed
   around automatically (`fallbackReason: "thermal_throttle"`); doctor/popup flag hot nodes ⚠️.
 
-### v0.5.0 — one command to a ready stack
+### v0.5.0 → v0.6.0 — one command to a ready stack
 
 `npm run setup` runs tuner + doctor in one shot (GPU tier, llama-server plan,
 `/deck` URL); `http://127.0.0.1:4815/deck` opens the Web Cockpit — SSE
@@ -61,6 +61,8 @@ Sentinel/Antibody feed, lease board, Time-Lapse scrubber, Topology/Briefing.
   under VRAM pressure — 0600 session ledgers, 2,400-token cap, circuit breaker.
 - **Quorum & Graduated Cloud Rescue**: destructive steps need a 2-of-2 quorum;
   failures escalate Local → Cloud (redacted) → Human, never a silent retry.
+- **v0.6.0**: crash-resume step journal, `/arena` benchmarker, contrastive
+  Top-2 lesson distillation + signed cartridge export (`POST /architect/cartridge/export`).
 
 ---
 
@@ -224,14 +226,14 @@ Nothing executes until approved; the queue freezes (Freeze Dispatch) rather than
 
 ## Recipe 4 — Friend-group compute squad & spot-rental pooling
 
-**Live invite flow + v0.5.0 gates.** Four friends, four rigs
+**Live invite flow + v0.6.0 gates.** Four friends, four rigs
 (plus occasionally rented spot GPUs), one Squad with fair accounting.
 
 ### Live today: mint an invite, friend joins in one command
 
 ```sh
-# Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# Host: mints a base64url token (host URL, node id, ZK keypair, runner secret,
+# expiry) + prints the join line; --stream=<room> adds live step commentary.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.
@@ -260,8 +262,7 @@ Rented spot GPUs are untrusted by default. Two mechanisms contain them:
 
 ### Shadow Architect crash failover (v0.5.0)
 
-Mid-session, the Architect's machine dies. The standby takes over with zero
-re-typing (ARCHITECTURE.md §13):
+Mid-session, the Architect's machine dies. The standby takes over with zero re-typing (ARCHITECTURE.md §13):
 
 1. Standby holds a signed `#shadow=` invite, syncing <10 KB encrypted JSON
    deltas on a 30s heartbeat lease.
@@ -269,9 +270,8 @@ re-typing (ARCHITECTURE.md §13):
    (**STANDBY_ARMED** auto-resume) from the last synced checkpoint.
 3. When the primary returns, **PRIMARY_ONLINE_RECLAIM** hands control back with
    priority; the ex-primary drains like any leaving node.
-4. At v0.5.0 both sides produce **2-of-2 ZK receipts** per dispatched step, so
-   the Squad can prove what ran — and on which hardware — without trusting any
-   single member's word.
+4. Since v0.5.0 both sides produce **2-of-2 ZK receipts** per dispatched step —
+   the Squad proves what ran, and on which hardware, without trusting any member's word.
 
 ### Hot-Swap Cluster Playbook (v0.4.0 Pass 2C)
 

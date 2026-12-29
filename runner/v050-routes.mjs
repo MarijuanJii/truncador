@@ -15,6 +15,8 @@ import { evaluateQuorum, resolveEscalationTier } from "./quorum-gate.mjs";
 import { createShiftScheduler, sliceLedgerForRole } from "./shift-scheduler.mjs";
 import { loadCartridge, CARTRIDGE_FILE } from "./cartridge-loader.mjs";
 import { createDirectoryClient } from "./directory-client.mjs";
+import { createV060Routes } from "./v060-routes.mjs"; // Pass 1 routes chain off the end of handle()
+import { createV060Pass2Routes } from "./v060-pass2-routes.mjs"; // v0.6.0 Pass 2 chains before Pass 1
 
 const require = createRequire(import.meta.url);
 const redactor = require("../extension/redactor.js"); // global + module.exports seam
@@ -86,6 +88,9 @@ export function createV050Routes(deps = {}) {
   const audit = deps.audit;
   const scheduler = deps.scheduler || createShiftScheduler({ sessionDir: deps.sessionDir });
   const directory = deps.directoryClient || createDirectoryClient({ env: deps.env, privateKey: deps.directoryPrivateKey || null });
+  const v060 = deps.v060 || createV060Routes({ vault: deps.vault, repoRoot: deps.repoRoot, env: deps.env });
+  const pass2 = deps.pass2 || createV060Pass2Routes({ memory: deps.memory, banditRouter, audit,
+    env: deps.env, repoRoot: deps.repoRoot, configDir: deps.configDir, fallback: v060 });
 
   async function handle(req, res, pathname, rawBody) {
     const method = req.method;
@@ -161,9 +166,9 @@ export function createV050Routes(deps = {}) {
         latestSentinelPass: latestSentinelPass(audit), activeLeases: active, antibodyRules: antibodyRules(antibodies),
       });
     }
-    return false; // not a Pass 2 path — fall through to the runner's 404
+    return pass2(req, res, pathname, rawBody); // not a v0.5.0 path — chain v0.6.0 Pass 2 → Pass 1 → the runner's 404
   }
 
-  Object.assign(handle, { scheduler, directory }); // seams for tests + deck wiring
+  Object.assign(handle, { scheduler, directory, v060, pass2 }); // seams for tests + deck wiring
   return handle;
 }

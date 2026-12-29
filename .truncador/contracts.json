@@ -1,0 +1,21 @@
+{
+  "note": "Truncador v0.6.0-dev Pass 1 contract lock — verifyContracts() fails on breaking renames of any token listed here. [!API_LOCK] marks protocol directives as locked surface.",
+  "routes": [
+    "/policy/evaluate",
+    "/handoff/stage",
+    "/handoff/latest",
+    "/contracts/verify"
+  ],
+  "directives": [
+    "[!SHIFT_ROLE]",
+    "[!STAGE_HANDOFF]",
+    "[!CONSTRAINTS]",
+    "[!API_LOCK]"
+  ],
+  "responseKeys": [
+    "readExtra",
+    "rejectedReadExtra",
+    "redactionCount",
+    "scratch"
+  ]
+}

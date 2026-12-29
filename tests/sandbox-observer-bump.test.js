@@ -38,7 +38,7 @@ function signedHeaders(secret, method, path, body = "", ts = Date.now()) {
   };
 }
 
-/** Temp repo with all five versioned files at `version` (bump fixtures). */
+/** Temp repo with all six versioned files at `version` (bump fixtures). */
 async function fixtureRoot(version = "0.0.1") {
   const root = await mkdtemp(join(tmpdir(), "trunc-bump-"));
   const files = {
@@ -47,6 +47,7 @@ async function fixtureRoot(version = "0.0.1") {
     "extension/popup.js": `const backup = { version: "${version}" };\n`,
     "extension/protocol.js": `const VERSION = "${version}";\n`,
     "runner/truncador-runner.mjs": `export const RUNNER_VERSION = "${version}";\n`,
+    "extension/popup.html": `<span class="version version-badge">v${version}</span>\n`,
   };
   for (const [rel, text] of Object.entries(files)) {
     await mkdir(join(root, rel, ".."), { recursive: true });
@@ -66,11 +67,11 @@ test("bump: validateSemVer accepts x.y.z(-pre) and rejects everything else", () 
   }
 });
 
-test("bump: lockstep rewrite of all five files; drift detection catches tampering", async () => {
+test("bump: lockstep rewrite of all six files; drift detection catches tampering", async () => {
   const root = await fixtureRoot("0.0.1");
   const res = bumpVersion("0.4.0", root);
   assert.equal(res.version, "0.4.0");
-  assert.equal(res.updated.length, 5); // every versioned file touched in one pass
+  assert.equal(res.updated.length, 6); // every versioned file touched in one pass
   assert.deepEqual(findVersionDrift(root), []); // perfect lockstep after the bump
   await writeFile(join(root, "extension/protocol.js"), 'const VERSION = "9.9.9";\n'); // simulate drift
   const drifts = findVersionDrift(root);

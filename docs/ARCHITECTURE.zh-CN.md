@@ -2,7 +2,7 @@
 
 # Truncador — 架构
 
-**v0.5.0** 设计参考。下文每个组件都遵守本代码库的两条硬约束：**每文件 ≤350 LOC**（由 `scripts/audit.mjs` 强制）与**运行时零 npm 依赖**（只用 Node 内置模块 + 浏览器 Web API）。Roadmap 章节是前瞻性蓝图；v0.5.0 核心已完整实现并在 `tests/` 中通过测试。
+**v0.6.0** 设计参考。下文每个组件都遵守本代码库的两条硬约束：**每文件 ≤350 LOC**（由 `scripts/audit.mjs` 强制）与**运行时零 npm 依赖**（只用 Node 内置模块 + 浏览器 Web API）。Roadmap 章节是前瞻性蓝图；v0.6.0（Passes 1–2）已完整实现并在 `tests/` 中通过测试。
 
 ## 1. 六角色自主栈
 
@@ -167,9 +167,9 @@ runner 一侧由 `runner/session-deck.mjs` 掌管会话：
 
 按角色的排行榜（Architect / Scout / Workhorse / Verifier / Observer），每角色 **Apex 徽章上限 250 / 500 / 2,500** 胜，外加 **MVP & Clutch Save ticker**。Sentinel 按设计不参与 MVP 评分：裁判不上场比赛。
 
-## 16. v0.4.5 → v0.5.0 核心——director、ledger、租约、驾驶舱、法定人数、cartridge
+## 16. v0.4.5 → v0.6.0 核心——director、ledger、租约、驾驶舱、法定人数、cartridge、对比式记忆
 
-六个模块全部实现并通过测试（`tests/v045-*.test.js`）：
+以下模块全部实现并通过测试（`tests/v045-*`、`tests/v050-*`）：
 
 - **Voice Co-Director**（`extension/voice-director.js`）—— 从 AI 回复中解析 `[!SAY:]` / `[!ASK_VOICE:]`；每条语音在朗读前脱敏；runner 暴露签名的 `/audio/speak` + `/voice/note` seam。
 - **Grand Ledger**（`extension/grand-ledger.js`）—— 把共享检查点合并为项目 → 钉住优先的树，各项目汇总去重。
@@ -177,24 +177,26 @@ runner 一侧由 `runner/session-deck.mjs` 掌管会话：
 - **Bandit Router**（`extension/bandit-router.js`）—— 在有界遥测日志上做 UCB1 模型选择。
 - **Lease Manager**（`runner/lease-manager.mjs`）—— 文件范围的多用户租约；冲突应答 `409 LEASE_CONFLICT`；默认 TTL 15m。
 - **Time-Lapse Ledger**（`extension/timelapse-ledger.js`）—— Sentinel PASS 裁决的有界视觉回放。
-- **v0.5.0 Pass 1 新增**：持久 TOFU 固定（`tofu-pins.mjs` → `known-peers.json`，0600，仅 CLI `--unpin`）、Discord 自动闪避（`audio-bridge.mjs`）与环回门控的只读 Web 驾驶舱 PWA（`/deck`）。
-- **v0.5.0 Pass 2 新增**：法定人数门（`quorum-gate.mjs`，破坏性路径绝不自动批准）、自适应换挡模式（`shift-scheduler.mjs`、`[!SHIFT_ROLE]`、0600 账本 + 断路器）、签名 Skill Cartridge（`cartridge-loader.mjs` + `fence.js`）、目录、`v050-routes.mjs`、`npm run setup`。
+- **v0.5.0 新增**：持久 TOFU 固定（`tofu-pins.mjs` → `known-peers.json`，0600，仅 CLI `--unpin`）、Discord 自动闪避（`audio-bridge.mjs`）、环回门控的 Web 驾驶舱 PWA（`/deck`）、法定人数门、自适应换挡模式（`shift-scheduler.mjs`）、签名 Skill Cartridge（`cartridge-loader.mjs` + `fence.js`）、目录与 `npm run setup`。
+- **v0.6.0 新增**（`tests/v060-*`，全绿）：单调能力包络；无围栏 `[!STAGE_HANDOFF]` + `/deck` Raw Handoff Vault；Smart-Quote 与完整性输出守卫；`[!API_LOCK]` 契约守卫；无界 Architect archive（`architect-memory.mjs`），带对比式 top-2 `{antiPattern, fixPattern}` 潜在模式蒸馏与 Ed25519 签名 cartridge 导出（`POST /architect/cartridge/export`）；崩溃恢复步骤日志（`step-journal.mjs`）；多标签页云端槽位路由 + DOM 滚动（`tab-orchestrator.js`、`v060-routes.mjs`、`v060-pass2-routes.mjs`）；Selector Doctor；`/arena` 基准测试器；`POST /project/scan`；`POST /doctor/repair`；`npm run invite --stream`。
 
-## 17. 文件地图（v0.5.0）
+## 17. 文件地图（v0.6.0）
 
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
-                      grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
-  icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
+                      grand-ledger, antibody-store, bandit-router, timelapse-ledger,
+                      popup-deck, selectors, tab-orchestrator…)
+  icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg, logo-t.svg (README banner)
 runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
                       + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
                       + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
                       + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
                       + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
-                      (127.0.0.1:4815)
+                      + architect-memory.mjs + step-journal.mjs + v060-routes.mjs
+                      + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,
                       bump-version.mjs, build-chromium/firefox.mjs
-tests/                28 test files — node --test tests/
+tests/                31 test files — node --test tests/
 README.md             user guide + cheat-sheet (this doc set)
 ARCHITECTURE.md       this file
 RECIPES.md            hands-on rig recipes

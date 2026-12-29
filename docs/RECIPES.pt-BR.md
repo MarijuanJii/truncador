@@ -53,12 +53,13 @@ Três tiers de escala, uma visão de frota — 👑 **Host** é a máquina que r
 
 ## Receita 1 — Solo: RTX 4070 Ti 12GB + Architect de nuvem Frontier
 
-### v0.5.0 — do comando ao stack pronto
+### v0.5.0 → v0.6.0 — um comando para um stack pronto
 
 `npm run setup` executa o afinador de hardware e a checagem do stack de uma vez (tier GPU, plano llama-server, URL `/deck`); depois abra `http://127.0.0.1:4815/deck` para o cockpit web — streams SSE Sentinel/Antibody ao vivo, quadro de leases, barra Time-Lapse arrastável, visões Topology/Briefing.
 
 - **Shift adaptativo** (`[!SHIFT_ROLE]`) hot-swap Workhorse ↔ Architect sob pressão de VRAM — ledger de sessão 0600, teto de 2.400 tokens, breaker.
 - **Quórum & resgate cloud progressivo**: passos destrutivos exigem quórum 2-of-2; falhas eskalam local → nuvem (redigido) → humano, sem retries silenciosos.
+- **v0.6.0**: step journal de crash-resume, benchmarker `/arena`, destilação contrastiva de lições Top-2 + exportação assinada de cartridge (`POST /architect/cartridge/export`).
 
 ---
 
@@ -178,13 +179,13 @@ Nada executa até ser aprovado; a fila congela (Freeze Dispatch) em vez de adivi
 
 ## Receita 4 — Squad de computação de grupo de amigos & pooling de spot-rental
 
-**Fluxo de convite vivo + gates v0.5.0.** Quatro amigos, quatro rigs (mais GPUs spot alugadas ocasionalmente), um Squad com contabilidade justa.
+**Fluxo de convite vivo + gates da v0.6.0.** Quatro amigos, quatro rigs (mais GPUs spot alugadas ocasionalmente), um Squad com contabilidade justa.
 
 ### Vivo hoje: emita um convite, seu amigo entra com um comando
 
 ```sh
-# Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# Host: mints a base64url token (host URL, node id, ZK keypair, runner secret,
+# expiry) + prints the join line; --stream=<room> adds live step commentary.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.

@@ -1,10 +1,8 @@
 # Truncador — Architecture
 
-**v0.5.0** design reference. Every component below obeys the two hard
-constraints of this codebase: **≤350 LOC per file** (enforced by
-`scripts/audit.mjs`) and **zero runtime npm dependencies** (Node built-ins +
-browser Web APIs only). Roadmap sections are forward-looking blueprints; the
-v0.5.0 (Passes 1–2) is fully implemented and tested in `tests/`.
+**v0.6.0** design reference. Every component obeys two hard constraints: **≤350 LOC per file**
+(`scripts/audit.mjs`) and **zero runtime npm dependencies** (Node built-ins + browser Web APIs only).
+Roadmap sections are forward-looking blueprints; v0.6.0 (Passes 1–2) is fully implemented and tested in `tests/`.
 
 ## 1. The 6-role autonomous stack
 
@@ -232,9 +230,7 @@ pretending to be one big GPU.
 
 ## 11. Hardware scaling (v0.3.0) — mismatched multi-GPU rigs
 
-The design goal: heterogeneous GPUs (e.g., RTX 4070 Ti + RTX 3060 + GTX 1080
-8GB on x1/x4 mining-riser lanes) join one Squad **without** pretending to be
-one big GPU.
+Design goal: heterogeneous GPUs (RTX 4070 Ti + RTX 3060 + GTX 1080 on riser lanes) join one Squad **without** pretending to be one big GPU.
 
 - **Port/role pinning via `CUDA_VISIBLE_DEVICES`**: each role is pinned to a
   physical device index; the Workhorse never migrates mid-step.
@@ -254,8 +250,7 @@ one big GPU.
   two nodes; the Sentinel referees and only the winning diff enters the queue —
   racing is conditional, not default, so cost stays bounded.
 - **`DRAINING_NODE` ⏳ Finish & Leave**: a node asked to leave completes its
-  in-flight step, then publishes a live countdown ETA while the Dispatcher
-  re-scores the queue around it. No preemption, no orphaned steps.
+  in-flight step, publishes a countdown ETA while the Dispatcher re-scores around it.
 
 ## 13. Shadow Architect (v0.4.0–v0.5.0) — crash failover
 
@@ -269,11 +264,8 @@ auto-resume when the primary goes quiet past its lease; and
 
 ## 14. Signaling & receipts (v0.5.0)
 
-- **$0 signaling**: P2P first, Tailscale fallback, Cloudflare Worker as last
-  resort — coordination never requires paid infrastructure.
-- **2-of-2 ZK receipts**: both the sender and receiver node produce verifiable
-  receipts for every dispatched step; a Squad can prove a step ran without
-  trusting any single node's word.
+- **$0 signaling**: P2P first, Tailscale fallback, Cloudflare Worker last resort — coordination never requires paid infrastructure.
+- **2-of-2 ZK receipts**: sender and receiver both produce verifiable receipts for every dispatched step; a Squad proves a step ran without trusting any single node's word.
 
 ## 15. Security, moderation & the unified PWA (`/deck` + `/arena`)
 
@@ -313,7 +305,7 @@ Per-role leaderboards (Architect / Scout / Workhorse / Verifier / Observer) with
 **Apex badge caps at 250 / 500 / 2,500** wins per role, plus an **MVP & Clutch Save
 ticker**. Sentinels are excluded from MVP scoring by design: the referee doesn't compete.
 
-## 16. v0.4.5 → v0.5.0 core — director, ledger, leases, cockpit, quorum, cartridges
+## 16. v0.4.5 → v0.6.0 core — director, ledger, leases, cockpit, quorum, cartridges, contrastive memory
 
 All modules below are implemented and tested (`tests/v045-*`, `tests/v050-*`):
 
@@ -330,20 +322,27 @@ All modules below are implemented and tested (`tests/v045-*`, `tests/v050-*`):
   conflicts answer `409 LEASE_CONFLICT`; default TTL 15m.
 - **Time-Lapse Ledger** (`extension/timelapse-ledger.js`) — bounded visual replay
   of Sentinel PASS verdicts.
-- **v0.5.0 Pass 1 adds**: persistent TOFU pins (`tofu-pins.mjs` →
-  `known-peers.json`, mode 0600, CLI-only `--unpin`), Discord auto-ducking
-  (`audio-bridge.mjs`) and the loopback-gated read-only Web Cockpit PWA (`/deck`).
-- **v0.5.0 Pass 2 adds**: Quorum Gate (`quorum-gate.mjs`, destructive paths
-  never auto-approved), Adaptive Shift Mode (`shift-scheduler.mjs`,
-  `[!SHIFT_ROLE]`, 0600 ledgers + breaker), signed Skill Cartridges
-  (`cartridge-loader.mjs` + `fence.js`), Directory, `v050-routes.mjs`, `npm run setup`.
+- **v0.5.0 adds**: persistent TOFU pins (`tofu-pins.mjs` → `known-peers.json`,
+  0600, CLI-only `--unpin`), Discord auto-ducking (`audio-bridge.mjs`), the
+  loopback-gated Web Cockpit PWA (`/deck`), Quorum Gate, Adaptive Shift Mode
+  (`shift-scheduler.mjs`), signed Skill Cartridges (`cartridge-loader.mjs` +
+  `fence.js`), Directory and `npm run setup`.
+- **v0.6.0 adds** (`tests/v060-*`, all green): Monotonic Capability Envelopes;
+  fence-free `[!STAGE_HANDOFF]` + `/deck` Raw Handoff Vault; Smart-Quote &
+  Completeness output guards; `[!API_LOCK]` contract guard; unbounded Architect
+  archive (`architect-memory.mjs`) with contrastive top-2 `{antiPattern, fixPattern}`
+  potential distillation and Ed25519-signed cartridge export
+  (`POST /architect/cartridge/export`); crash-resume step journal (`step-journal.mjs`);
+  multi-tab cloud slot routing + DOM rollover (`tab-orchestrator.js`,
+  `v060-routes.mjs`, `v060-pass2-routes.mjs`); Selector Doctor; `/arena` benchmarker;
+  `POST /project/scan`; `POST /doctor/repair`; `npm run invite --stream`.
 
-## 17. File map (v0.5.0)
+## 17. File map (v0.6.0)
 
 ```
-extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director, grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
-  icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
-runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs (127.0.0.1:4815)
-scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs, bump-version.mjs, build-chromium/firefox.mjs · tests/ 28 test files (node --test tests/)
+extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director, grand-ledger, antibody-store, bandit-router, timelapse-ledger, popup-deck, selectors, tab-orchestrator…)
+  icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg, logo-t.svg (README banner)
+runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs + architect-memory.mjs + step-journal.mjs + v060-routes.mjs + v060-pass2-routes.mjs (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs, bump-version.mjs, build-chromium/firefox.mjs · tests/ 31 test files (node --test tests/)
 README.md             user guide + cheat-sheet · ARCHITECTURE.md this file · RECIPES.md hands-on rig recipes
 ```

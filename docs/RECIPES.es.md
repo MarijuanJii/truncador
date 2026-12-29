@@ -51,12 +51,13 @@ Tres tiers de escalado, una vista de flota — 👑 **Host** es la máquina que 
 
 ---
 
-### v0.5.0 — del comando al stack listo
+### v0.5.0 → v0.6.0 — del comando al stack listo
 
 `npm run setup` ejecuta el afinador de hardware y el chequeo del stack de una vez (tier GPU, plan de llama-server, URL de `/deck`); luego abre `http://127.0.0.1:4815/deck` para el cockpit web — streams SSE Sentinel/Antibody en vivo, tablero de leases, barra de arrastre Time-Lapse, vistas Topology/Briefing.
 
 - **Cambio de marchas adaptativo** (`[!SHIFT_ROLE]`) hot-swap Workhorse ↔ Architect bajo presión de VRAM — ledger de sesión 0600, tope de 2,400 tokens, breaker.
 - **Quórum y rescate cloud progresivo**: los pasos destructivos requieren quórum 2-of-2; los fallos escalan local → cloud (redactado) → humano, sin reintentos silenciosos.
+- **v0.6.0**: step journal crash-resume, benchmarker `/arena`, destilación contrastiva de lecciones Top-2 + export de cartridge firmado (`POST /architect/cartridge/export`).
 
 ---
 
@@ -177,13 +178,14 @@ Nada se ejecuta hasta que se apruebe; la cola se congela (Freeze Dispatch) en ve
 
 ## Receta 4 — Squad de cómputo de grupo de amigos y pooling de spot-rental
 
-**Flujo de invitación vivo + compuerta v0.5.0.** Cuatro amigos, cuatro rigs (más GPUs spot rentadas ocasionalmente), un Squad con contabilidad justa.
+**Flujo de invitación vivo + compuerta v0.6.0.** Cuatro amigos, cuatro rigs (más GPUs spot rentadas ocasionalmente), un Squad con contabilidad justa.
 
 ### Vivo hoy: acuña una invitación, tu amigo entra con un comando
 
 ```sh
 # Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# expiry) and prints the exact join line to send your friend; --stream=<room>
+# adds live step commentary.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.

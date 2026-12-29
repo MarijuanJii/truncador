@@ -51,12 +51,13 @@ Drei Skalierungs-Tiers, eine Flottenansicht — 👑 **Host** ist die Maschine, 
 
 ---
 
-### v0.5.0 — vom Befehl zum fertigen Stack
+### v0.5.0 → v0.6.0 — ein Befehl zum fertigen Stack
 
 `npm run setup` führt Hardware-Tuner und Stack-Check in einem Rutsch aus (GPU-Tier, llama-server-Plan, `/deck`-URL); öffne dann `http://127.0.0.1:4815/deck` für das Web-Cockpit — Live-SSE-Streams von Sentinel/Antibody, Lease-Board, ziehbare Time-Lapse-Leiste, Topology-/Briefing-Ansichten.
 
 - **Adaptiver Shift-Modus** (`[!SHIFT_ROLE]`) hot-swap Workhorse ↔ Architect unter VRAM-Druck — Session-Ledger 0600, 2,400-Token-Limit, Breaker.
 - **Quorum & progressives Cloud-Rescue**: destruktive Schritte brauchen ein 2-of-2-Quorum; Fehlschläge eskalieren lokal → Cloud (redigiert) → Mensch, ohne stille Retries.
+- **v0.6.0**: Crash-Resume-Schritt-Journal, `/arena`-Benchmarker, kontrastive Top-2-Lessons-Destillation + signierter Cartridge-Export (`POST /architect/cartridge/export`).
 
 ---
 
@@ -178,13 +179,13 @@ Nichts wird ausgeführt, bis es genehmigt ist; die Queue friert ein (Freeze Disp
 
 ## Rezept 4 — Compute-Squad der Freundesrunde & Spot-Rental-Pooling
 
-**Live Invite-Flow + v0.5.0-Gates.** Vier Freunde, vier Rigs (plus gelegentlich gemietete Spot-GPUs), ein Squad mit fairer Abrechnung.
+**Live Invite-Flow + v0.6.0-Gates.** Vier Freunde, vier Rigs (plus gelegentlich gemietete Spot-GPUs), ein Squad mit fairer Abrechnung.
 
 ### Heute live: Ein Invite prägen, Freund kommt mit einem Befehl bei
 
 ```sh
-# Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# Host: erzeugt ein base64url-Token (Host-URL, Node-ID, frisches ZK-Key pair, Runner-Secret,
+# Ablaufdatum) + druckt die exakte Join-Zeile; --stream=<room> hängt Live-Schritt-Kommentare an.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.

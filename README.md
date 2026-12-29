@@ -1,17 +1,17 @@
 <p align="center">
-  <img src="extension/icons/triad.svg" width="120" alt="Truncador triad icon" />
+  <img src="extension/icons/logo-t.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
 > 🌐 **English** · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Português (Brasil)](docs/README.pt-BR.md)
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.5.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 # Truncador — Deterministic Multi-AI Execution Engine & Context Compressor
 
-**v0.5.0** — local-first context compression, secret redaction, and QA gating for
-long AI coding sessions — now with **2-of-2 Quorum & Graduated Cloud Rescue**,
-Adaptive Shift Mode (`[!SHIFT_ROLE]`), signed Skill Cartridges, an opt-in
-metadata-only Directory, `npm run setup`, the `/deck` Web Cockpit PWA and persistent TOFU pinning. Zero runtime npm dependencies.
+**v0.6.0** — local-first context compression, secret redaction, and QA gating for
+long AI coding sessions — now with **contrastive top-2 breakthrough memory**,
+Ed25519-signed cartridge export, a crash-resume step journal, multi-tab cloud
+routing, the Selector Doctor and the `/arena` benchmarker. Zero runtime npm dependencies.
 
 Truncador survives the death of context windows. It compresses rolling project
 state into redacted checkpoints, produces one-click handoffs between a **Cloud
@@ -20,36 +20,37 @@ executing it), and gates every QA step through a local Sentinel referee before a
 
 Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no telemetry, no dependencies — not even at build time. Available on the **Chrome Web Store**, or load the repo build unpacked (see *Verify & load* below).
 
-## What's new in v0.5.0
+## The nervous system at a glance
 
-**Pass 2 — deterministic execution & fleet scaling:**
+| Organ | Component | What it does |
+|---|---|---|
+| 👀 **Eyes & Hands** | Observer (`content.js` + 📸 Snap Tab) · runner drivers | Sees the DOM, reloads/clicks/types — self-tests UI with no human in the loop. |
+| 👄 **Mouth & Ears** | Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`) | Local TTS speaks redacted text aloud; STT listens for one spoken answer. |
+| 🧠 **Working Memory** | Checkpoints, Deep Save, crash-resume step journal | ≤180/≤1,200-token state that survives context-window death *and* process crashes. |
+| 📚 **Long-Term Memory** | Architect archive (lessons + `[!POTENTIAL_PATTERN]`), 👑 Grand Ledger | Weighted lessons and contrastive breakthroughs, exportable as signed cartridges. |
+| 🛡️ **Immune System** | Self-Healing Antibodies + Sentinel gate | Learns from every FAIL receipt; the deterministic referee never burns a third turn. |
 
-- 🧭 **2-of-2 Quorum Gate** (`runner/quorum-gate.mjs`) — destructive work needs
-  Architect + Sentinel agreement (PASS/FAIL/TIMEOUT); destructive path patterns
-  (`.truncador/`, secrets, auth) are hard-rejected from auto-approval.
-- ☁️ **Graduated Cloud Rescue** — a failed local step escalates Tier 1 Local →
-  Tier 2 Cloud (redacted payload only) → Tier 3 Human; never a silent retry.
-- 🔀 **Adaptive VRAM Shift Mode** (`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`)
-  — hot-swaps Workhorse ↔ Architect roles between nodes under VRAM pressure,
-  with per-session ledgers (0600), a 2,400-token cap and a circuit breaker.
-- 📦 **Signed Skill Cartridges** (`runner/cartridge-loader.mjs`) —
-  `truncador-pack.json` packs load only after Ed25519 verification; untrusted
-  directives are neutralized by `fence.js`, executable keys hard-rejected.
-- 🗺️ **Opt-In Metadata-Only Directory** (`runner/directory-client.mjs`) —
-  Ed25519-signed heartbeats (60s TTL) announce capabilities; metadata only,
-  https/loopback endpoints only, off unless you set `TRUNCADOR_DIRECTORY_URL`.
-- 🛠️ **`npm run setup`** (`scripts/setup.mjs`) — hardware tuner + stack doctor
-  in one command: GPU tier detection, llama-server plan, `/deck` URL.
+## What's new in v0.6.0
 
-**Pass 1 — cockpit & voice:**
+- 📈 **Monotonic Capability Envelopes** — role budgets only ratchet upward mid-run;
+  a downgrade needs an explicit `[!LESSON_OVERRIDE]`, never a silent reset.
+- 🔁 **Fence-Free Stage Handoff** — `[!STAGE_HANDOFF]...[/STAGE_HANDOFF]` moves raw
+  work between stages with zero fence escaping; `/deck` keeps a Raw Handoff Vault.
+- 🛡️ **Output Guards + Contract Lock** — Smart-Quote & Completeness guards stop
+  truncated answers; `[!API_LOCK]` freezes an API contract for the whole run.
+- 🧬 **Contrastive Memory** — the Architect archive is unbounded and distills
+  `{ antiPattern, fixPattern }` breakthroughs (top-2 recall on Sentinel FAIL),
+  exporting verified lessons (`weight ≥ 0.65`) as Ed25519-signed cartridge packs.
+- 📓 **Crash-Resume Step Journal** — every step is journaled; a dead runner resumes
+  exactly where it stopped, `[!LEASE]` scopes intact.
+- 🗂️ **Multi-Tab Cloud Routing** — cloud slots route across tabs with automatic DOM
+  rollover at the tab ceiling; one-click **Selector Doctor** repairs broken harness selectors.
+- 🏟️ **`/arena` Benchmarker + Project & Doctor APIs** — UCB1-fed leaderboard for
+  head-to-head runs; `POST /project/scan` matches cartridges to your stack,
+  `POST /doctor/repair` applies safe fixes, `npm run invite --stream` adds a
+  validated StreamSync room link to every invite.
 
-- 🖥️ **Web Cockpit PWA** — installable `GET /deck` studio dashboard: live SSE
-  Sentinel PASS/FAIL + Antibody feed, `[!LEASE]` ownership board, Time-Lapse
-  scrubber and a sandboxed StreamSync drawer (loopback-gated, zero secrets).
-- 🔐 **Persistent TOFU pinning** — peer Ed25519 keys survive restarts via
-  `~/.config/truncador/known-peers.json` (0600); rotate with `invite.mjs --unpin`. No HTTP unpin route, by design.
-- 🎙️ **Discord voice auto-ducking** — opt-in ducking lowers music/browser
-  sink-inputs 35% during Discord voice, restores smoothly; no-op on Win/macOS.
+*(Everything from v0.5.0 — `/deck` PWA, TOFU pins, Quorum Gate, Cloud Rescue, `[!SHIFT_ROLE]`, cartridge loading, `npm run setup` — stays current; see the changelog below.)*
 
 ## Why Most AI Tools Fail on 8GB–16GB Consumer GPUs
 
@@ -312,7 +313,7 @@ npm run setup                     # v0.5.0: tuner + doctor combo — one command
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Scaling vision (v0.2.3 → v0.5.0 shipped)
+## Scaling vision (v0.2.3 → v0.6.0 shipped)
 
 - **v0.2.3** — Away Mode: cwd-locked stdin adapters, Auto-KV Reset, Diff-Hash
   Loop Breaker, Atomic WIP Commits, Pause & Shelve → Resume, VRAM Yield, approvals.
@@ -326,13 +327,15 @@ npm run setup                     # v0.5.0: tuner + doctor combo — one command
 - **v0.4.5** — Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`), 👑 Grand Ledger
   checkpoint merger, Self-Healing Antibody immune memory, UCB1 bandit routing,
   `[!LEASE]` teammate leases and the Sentinel PASS timelapse ledger.
-- **v0.5.0** *(current)* — Pass 1: Web Cockpit PWA (`/deck`), persistent TOFU
-  pins, Discord auto-ducking. Pass 2: 2-of-2 Quorum Gate, Graduated Cloud
-  Rescue (Local → Cloud → Human), Adaptive Shift Mode (`[!SHIFT_ROLE]`), signed
-  Skill Cartridges, opt-in metadata-only Directory, `npm run setup`, `/deck`
-  Topology & Briefing views. Next: Shadow Architect failover (signed
-  `#shadow=` invites, STANDBY_ARMED auto-resume), $0 P2P signaling, 2-of-2 ZK
-  receipts, and `/arena` room policies with per-role leaderboards.
+- **v0.5.0** — Web Cockpit PWA (`/deck`), persistent TOFU pins, Discord auto-ducking;
+  2-of-2 Quorum Gate, Graduated Cloud Rescue (Local → Cloud → Human), Adaptive Shift
+  Mode (`[!SHIFT_ROLE]`), signed Skill Cartridges, metadata-only Directory, `npm run setup`.
+- **v0.6.0** *(current)* — Monotonic Capability Envelopes, fence-free
+  `[!STAGE_HANDOFF]` + Raw Handoff Vault, output guards + `[!API_LOCK]`, unbounded
+  Architect archive with contrastive top-2 distillation & signed cartridge export,
+  crash-resume journal, multi-tab cloud routing, Selector Doctor, `/arena`
+  benchmarker, `/project/scan` + `/doctor/repair`, `invite --stream`. Next: Shadow
+  Architect failover (signed `#shadow=` invites), $0 P2P signaling, 2-of-2 ZK receipts.
 
 Full design: [ARCHITECTURE.md](ARCHITECTURE.md) · Hands-on setups: [RECIPES.md](RECIPES.md)
 

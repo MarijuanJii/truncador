@@ -1,10 +1,10 @@
 > 🌐 [English](../SECURITY.md) · [README](README.es.md)
 
-# Truncador — Modelo de seguridad (v0.5.0)
+# Truncador — Modelo de seguridad (v0.6.0)
 
 Truncador es una extensión de navegador local-first y sin dependencias para compresión de contexto de AI, más un daemon runner local opcional y un clúster multi-nodo. Este documento es el resumen listo para audit de su postura de seguridad.
 
-## Mapa de defensa en profundidad de 12 capas (v0.5.0)
+## Mapa de defensa en profundidad de 12 capas (v0.6.0)
 
 Cuatro zonas de confianza, doce capas — si una capa sola es comprometida, las defensas posteriores siguen en pie:
 
@@ -13,7 +13,7 @@ Cuatro zonas de confianza, doce capas — si una capa sola es comprometida, las 
 | 🟢 **Zona 1 — Navegador** (páginas de extensión y content scripts) | **L1** allowlist exacta de hosts del sitio + orígenes opcionales autorizados por clic · **L2** cero sinks de HTML dinámico + CSP `'self'`, sin inline/eval · **L3** redactor por capas que limpia secretos *antes* de almacenar, portapapeles o exportar |
 | 🔵 **Zona 2 — Daemon loopback** (`127.0.0.1:4815`) | **L4** bind loopback + gate de header Host (`403 HOST_REJECTED`) · **L5** firmas de petición HMAC-SHA256, ventana de replay ≤60s, `timingSafeEqual` · **L6** log de audit append-only con cadena hash (la manipulación es *provable*) |
 | 🟣 **Zona 3 — Malla de flota** (pares LAN / Tailscale) | **L7** pins TOFU de claves Ed25519, persistentes en `known-peers.json` 0600 · **L8** tope de cuerpo de sondeo de 256 KB + stripping ANSI de metadatos del par · **L9** sandbox Saboteur rootless: `--network=none`, repo solo-lectura, 512 MB / 1 CPU / 30s |
-| 🟠 **Zona 4 — Compuerta de ejecución** (v0.5.0) | **L10** compuerta de quórum 2-of-2: rutas destructivas (`.truncador/`, secretos, auth) nunca auto-aprobadas · **L11** Skill Cartridge firmado: verificación Ed25519, `fence.js` neutraliza instrucciones no confiables, claves ejecutables rechazadas en seco · **L12** directorio opt-in de solo metadatos, heartbeats firmados Ed25519, endpoints https/loopback únicamente |
+| 🟠 **Zona 4 — Compuerta de ejecución** (v0.5.0 → v0.6.0) | **L10** compuerta de quórum 2-of-2: rutas destructivas (`.truncador/`, secretos, auth) nunca auto-aprobadas · **L11** Skill Cartridge firmado: verificación Ed25519, `fence.js` neutraliza instrucciones no confiables, claves ejecutables rechazadas en seco · **L12** directorio opt-in de solo metadatos, heartbeats firmados Ed25519, endpoints https/loopback únicamente |
 
 Invariantes transversales: cero dependencias npm en tiempo de ejecución (solo módulos nativos de Node), publicación con hashes deterministas (`SHA256SUMS.txt`) y `shell: false` en cada spawn — los gates 1–10 se exigen en cada release vía `npm run audit`.
 
@@ -95,6 +95,12 @@ Diez compuertas automatizadas hacen valer las restricciones duras; las relevante
 - `popup` ↔ `background`: settings, alarmas de snooze, requests de checkpoint.
 - `background` ↔ `content`: mensajes de captura/checkpoint/insert-prompt; el content script solo corre en orígenes de la lista blanca.
 - `protocol.js` define las etiquetas wire canónicas (`[!FOCUS:]`, `[!CHECKPOINT]`, …) que son **siempre inglés** sin importar el idioma de la UI; `i18n.js` localiza solo las etiquetas visibles para humanos.
+
+## Anexo v0.6.0 — memoria del Architect y export de cartridge
+
+- **Export de cartridge contrastivo firmado** (`POST /architect/cartridge/export`): solo lecciones con `weight >= 0.65` son elegibles, y cada patrón exportado pasa por el redactor por capas *antes* de firmar — los secretos nunca pueden viajar en un pack. La clave privada Ed25519 viene de `TRUNCADOR_CARTRIDGE_PRIVKEY` (PEM o semilla base64); si no está definida, la ruta acuña un par de claves efímero y devuelve solo la mitad pública. El export es fail-closed: un archivo sin lecciones verificadas responde `424 NO_VERIFIED_LESSONS` en vez de enviar un pack casi vacío.
+- **Privacidad del archivo del Architect**: el archivo JSONL vive en `~/.config/truncador/architect-archive.jsonl` con modo `0600` y nunca sale de la máquina salvo por el export verificado de arriba; las capturas `[!POTENTIAL_PATTERN]` almacenan pares anti/fix redactados, no transcripciones crudas.
+- **El step journal crash-resume** es igualmente solo-local (daemon loopback), así un crash a mitad de sesión se reproduce sin ningún estado cruzando la red.
 
 ## Limitaciones conocidas (lista honesta)
 

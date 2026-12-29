@@ -1,6 +1,6 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![Установить в Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.5.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Установить в Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
   <img src="../extension/icons/logo-t.svg" width="120" alt="Truncador slashed-T logo" />
@@ -8,11 +8,33 @@
 
 # Truncador — Детерминированный мульти-ИИ движок исполнения и сжатия контекста
 
-**v0.5.0** — локальная компрессия контекста, редактирование секретов и QA-гейтинг для длинных сессий AI-кодинга — теперь с веб-коком (`/deck`), гейтом кворума 2-of-2, адаптивным режимом перестроения передач VRAM, подписанными Skill Cartridges, метадата-директорией и `npm run setup` одной командой. Ноль npm-зависимостей во время выполнения: встроенные модули Node в раннере, Web API браузера в расширении, больше ничего.
+**v0.6.0** — локальная компрессия контекста, редактирование секретов и QA-гейтинг для длинных сессий AI-кодинга — теперь с **контрастивной памятью прорывов top-2**, экспортом подписанных cartridge под Ed25519, журналом шагов crash-resume, мульти-вкладочной облачной маршрутизацией, Selector Doctor и бенчмаркером `/arena`. Ноль npm-зависимостей во время выполнения: встроенные модули Node в раннере, Web API браузера в расширении, больше ничего.
 
 Truncador переживает смерть контекстных окон. Он сжимает скользящее состояние проекта в редактируемые чекпоинты, создаёт хэндофф в один клик между **Cloud Architect** (AI, планирующий вашу работу) и **Local Workhorse** (модель, выполняющая её), и пропускает каждый QA-шаг через локального судью Sentinel, прежде чем какому-либо чеку об ошибке разрешат сжечь ещё один ход.
 
 Всё остаётся в `chrome.storage.local` и на `127.0.0.1`. Никаких серверов, никакой телеметрии, никаких зависимостей — даже на этапе сборки. Доступно в **Chrome Web Store** или загрузите сборку из репозитория распакованной (см. *Проверка и загрузка* ниже).
+
+## Нервная система одним взглядом
+
+| Орган | Компонент | Что делает |
+|---|---|---|
+| 👀 **Глаза & Руки** | Observer (`content.js` + 📸 Snap Tab) · драйверы раннера | Видит DOM, перезагружает/кликает/печатает — самотестирует UI без человека в цикле. |
+| 👄 **Рот & Уши** | Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`) | Локальный TTS озвучивает редактированный текст вслух; STT слушает один устный ответ. |
+| 🧠 **Оперативная память** | Чекпоинты, Deep Save, журнал шагов crash-resume | Состояние ≤180/≤1,200 токенов, переживающее смерть контекстного окна *и* падение процесса. |
+| 📚 **Долговременная память** | Архив Architect (уроки + `[!POTENTIAL_PATTERN]`), 👑 Grand Ledger | Взвешенные уроки и контрастивные прорывы, экспортируемые как подписанные cartridge. |
+| 🛡️ **Иммунная система** | Self-Healing Antibodies + Sentinel gate | Учится на каждом чеке FAIL; детерминированный судья никогда не сжигает третий ход. |
+
+## Что нового в v0.6.0
+
+- 📈 **Монотонные огибающие возможностей** — бюджеты ролей в середине прогона только нарастают (ratchet); понижение требует явного `[!LESSON_OVERRIDE]`, никакого тихого сброса.
+- 🔁 **Stage Handoff без fence** — `[!STAGE_HANDOFF]...[/STAGE_HANDOFF]` переносит сырую работу между стадиями с нулевым экранированием fence; `/deck` хранит Raw Handoff Vault.
+- 🛡️ **Выходные гейты + Contract Lock** — гейты Smart-Quote и Completeness останавливают обрезанные ответы; `[!API_LOCK]` замораживает контракт API на весь прогон.
+- 🧬 **Контрастивная память** — архив Architect не ограничен и дистиллирует прорывы `{ antiPattern, fixPattern }` (top-2 recall на FAIL Sentinel), экспортируя проверенные уроки (`weight ≥ 0.65`) как подписанные Ed25519 cartridge-паки.
+- 📓 **Журнал шагов crash-resume** — каждый шаг журналируется; мёртвый раннер возобновляется ровно с того места, где остановился, области `[!LEASE]` целы.
+- 🗂️ **Мульти-вкладочная облачная маршрутизация** — облачные слоты маршрутизируются по вкладкам с автоматическим DOM rollover на потолке вкладок; **Selector Doctor** чинит сломанные селекторы харнесса одним кликом.
+- 🏟️ **Бенчмаркер `/arena` + Project & Doctor API** — лидерборд на телеметрии UCB1 для head-to-head прогонов; `POST /project/scan` сопоставляет cartridge с вашим стеком, `POST /doctor/repair` применяет безопасные фиксы, `npm run invite --stream` добавляет проверенную ссылку комнаты StreamSync к каждому инвайту.
+
+*(Всё из v0.5.0 — PWA `/deck`, TOFU-пины, Quorum Gate, Cloud Rescue, `[!SHIFT_ROLE]`, загрузка cartridge, `npm run setup` — остаётся актуальным; см. changelog ниже.)*
 
 ## Что нового в v0.5.0
 
@@ -216,14 +238,15 @@ npm run invite                    # prints a join one-liner for a friend's machi
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Визия масштабирования (эволюционный роадмап)
+## Визия масштабирования (v0.2.3 → v0.6.0 shipped)
 
 - **v0.2.3-dev** — Away Mode: stdin-адаптеры с cwd-локом, Auto-KV Reset, Diff-Hash Loop Breaker, атомарные WIP-коммиты, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, утверждения через msmtp/webhook.
 - **v0.3.0-dev** — Реестр кластера узлов с маршрутизацией ролей 🔒 Locked / 🔄 Dynamic и панелью Node Cluster в попапе; rootless-песочница Saboteur `--network=none`; визуальный зонд Observer; `doctor.mjs` + `bump-version.mjs`.
 - **v0.3.1** — Атрибуционный футер в попапе (автор + ссылки на open source), дублирующий переключатель паузы/возобновления Alt+Shift+K в content script и попапе, исправленная буферная команда ▶ Start Runner.
 - **v0.4.0** — Аппаратный тюнер (`tune.mjs`), дружеские токены приглашений к совместным вычислениям с ZK-хендшейком входа (`invite.mjs`), инициализатор проектов без git (`POST /project/init`), пресет Game Dev + lint-гейт Scene/Meta/GC (`gamedev-gate.mjs`) и hardening Pass 2C: хеш-цепочный аудит-лог, TOFU-закрепление узлов, лимиты зондов, CSP-гейты манифеста.
 - **v0.4.5** — Cross-Reality голосовой ко-режиссёр (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, самовосстанавливающаяся иммунная память Antibody, UCB1-бандит-роутер, аренды владения файлами (`[!LEASE]`) и ledger Time-Lapse — все модули реализованы и протестированы.
-- **v0.5.0** *(текущая)* — PWA веб-кок (`/deck`, живые SSE-стримы + Time-Lapse), постоянные TOFU-пины, авто-дакинг Discord; гейт кворума 2-of-2, прогрессивный облачный rescure, адаптивный режим перестроения передач VRAM (`[!SHIFT_ROLE]`), подписанные Skill Cartridges, метадата-директория и `npm run setup`. Далее: отряды — иерархическая федерация из 4–6 узлов, повышение ролей/ребалансировка, условный `[!RACE: n=2]`, `DRAINING_NODE` ⏸ Finish & Leave с живым ETA обратного отсчёта; failover Shadow Architect и P2P-сигнализация за $0 остаются в чертеже.
+- **v0.5.0** — PWA веб-кок (`/deck`, живые SSE-стримы + Time-Lapse), постоянные TOFU-пины, авто-дакинг Discord; гейт кворума 2-of-2, прогрессивный облачный rescure, адаптивный режим перестроения передач VRAM (`[!SHIFT_ROLE]`), подписанные Skill Cartridges, метадата-директория и `npm run setup`.
+- **v0.6.0** *(текущая)* — Монотонные огибающие возможностей, `[!STAGE_HANDOFF]` без fence + Raw Handoff Vault, выходные гейты + `[!API_LOCK]`, неограниченный архив Architect с контрастивной дистилляцией top-2 и экспортом подписанных cartridge, журнал crash-resume, мульти-вкладочная облачная маршрутизация, Selector Doctor, бенчмаркер `/arena`, `/project/scan` + `/doctor/repair`, `invite --stream`. Далее: failover Shadow Architect (подписанные инвайты `#shadow=`), P2P-сигнализация за $0, ZK-квитанции 2-of-2.
 
 Полный дизайн: [ARCHITECTURE.md](ARCHITECTURE.ru.md) · Практические сборки:
 [RECIPES.md](RECIPES.ru.md)

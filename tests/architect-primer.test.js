@@ -35,6 +35,7 @@ const REQUIRED_TOKENS = [
   "[!STAGE_HANDOFF]",
   "[/STAGE_HANDOFF]",
   "[!API_LOCK]",
+  "[!POTENTIAL_PATTERN]",
 ];
 
 test("catalog covers every required wire directive token", () => {

@@ -1,19 +1,21 @@
 /**
  * Truncador — unbounded redacted architect archive (runner/architect-memory.mjs)
  * v0.6.0-dev Pass 2: an append-only JSONL lesson archive at
- * ~/.config/truncador/architect-archive.jsonl (0600, env override). Lessons
- * carry weights in [0.15, 1.00]: repeats reinforce (+0.25), every 10 clean
- * passes decay all live lessons (-0.05), and [!LESSON_OVERRIDE] lifts or
- * demotes a single lesson bidirectionally (default -0.20). [!SUPERSEDES]
- * retires an older lesson in favour of a newer one. Recall is BM25 over note
- * text + tags, re-scored by weight and recency, packed under a token budget
- * (default 1,200; range 1,200–32,000) and prefixed with a [!RECALL_LOG] line.
- * Sleep-time compaction folds update records into canonical lines; playbook
- * promotion writes the strongest lessons to ~/.config/truncador/playbook.md
- * (≤600 tokens). Zero runtime npm dependencies.
+ * ~/.config/truncador/architect-archive.jsonl (0600, env override). Lessons carry
+ * weights in [0.15, 1.00]: repeats reinforce (+0.25), every 10 clean passes decay
+ * all live lessons (-0.05), and [!LESSON_OVERRIDE] lifts or demotes one lesson
+ * bidirectionally (default -0.20). [!SUPERSEDES] retires an older lesson. Recall
+ * is BM25 over note text + tags, re-scored by weight and recency, packed under a
+ * token budget (default 1,200; range 1,200–32,000) with a [!RECALL_LOG] prefix.
+ * Sleep-time compaction folds updates into canonical lines; playbook promotion writes
+ * the strongest lessons to ~/.config/truncador/playbook.md (≤600 tokens). v0.6.0 adds
+ * Contrastive Top-2 breakthrough distillation: [!POTENTIAL_PATTERN] { antiPattern,
+ * fixPattern } pairs start at 0.35–0.45, repeat recoveries lift +0.20, cloud/shift-solved
+ * rescues get a boost, and recall hands back at most 2 non-overlapping potentials
+ * (≤100 tokens). Zero runtime npm dependencies.
  */
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { appendFileSync, chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -30,6 +32,12 @@ export const RECALL_BUDGET_MIN = 1_200;
 export const RECALL_BUDGET_MAX = 32_000;
 export const RECALL_BUDGET_DEFAULT = 1_200;
 export const PLAYBOOK_TOKEN_CAP = 600;
+export const POTENTIAL_WEIGHT_MIN = 0.35; export const POTENTIAL_WEIGHT_MAX = 0.45; // first-sighting band (hash spreads within)
+export const POTENTIAL_RECOVER_DELTA = 0.2; export const POTENTIAL_OVERRIDE_DELTA = -0.2; // repeat recovery / [!LESSON_OVERRIDE]
+export const POTENTIAL_DECAY_STEP = DECAY_STEP; export const POTENTIAL_PRUNE_BELOW = 0.15; // −0.05/window; prune under 0.15
+export const POTENTIAL_TOP_K = 2; export const POTENTIAL_TOKEN_CAP = 100; // strict FAIL #1 diversity cap
+export const CLOUD_BOOST_DELTA = 0.15; // cloud-solved / shift-solved inherit boost for local models
+export const CARTRIDGE_EXPORT_MIN_WEIGHT = 0.65; // only verified lessons ship in a cartridge
 const BM25_K1 = 1.5;
 const BM25_B = 0.75;
 const RECENCY_HALF_LIFE_DAYS = 30;
@@ -107,10 +115,32 @@ function recencyFactor(at, nowMs) {
   return 1 / (1 + days / RECENCY_HALF_LIFE_DAYS);
 }
 
-/**
- * Factory. Deps: { env, now, archivePath, playbookPath }. Returns the memory
- * API: appendNote/override/supersede/noteCleanPass/recall/compact/promotePlaybook.
- */
+/** Clamp a potential weight: no floor, so sub-prune weights stay detectable. */
+function clampPotential(w) {
+  const n = Number(w);
+  return Number.isFinite(n) ? Math.min(WEIGHT_MAX, Math.max(0, n)) : POTENTIAL_WEIGHT_MIN;
+}
+
+/** Fold potential records into live pairs: [{id, at, tags, antiPattern, fixPattern, …}]. */
+export function foldPotentialRecords(records) {
+  const byId = new Map();
+  for (const r of records) {
+    if (!r || typeof r !== "object") continue;
+    if (r.kind === "update") { // one record decays lessons and potentials alike
+      const targets = r.target === "*" ? [...byId.values()] : [byId.get(String(r.target))].filter(Boolean);
+      for (const p of targets) p.weight = clampPotential(p.weight + Number(r.addWeight || 0));
+      continue;
+    }
+    if (r.type !== "potential") continue;
+    if (!r.id || !r.antiPattern || !r.fixPattern) continue;
+    byId.set(String(r.id), { id: String(r.id), at: r.at || "", tags: Array.isArray(r.tags) ? r.tags : [],
+      antiPattern: String(r.antiPattern), fixPattern: String(r.fixPattern), errorSignature: String(r.errorSignature || ""),
+      weight: clampPotential(r.weight), solvedBy: String(r.solvedBy || "local"), boosted: !!r.boosted });
+  }
+  return [...byId.values()].filter((p) => p.weight >= POTENTIAL_PRUNE_BELOW); // prune < 0.15
+}
+
+/** Factory. Deps: { env, now, archivePath, playbookPath }. Lesson API + contrastive potentials. */
 export function createArchitectMemory(opts = {}) {
   const env = opts.env || process.env;
   const nowImpl = opts.now || (() => new Date().toISOString());
@@ -162,10 +192,10 @@ export function createArchitectMemory(opts = {}) {
     return { ok: true, id, reinforced: false, weight: clampWeight(meta.weight === undefined ? 0.5 : meta.weight) };
   }
 
-  /** [!LESSON_OVERRIDE]: bidirectional single-lesson weight lift/demotion. */
+  /** [!LESSON_OVERRIDE]: bidirectional single-lesson (or potential) weight lift/demotion. */
   function override(targetId, delta = OVERRIDE_DELTA) {
     const id = String(targetId || "");
-    const live = liveNotes().find((n) => n.id === id);
+    const live = liveNotes().find((n) => n.id === id) || livePotentials().find((p) => p.id === id);
     if (!live) return { ok: false, error: "NO_LESSON" };
     appendLine({ v: 1, kind: "update", at: nowImpl(), target: id, addWeight: Number(delta) || OVERRIDE_DELTA });
     return { ok: true, id, weight: clampWeight(live.weight + (Number(delta) || OVERRIDE_DELTA)) };
@@ -211,21 +241,83 @@ export function createArchitectMemory(opts = {}) {
       const cost = estTokens(n.text) + estTokens(n.tags.join(" ")) + 8;
       if (used + cost > budget) continue;
       used += cost;
-      picked.push({
-        id: n.id, at: n.at, tags: n.tags, text: n.text,
-        weight: Number(n.weight.toFixed(3)), score: Number(n.score.toFixed(4)),
-      });
+      picked.push({ id: n.id, at: n.at, tags: n.tags, text: n.text, weight: Number(n.weight.toFixed(3)),
+        score: Number(n.score.toFixed(4)) });
     }
     const log = `[!RECALL_LOG: query="${q.slice(0, 120)}"]`;
     return { ok: true, query: q, budgetTokens: budget, tokensUsed: used, notes: picked, log };
   }
 
+  /** Live (non-pruned) contrastive pairs, strongest first. */
+  function livePotentials() {
+    return foldPotentialRecords(readRecords()).sort((a, b) => b.weight - a.weight);
+  }
+
+  /** [!POTENTIAL_PATTERN] capture: FAIL→PASS pair, deduped by errorSignature; first sighting
+   * hashes into [0.35, 0.45]; repeat recovery +0.20; cloud/shift-solved earn a local boost. */
+  function capturePotential(meta = {}) {
+    const anti = String(meta.antiPattern || "").replace(/\s+/g, " ").trim();
+    const fix = String(meta.fixPattern || "").replace(/\s+/g, " ").trim();
+    if (!anti || !fix) return { ok: false, error: "MISSING_PATTERN" };
+    const at = nowImpl();
+    const sig = String(meta.errorSignature || `${anti}=>${fix}`).slice(0, 160);
+    const tags = (Array.isArray(meta.tags) ? meta.tags : []).map((t) => String(t).slice(0, 32)).slice(0, 8);
+    const solvedBy = String(meta.solvedBy || "local").slice(0, 32);
+    const boosted = /^(cloud|shift)-solved$/.test(solvedBy); // frontier rescue → local boost
+    const existing = livePotentials().find((p) => p.errorSignature === sig);
+    if (existing) { // repeat recovery of the same failure signature
+      const delta = POTENTIAL_RECOVER_DELTA + (boosted ? CLOUD_BOOST_DELTA : 0);
+      appendLine({ v: 1, type: "potential", kind: "update", at, target: existing.id, addWeight: delta });
+      return { ok: true, id: existing.id, recovered: true, weight: clampPotential(existing.weight + delta) };
+    }
+    const id = `pot-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
+    const h = createHash("sha1").update(sig).digest()[0]; // deterministic spread in the band
+    const weight = POTENTIAL_WEIGHT_MIN + (h / 255) * (POTENTIAL_WEIGHT_MAX - POTENTIAL_WEIGHT_MIN) + (boosted ? CLOUD_BOOST_DELTA : 0);
+    appendLine({ v: 1, type: "potential", id, at, tags, antiPattern: anti, fixPattern: fix,
+      errorSignature: sig, weight: clampPotential(weight), solvedBy, boosted });
+    return { ok: true, id, recovered: false, weight: clampPotential(weight) };
+  }
+
+  /** FAIL #1 retrieval hook: strict top-2 non-overlapping diversity cap, ≤100 tokens total;
+   * called before Turn #2 (or on matching tags) so the next attempt carries both rescues. */
+  function recallPotentials(opts = {}) {
+    const tagFilter = Array.isArray(opts.tags) ? opts.tags.map((t) => String(t).toLowerCase()) : [];
+    const cands = livePotentials().filter((p) => !tagFilter.length
+      || p.tags.some((t) => tagFilter.includes(String(t).toLowerCase())));
+    const picked = [];
+    let used = 0;
+    for (const p of cands) { // greedy: strongest weight first under the caps
+      const body = `${p.antiPattern} ${p.fixPattern}`;
+      const toks = new Set(tokenize(body));
+      const cost = estTokens(body);
+      if (used + cost > POTENTIAL_TOKEN_CAP || picked.length >= POTENTIAL_TOP_K) continue;
+      // non-overlapping diversity: reject a pair sharing >50% tokens with a pick
+      if (picked.some((o) => [...toks].filter((t) => o.toks.has(t)).length / Math.max(1, Math.min(toks.size, o.toks.size)) > 0.5)) continue;
+      used += cost;
+      picked.push({ id: p.id, antiPattern: p.antiPattern, fixPattern: p.fixPattern,
+        tags: p.tags, weight: Number(p.weight.toFixed(3)), solvedBy: p.solvedBy, toks });
+    }
+    return { ok: true, topK: POTENTIAL_TOP_K, tokenCap: POTENTIAL_TOKEN_CAP, tokensUsed: used,
+      potentials: picked.sort((a, b) => b.weight - a.weight).map(({ toks, ...rest }) => rest),
+      log: `[!POTENTIAL_RECALL: ${picked.length}/2]` };
+  }
+
+  /** Verified pairs (weight ≥ 0.65) eligible for signed cartridge export. */
+  function verifiedPotentials() {
+    return livePotentials().filter((p) => p.weight >= CARTRIDGE_EXPORT_MIN_WEIGHT);
+  }
+
   /** Sleep-time compaction: fold updates into canonical lines, drop the dead. */
   function compact() {
     const live = liveNotes();
+    const pots = livePotentials();
     ensureDir(archivePath);
     const tmp = `${archivePath}.${process.pid}.tmp`;
     const lines = live.map((n) => JSON.stringify({ v: 1, id: n.id, at: n.at, tags: n.tags, text: n.text, weight: n.weight }));
+    for (const p of pots) { // potentials survive compaction as canonical pair records
+      lines.push(JSON.stringify({ v: 1, type: "potential", id: p.id, at: p.at, tags: p.tags, antiPattern: p.antiPattern,
+        fixPattern: p.fixPattern, errorSignature: p.errorSignature, weight: p.weight, solvedBy: p.solvedBy, boosted: p.boosted }));
+    }
     writeFileSync(tmp, (lines.length ? lines.join("\n") + "\n" : ""), { mode: 0o600 });
     chmodSync(tmp, 0o600);
     renameSync(tmp, archivePath);
@@ -252,6 +344,6 @@ export function createArchitectMemory(opts = {}) {
     return { ok: true, path: playbookPath, lessons: lines.length - 2, tokens };
   }
 
-  return { appendNote, override, supersede, noteCleanPass, recall, compact, promotePlaybook,
-    liveNotes, archivePath, playbookPath };
+  return { appendNote, override, supersede, noteCleanPass, recall, compact, promotePlaybook, liveNotes,
+    capturePotential, recallPotentials, verifiedPotentials, livePotentials, archivePath, playbookPath };
 }

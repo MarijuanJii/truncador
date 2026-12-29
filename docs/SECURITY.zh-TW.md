@@ -1,10 +1,10 @@
 > 🌐 [English](../SECURITY.md) · [README](README.zh-TW.md)
 
-# Truncador — 安全模型（v0.5.0）
+# Truncador — 安全模型（v0.6.0）
 
 Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI context 壓縮，外加一個選擇性的本機 runner 常駐程式與多節點叢集。本文件是其安全態勢的可稽核摘要。
 
-## 12 層縱深防御安全地圖（v0.5.0）
+## 12 層縱深防御安全地圖（v0.6.0）
 
 四個信任區、十二個層級——任何單層被突破，其後的防線依然屹立：
 
@@ -13,7 +13,7 @@ Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI 
 | 🟢 **區 1 — 瀏覽器**（擴充頁面與內容腳本） | **L1** 精確站点主機白名單 + 點擊授權的可選來源 · **L2** 零動態 HTML sink + `'self'` CSP，無 inline/eval · **L3** 分層去識別化器在儲存、剪貼簿或匯出*之前*清洗金鑰 |
 | 🔵 **區 2 — 環失常駐程式**（`127.0.0.1:4815`） | **L4** 環回綁定 + Host 標頭閘道（`403 HOST_REJECTED`） · **L5** HMAC-SHA256 請求簽章、≤60s 重放視窗、`timingSafeEqual` · **L6** 雜湊鏈附加式稽核日誌（篡改*可證*） |
 | 🟣 **區 3 — 艦隊網格**（LAN / Tailscale peers） | **L7** Ed25519 TOFU 金鑰釘選，持久化 0600 `known-peers.json` · **L8** 256 KB 探測體上限 + peer 後設資料 ANSI 剝離 · **L9** Rootless Saboteur 沙箱：`--network=none`、唯讀倉庫、512 MB / 1 CPU / 30s |
-| 🟠 **區 4 — 執行閘道**（v0.5.0） | **L10** 2-of-2 法定人數閘：破壞性路徑（`.truncador/`、金鑰、認證）絕不自動核准 · **L11** 簽章 Skill Cartridge：Ed25519 驗證，`fence.js` 中和不可信指令，可執行鍵硬性拒絕 · **L12** 可選加入的目錄僅存後設資料，Ed25519 簽章心跳，僅限 https/環回端點 |
+| 🟠 **區 4 — 執行閘道**（v0.5.0 → v0.6.0） | **L10** 2-of-2 法定人數閘：破壞性路徑（`.truncador/`、金鑰、認證）絕不自動核准 · **L11** 簽章 Skill Cartridge：Ed25519 驗證，`fence.js` 中和不可信指令，可執行鍵硬性拒絕 · **L12** 可選加入的目錄僅存後設資料，Ed25519 簽章心跳，僅限 https/環回端點 |
 
 橫切不變量：執行期零 npm 依賴（僅 Node 內建模組）、確定性雜湊發布（`SHA256SUMS.txt`），以及每次 spawn 都 `shell: false`——由 `npm run audit` 閘道 1–10 在每次發布時強制。
 
@@ -53,7 +53,7 @@ Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI 
 - **2-of-2 法定人數閘**（`runner/quorum-gate.mjs`）：破壞性工作需 Architect + Sentinel 一致（PASS/FAIL/TIMEOUT）；破壞性路徑模式（`.truncador/`、金鑰、認證）從自動核准中硬性拒絕。
 - **漸進式雲端救援**：失敗的本機步驟按 Tier 1 本機 → Tier 2 雲端（僅去識別化負載）→ Tier 3 人工升級，絕不靜默重試。
 - **自適應 VRAM 換擋模式**（`[!SHIFT_ROLE]`、`runner/shift-scheduler.mjs`）：VRAM 壓力下在節點間熱交換 Workhorse ↔ Architect，附 0600 工作階段帳本、2,400-token 上限與斷路器。
-- **簽章 Skill Cartridge**（`runner/cartridge-loader.mjs`）：`truncador-pack.json` 僅在 Ed25519 验证通過後載入；不可信指令被 `fence.js` 中和，可執行鍵硬性拒絕。
+- **簽章 Skill Cartridge**（`runner/cartridge-loader.mjs`）：`truncador-pack.json` 僅在 Ed25519 驗證通過後載入；不可信指令被 `fence.js` 中和，可執行鍵硬性拒絕。
 - **持久 TOFU 釘選 + Discord 自動閃避 + Web Cockpit**：`known-peers.json`（0600）跨重啟存活；語音期間自動壓低媒體音量；`/deck` 唯讀駕駛艙經環回閘道、零金鑰。
 
 ## v0.4.5 附錄——語音、租約與免疫記憶
@@ -95,11 +95,18 @@ Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI 
 - `background` ↔ `content`：capture/checkpoint/insert-prompt 訊息；content script 永遠只在白名單 origins 上執行。
 - `protocol.js` 定義正典線路標籤（`[!FOCUS:]`、`[!CHECKPOINT]`、……），**永遠是英文**，與 UI 語言無關；`i18n.js` 只在地化人眼可見的標籤。
 
+## v0.6.0 附錄——Architect memory & cartridge export
+
+- **簽章對比式 cartridge 匯出**（`POST /architect/cartridge/export`）：僅 `weight >= 0.65` 的教訓符合資格，且每個匯出的模式在簽章*之前*都經過分層去識別化器——秘密絕不能搭包。Ed25519 私鑰來自 `TRUNCADOR_CARTRIDGE_PRIVKEY`（PEM 或 base64 seed）；若未設定，該路由會鑄造臨時金鑰對並只回傳公開的一半。匯出是 fail-closed：沒有已驗證教訓的 archive 回應 `424 NO_VERIFIED_LESSONS`，而非出貨幾乎空白的包。
+- **Architect archive 隱私**：JSONL archive 住在 `~/.config/truncador/architect-archive.jsonl`，權限 `0600`，除了透過上述已驗證匯出之外絕不離開機器；`[!POTENTIAL_PATTERN]` 擷取儲存的是已去識別化的 anti/fix 模式對，而非原始記錄。
+- **當機續跑步驟日誌**同樣僅限本機（loopback daemon），因此工作階段中途當機的重播不會有任何狀態越過網路。
+
 ## 已知限制（誠實清單）
 
 1. **沒有外部錨點就偵測不到尾部截斷。**具有寫入存取權限的攻擊者可以丟掉最後幾行且不重新蓋章——鏈驗證到新尾部為止仍然通過。`npm run audit:logs` 會印出 head mac；把它記錄到機組之外（或以唯讀／離機方式提供 `audit.jsonl`）即可偵測截斷。
 2. **鏈金鑰與日誌存放在同一台主機上。**root 層級的攻擊者可以兩者都讀走，並為偽造的歷史重新簽章。鏈提高了隨意篡改的門檻並提供法醫證據；它不是一套遠端 attestation 系統。
 3. **TOFU pins 共用主機的信任域。**釘選自 v0.5.0 起跨重啟持久，但釘選檔案住在同一台機器上：root 級攻擊者可以讀取並替換它。對高保證艦隊請搭配頻外指紋檢查。
+4. **Legacy 日誌會失敗一次。**從 pre-v0.4.0 升級：在信任驗證結果之前，刪除或輪換既有的未鏈結 `audit.jsonl`。
 
 ## 回報漏洞
 
@@ -109,4 +116,3 @@ Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI 
 - 🐙 倉庫 Security 索引標籤的 GitHub **Private Vulnerability Reporting**。
 
 請附上重現步驟、受影響版本（popup 頁尾或 `package.json`）與影響評估。預計 72 小時內確認；修復經稽核閘道落地，隨下一個修補版本發布——除非你偏好匿名，否則給予署名。
-4. **Legacy 日誌會失敗一次。**從 pre-v0.4.0 升級：在信任驗證結果之前，刪除或輪換既有的未鏈結 `audit.jsonl`。

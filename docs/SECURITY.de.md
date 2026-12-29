@@ -1,10 +1,10 @@
 > 🌐 [English](../SECURITY.md) · [README](README.de.md)
 
-# Truncador — Security-Modell (v0.5.0)
+# Truncador — Security-Modell (v0.6.0)
 
 Truncador ist eine local-first, dependencies-freie Browser-Extension für AI-Kontext-Kompression, plus ein optionaler lokaler Runner-Daemon und ein Multi-Knoten-Cluster. Dieses Dokument ist die audit-fähige Zusammenfassung ihrer Security-Haltung.
 
-## 12-Schichten-Verteidigungskarte (v0.5.0)
+## 12-Schichten-Verteidigungskarte (v0.6.0)
 
 Vier Vertrauenszonen, zwölf Schichten — wird eine einzelnen Schicht kompromittiert, überleben die folgenden Verteidigungen:
 
@@ -13,20 +13,11 @@ Vier Vertrauenszonen, zwölf Schichten — wird eine einzelnen Schicht kompromit
 | 🟢 **Zone 1 — Browser** (Extensions-Seiten & Content-Scripts) | **L1** strikte Allowlist der Seiten-Hosts + willkürliche origins nur per Klick · **L2** null dynamische HTML-Sinks + CSP `'self'`, kein inline/eval · **L3** mehrstufige Redaktoren — Secrets *entfernt* vor Speichern, Zwischenablage & Export |
 | 🔵 **Zone 2 — Daemon-Loopback** (`127.0.0.1:4815`) | **L4** Loopback-Bindung + Host-Header-Gate (`403 HOST_REJECTED`) · **L5** HMAC-SHA256-Anforderungssignaturen, Replay-Fenster ≤60 s, `timingSafeEqual` · **L6** Append-only Audit-Log mit Hash-Kette (Manipulation *beweisbar*) |
 | 🟣 **Zone 3 — Flotten-Mesh** (LAN / Tailscale-Peers) | **L7** TOFU-Pins von Ed25519-Keys, persistent in `known-peers.json` 0600 · **L8** Probe-Body-Limit 256 KB + ANSI-Striping der Peer-Metadaten · **L9** rootless Saboteur-Sandbox: `--network=none`, Read-only-Repo, 512 MB / 1 CPU / 30 s |
-| 🟠 **Zone 4 — Execution Gateway** (v0.5.0) | **L10** 2-of-2-Quorum-Gate: destruktive Pfade (`.truncador/`, Secrets, auth) nie automatisch freigegeben · **L11** signierte Skill Cartridges: Ed25519-Verifikation, `fence.js` neutralisiert nicht vertrauenswürdige Anweisungen, ausführbare Keys werden trocken abgelehnt · **L12** Opt-in-Metadaten-Directory nur, Ed25519-signierte Heartbeats, nur https-/Loopback-Endpunkte |
+| 🟠 **Zone 4 — Execution Gateway** (v0.5.0 → v0.6.0) | **L10** 2-of-2-Quorum-Gate: destruktive Pfade (`.truncador/`, Secrets, auth) nie automatisch freigegeben · **L11** signierte Skill Cartridges: Ed25519-Verifikation, `fence.js` neutralisiert nicht vertrauenswürdige Anweisungen, ausführbare Keys werden trocken abgelehnt · **L12** Opt-in-Metadaten-Directory nur, Ed25519-signierte Heartbeats, nur https-/Loopback-Endpunkte |
 
-Quert invarianten: null npm-Laufzeitabhängigkeiten (nur Node-native Module), deterministische Hash-Releases (`SHA256SUMS.txt`), `shell: false` bei jedem Spawn — Tore 1–10 werden bei jedem Release via `npm run audit` erzwungen."""),
-("Pins sind nur im Speicher — gelöscht beim Runner-Restart und entfernbar über die Registry-API (`unpin`) nach out-of-band-Fingerprint-Verifikation.",
- "Seit v0.5.0 sind Pins persistent in `~/.config/truncador/known-peers.json` (0600, überschreibbar via `TRUNCADOR_KNOWN_PEERS_PATH`), sodass Neustarts den Key-Austausch nicht mehr waschen; das Entfernen ist ein Ops-Vorgang (`invite.mjs --unpin <nodeId>`, nach out-of-band-Fingerprint-Verifikation) — per Design **kein HTTP-Unpin-Pfad**."),
-(## v0.5.0-Addendum — Quorum, Shift-Modus, Cartridges, Directory
+Quert invarianten: null npm-Laufzeitabhängigkeiten (nur Node-native Module), deterministische Hash-Releases (`SHA256SUMS.txt`), `shell: false` bei jedem Spawn — Tore 1–10 werden bei jedem Release via `npm run audit` erzwungen.
 
-- **2-of-2-Quorum-Gate** (`runner/quorum-gate.mjs`): destruktive Arbeit braucht Konsens von Architect + Sentinel (PASS/FAIL/TIMEOUT); destruktive Pfadmuster (`.truncador/`, Secrets, auth) werden für Auto-Freigabe trocken abgelehnt.
-- **Progressives Cloud-Rescue**: fehlgeschlagene lokale Schritte eskalieren Tier 1 lokal → Tier 2 Cloud (nur redigierte Payloads) → Tier 3 Mensch; keine stillen Retries.
-- **Adaptiver VRAM-Shift-Modus** (`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`): Workhorse ↔ Architect Hot-Swap zwischen Knoten unter VRAM-Druck; Session-Ledger 0600, 2,400-Token-Limit und Circuit-Breaker inklusive.
-- **Signierte Skill Cartridges** (`runner/cartridge-loader.mjs`): `truncador-pack.json` wird erst nach Ed25519-Verifikation geladen; nicht vertrauenswürdige Anweisungen werden von `fence.js` neutralisiert, ausführbare Keys trocken abgelehnt.
-- **Persistentes TOFU-Pinning + Discord Auto-Ducking + Web-Cockpit**: `known-peers.json` (0600) überlebt Neustarts; Medien-Sink-Inputs werden während Voice automatisch geduckt; das Read-only-`/deck`-Cockpit ist loopback-gated und secret-frei.
-
-## v0.4.5-Addendum — Voice, Leases & Immungedächtnis
+## Threat Model — Extension
 
 | Bedrohung | Mitigation |
 | --- | --- |
@@ -47,7 +38,7 @@ Der optionale lokale Runner (`runner/truncador-runner.mjs`, Default `127.0.0.1:4
 | Unsignierte oder replayte Anfragen | Jede Nicht-GET-Route erfordert `X-Truncador-Sig`: HMAC-SHA256 über Timestamp + Methode + Pfad + Body, signiert mit einem **pro Boot** ephemeren Secret, das out-of-band verteilt wird (Invite-Handshake). Timestamps außerhalb eines ≤60-s-Fensters werden abgelehnt; der Vergleich ist `timingSafeEqual`. Fehlschläge liefern `401 BAD_SIGNATURE` zurück und werden auditiert. |
 | Gefälschte / überdimensionierte Peer-Probe-Antworten | `node-registry.mjs` streamt Probe-Bodies durch `readCappedJson` mit hartem 256-KB-Cap (`MAX_PROBE_BODY_BYTES`) — ein unbegrenzter oder feindlicher JSON-Body bricht die Probe ab (der Knoten degradiert graceful und bleibt online), statt den Speicher zu erschöpfen. |
 | Terminal-Escape-Injection via Node-Metadaten | Peer-gelieferte `id`, `url`, `label`- und `gpu`-Strings laufen vor der Normalisierung durch `stripAnsi()` (CSI/OSC/lone-ESC-Entfernung, fixed-point), damit ANSI-Payloads nie wieder in `/nodes`-Output oder Terminal-Logs auftauchen. |
-| Node-Identity-Swap (MITM-Re-Registrierung) | Ed25519-**TOFU-Key-Pinning**: Der erste für eine id gesehene `publicKey` (88 Hex-Zeichen = SPKI DER) wird gepinnt; ein späterer Upsert mit anderem Key wirft und erscheint als `400` auf `POST /nodes`. Pins sind nur im Speicher — gelöscht beim Runner-Restart und entfernbar über die Registry-API (`unpin`) nach out-of-band-Fingerprint-Verifikation. |
+| Node-Identity-Swap (MITM-Re-Registrierung) | Ed25519-**TOFU-Key-Pinning**: Der erste für eine id gesehene `publicKey` (88 Hex-Zeichen = SPKI DER) wird gepinnt; ein späterer Upsert mit anderem Key wirft und erscheint als `400` auf `POST /nodes`. Seit v0.5.0 sind Pins persistent in `~/.config/truncador/known-peers.json` (0600, überschreibbar via `TRUNCADOR_KNOWN_PEERS_PATH`), sodass Neustarts den Key-Austausch nicht mehr waschen; das Entfernen ist ein Ops-Vorgang (`invite.mjs --unpin <nodeId>`, nach out-of-band-Fingerprint-Verifikation) — per Design **kein HTTP-Unpin-Pfad**. |
 | Audit-Log-Manipulation (Edit / Delete / Duplizieren / Reorder) | Jede Audit-Zeile ist HMAC-hash-gechained: `{ chain: { prev, mac } }` wobei `mac = HMAC-SHA256(auditKey, prev + "." + body)` (`runner/audit-chain.mjs`). Die Verifikation folgt einer Rotations-Generation und meldet die erste gebrochene Zeile. Siehe Einschränkungen unten — das ist Tamper-*Beleg*, nicht -Verhinderung. |
 | Key-File-Verwechslung | Der Chain-Key ist ein dediziertes stabiles Secret (Default `runner/audit/audit.key`, Mode 0600, gitignored; Env `TRUNCADOR_AUDIT_KEY` gewinnt) — bewusst **nicht** das per-Boot-Runner-Secret, das rotiert und keine Chain verankern kann. Eine korrupte vorhandene Key-Datei failt closed, statt still eine neue Chain zu starten. |
 
@@ -56,6 +47,14 @@ Der optionale lokale Runner (`runner/truncador-runner.mjs`, Default `127.0.0.1:4
 - **Strict**: interne `prev`/`mac`-Verknüpfung. Editieren, Löschen, Duplizieren, Reorderen oder Einfügen einer beliebigen Zeile bricht die Chain, und die Verifikation meldet exakte Datei + Zeile + Grund. Die Chain rückt erst nach einem durablen Write vor, daher hinterlässt ein fehlgeschlagener Append nie eine Lücke.
 - **Soft genesis**: Rotation überschreibt `<name>.1.jsonl`, sodass der überlebende Head nach zwei Rotationen legitimerweise eine verlorene History fortsetzt. Das ist von einem gelöschten Archiv nicht zu unterscheiden und meldet `fromGenesis:false` (CLI WARN) statt zu failen. Archivar `runner/audit/`, um volle Genesis-Abdeckung wiederherzustellen.
 - **Upgrade-Hinweis**: Ein legacy unchained `audit.jsonl` (pre-v0.4.0) failt die Verifikation, sobald Chaining an ist — beim Upgrade einmal löschen oder rotieren.
+
+## v0.5.0-Addendum — Cockpit, persistente Pins, Auto-Ducking & Execution-Gates
+
+- **2-of-2-Quorum-Gate** (`runner/quorum-gate.mjs`): destruktive Arbeit braucht Konsens von Architect + Sentinel (PASS/FAIL/TIMEOUT); destruktive Pfadmuster (`.truncador/`, Secrets, auth) werden für Auto-Freigabe trocken abgelehnt.
+- **Progressives Cloud-Rescue**: fehlgeschlagene lokale Schritte eskalieren Tier 1 lokal → Tier 2 Cloud (nur redigierte Payloads) → Tier 3 Mensch; keine stillen Retries.
+- **Adaptiver VRAM-Shift-Modus** (`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`): Workhorse ↔ Architect Hot-Swap zwischen Knoten unter VRAM-Druck; Session-Ledger 0600, 2,400-Token-Limit und Circuit-Breaker inklusive.
+- **Signierte Skill Cartridges** (`runner/cartridge-loader.mjs` + `fence.js`): `truncador-pack.json` wird erst nach Ed25519-Verifikation geladen; nicht vertrauenswürdige Anweisungen werden neutralisiert, ausführbare Keys (Commands, Skripte) trocken abgelehnt — eine Cartridge trägt Prompts, nie Code.
+- **Persistentes TOFU-Pinning + Discord Auto-Ducking + Web-Cockpit**: `known-peers.json` (0600, atomar geschrieben; korrupte Datei failt closed auf leere Pins und wird auditiert) überlebt Neustarts; Medien-Sink-Inputs werden während Voice automatisch geduckt (`pactl`/`wpctl` mit Argument-Arrays, `shell: false`); das Read-only-`/deck`-Cockpit ist loopback-gated, secret-frei und sein StreamSync-iFrame streng auf die exakte HTTPS-Origin sandboxes; der Directory-Client (`runner/directory-client.mjs`) sendet nur Node-ID/Capabilities — keine Payloads, Pfade oder Keys — und bleibt aus, solange kein `TRUNCADOR_DIRECTORY_URL` gesetzt ist.
 
 ## v0.4.5-Addendum — Voice, Leases & Immungedächtnis
 
@@ -96,6 +95,12 @@ Zehn automatisierte Gates erzwingen die harten Constraints; die security-relevan
 - `popup` ↔ `background`: Einstellungen, Snooze-Alarme, Checkpoint-Anfragen.
 - `background` ↔ `content`: Capture-/Checkpoint-/Insert-Prompt-Nachrichten; das Content-Script läuft nur auf Allowlist-Origins.
 - `protocol.js` definiert die kanonischen Wire-Tags (`[!FOCUS:]`, `[!CHECKPOINT]`, …), die **immer Englisch** sind, unabhängig von der UI-Sprache; `i18n.js` lokalisiert nur menschenlesbare Labels.
+
+## v0.6.0-Addendum — Architect-Gedächtnis & Cartridge-Export
+
+- **Signierter kontrastiver Cartridge-Export** (`POST /architect/cartridge/export`): nur Lessons mit `weight >= 0.65` sind eligible, und jedes exportierte Pattern läuft *vor* dem Signieren durch den mehrstufigen Redactor — Secrets können nie einen Pack reiten. Der Ed25519-Private-Key kommt aus der Env `TRUNCADOR_CARTRIDGE_PRIVKEY` (PEM oder base64-Seed); ist sie nicht gesetzt, wirft die Route ein ephemeres Keypair und gibt nur die öffentliche Hälfte zurück. Der Export ist fail-closed: Ein Archiv ohne verifizierte Lessons antwortet mit `424 NO_VERIFIED_LESSONS` statt einen fast-leeren Pack auszuliefern.
+- **Archiv-Privatsphäre**: Das JSONL-Archiv lebt unter `~/.config/truncador/architect-archive.jsonl` mit Mode `0600` und verlässt die Maschine nie außer durch den verifizierten Export oben; `[!POTENTIAL_PATTERN]`-Captures speichern redigierte Anti-/Fix-Pattern-Paare, keine rohen Transkripte.
+- **Crash-Resume-Schritt-Journal** ist likewise nur lokal (Loopback-Daemon), damit ein Crash mid-Session replays, ohne dass irgendein State das Netzwerk überquert.
 
 ## Bekannte Einschränkungen (ehrliche Liste)
 

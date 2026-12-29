@@ -4,13 +4,14 @@
  * Run with: node --test tests/v060-pass2-memory-arena-tabs.test.js
  * Covers: architect memory weights ([!LESSON_OVERRIDE] bidirectional lift,
  * [!SUPERSEDES], repeat reinforcement, clean-pass decay, budgeted BM25 recall
- * with [!RECALL_LOG]), crash-resume step journal (state machine, idempotency,
+ * with [!RECALL_LOG], contrastive [!POTENTIAL_PATTERN] top-2 store),
+ * crash-resume step journal (state machine, idempotency,
  * active [!LEASE] scopes), the branch/dirty-tree preflight sentinel over the
  * live runner (PROTECTED_BRANCH / DIRTY_PROTECTED_TREE / GIT_UNAVAILABLE),
  * Selector Doctor redacted skeleton + patch prompt, /arena UCB1 feed and
  * leaderboard, /project/scan cartridge matching, /doctor/repair safe fixes,
- * invite --stream links, and the tab orchestrator (failover, lease-isolated
- * slots, 👑 Grand Ledger rollover).
+ * Ed25519-signed /architect/cartridge/export, invite --stream links, and the tab
+ * orchestrator (failover, lease-isolated slots, 👑 Grand Ledger rollover).
  */
 
 import test from "node:test";
@@ -108,6 +109,26 @@ test("memory: [!SUPERSEDES] hides old lessons; 10 clean passes decay the rest", 
     assert.ok(r.log.includes("[!RECALL_LOG"), `recall log carries the tag: ${r.log}`);
     assert.equal(mem.promotePlaybook({ minWeight: 0.4 }).ok, true);
     assert.ok(existsSync(join(dir, "playbook.md")));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("potentials: contrastive capture band, repeat recovery, top-2 recall, verified gate", () => {
+  const dir = mktmp();
+  try {
+    const mem = createArchitectMemory({ env: { TRUNCADOR_ARCHITECT_ARCHIVE: join(dir, "archive.jsonl") } });
+    const p1 = mem.capturePotential({ antiPattern: "await fetch without timeout", fixPattern: "AbortSignal.timeout(5000)",
+      errorSignature: "fetch-hang", solvedBy: "cloud-solved" });
+    assert.ok(p1.weight >= 0.35 && p1.weight <= 0.6, `first-sighting band + cloud boost, got ${p1.weight}`);
+    const again = mem.capturePotential({ antiPattern: "unrelated text", fixPattern: "x", errorSignature: "fetch-hang" });
+    assert.equal(again.recovered, true, "same errorSignature is a repeat recovery, not a second copy");
+    assert.ok(Math.abs(again.weight - (p1.weight + 0.2)) < 1e-9, "+0.20 recovery delta");
+    for (let i = 0; i < 4; i += 1) mem.capturePotential({ antiPattern: `anti ${i} filler tokens here`,
+      fixPattern: `fix ${i} filler tokens here`, errorSignature: `sig-${i}` });
+    const rec = mem.recallPotentials({});
+    assert.ok(rec.potentials.length <= 2, "strict top-2 diversity cap");
+    assert.ok(rec.tokensUsed <= 100, "recall never spends more than the 100-token cap");
+    assert.equal(mem.verifiedPotentials().some((p) => p.id === again.id), true, "recovered pair crosses the 0.65 gate");
+    assert.equal(mem.override(again.id).ok, true, "[!LESSON_OVERRIDE] also targets potentials");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -258,6 +279,28 @@ test("pass2 routes: recall + archive export answer with redacted shapes; unsigne
     const exportOut = await (await get("/architect/archive/export")).json();
     assert.equal(exportOut.ok, true); assert.equal(exportOut.count, 0);
     assert.equal((await fetch(`${base}/session/preflight`, { method: "POST", body: "{}" })).status, 401);
+  });
+});
+
+test("cartridge export: only verified lessons ship, Ed25519-signed and loader-verified", async (t) => {
+  await withRunner(t, async ({ post, dir }) => {
+    const empty = await post("/architect/cartridge/export", {});
+    assert.equal(empty.status, 424);
+    assert.equal((await empty.json()).error, "NO_VERIFIED_LESSONS");
+    const rec = (id, a, f, s, w) => JSON.stringify({ v: 1, type: "potential", id, at: "2026-01-01T00:00:00.000Z",
+      tags: ["net"], antiPattern: a, fixPattern: f, errorSignature: s, weight: w, solvedBy: "cloud-solved" });
+    writeFileSync(join(dir, "archive.jsonl"),
+      rec("pot-verified", "fetch without timeout hangs the run", "wrap in AbortSignal.timeout(5000)", "hang", 0.8) + "\n"
+      + rec("pot-fresh", "regex backtracking on long input", "bounded quantifier", "dos", 0.4) + "\n");
+    const out = await (await post("/architect/cartridge/export", { name: "test pack!", stack: "node" })).json();
+    assert.equal(out.ok, true); assert.equal(out.file, "truncador-pack.json");
+    assert.equal(out.steps, 1, "sub-gate potentials never ship in a cartridge");
+    assert.equal(out.pack.name, "test-pack-", "invalid name chars map to '-' per the schema charset");
+    const { loadPack } = await import("../runner/cartridge-loader.mjs");
+    assert.equal(loadPack(out.pack, { signatureB64: out.signature, publicKey: out.publicKeyPem }).ok, true,
+      "the minted keypair verifies through the real cartridge loader");
+    assert.equal(loadPack({ ...out.pack, version: "9.9.9" }, { signatureB64: out.signature,
+      publicKey: out.publicKeyPem }).ok, false, "a tampered pack fails signature verification");
   });
 });
 

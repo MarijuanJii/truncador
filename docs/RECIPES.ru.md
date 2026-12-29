@@ -51,12 +51,13 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 ---
 
-### v0.5.0 — от команды до готового стека
+### v0.5.0 → v0.6.0 — от команды до готового стека
 
 `npm run setup` запускает тюнер железа и проверку стека разом (GPU-тир, план llama-server, URL `/deck`); затем откройте `http://127.0.0.1:4815/deck` для веб-кока — живые SSE-стримы Sentinel/Antibody, доска аренд, перетаскиваемая полоса Time-Lapse, вкладки Topology/Briefing.
 
 - **Адаптивное перестроение передач** (`[!SHIFT_ROLE]`) hot-swap Workhorse ↔ Architect под давлением VRAM — сессионный ledger 0600, потолок 2,400 токенов, breaker.
 - **Кворум и прогрессивный облачный rescure**: деструктивные шаги требуют кворума 2-of-2; сбои экалируют local → cloud (редактированный) → человек, без тихих повторов.
+- **v0.6.0**: журнал шагов crash-resume, бенчмаркер `/arena`, контрастивная дистилляция уроков Top-2 + экспорт подписанных cartridge (`POST /architect/cartridge/export`).
 
 ---
 
@@ -178,13 +179,13 @@ curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matri
 
 ## Рецепт 4 — Вычислительный Squad из компании друзей и пулинг аренды spot-GPU
 
-**Живой поток приглашений + гейт v0.5.0.** Четверо друзей, четыре машины (плюс время от времени арендованные spot-GPU), один Squad с честным учётом.
+**Живой поток приглашений + гейты v0.6.0.** Четверо друзей, четыре машины (плюс время от времени арендованные spot-GPU), один Squad с честным учётом.
 
 ### Живо сегодня: чеканьте приглашение, друг присоединяется одной командой
 
 ```sh
 # Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# expiry) and prints the exact join line to send your friend; --stream=<room> adds live step commentary.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.

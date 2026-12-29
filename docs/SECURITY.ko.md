@@ -1,12 +1,12 @@
 > 🌐 [English](../SECURITY.md) · [README](README.ko.md)
 
-# Truncador — 보안 모델(v0.5.0)
+# Truncador — 보안 모델(v0.6.0)
 
 Truncador는 AI 컨텍스트 압축을 위한 로컬 우선·의존성 제로 브라우저 확장이고, 선택적
 로컬 러너 데몬과 멀티노드 클러스터를 함께룹니다. 이 문서는 그 보안 태세의 감사 대응
 요약입니다.
 
-## 12계층 심층 방어 맵(v0.5.0)
+## 12계층 심층 방어 맵(v0.6.0)
 
 4개의 신뢰 존, 12개 계층 — 단일 계층이 침해되어도 후속 방어는 살아남는다:
 
@@ -15,7 +15,7 @@ Truncador는 AI 컨텍스트 압축을 위한 로컬 우선·의존성 제로 �
 | 🟢 **존 1 — 브라우저**(확장 페이지와 콘텐츠 스크립트) | **L1** 사이트 호스트의 엄격한 허용 목록 + 클릭으로 부여하는 임의 origin · **L2** 동적 HTML 싱크 제로 + CSP `'self'`, inline/eval 없음 · **L3** 다층 레댁터 — 저장·클립보드·내보내기 전에 시크릿을 *제거* |
 | 🔵 **존 2 — 데몬 루프백**(`127.0.0.1:4815`) | **L4** 루프백 바인드 + Host 헤더 게이트(`403 HOST_REJECTED`) · **L5** HMAC-SHA256 요청 서명, 리플레이 창 ≤60초, `timingSafeEqual` · **L6** 해시 체인이 있는 append-only 감사 로그(변조는 *증명 가능*) |
 | 🟣 **존 3 — 플릿 메시**(LAN / Tailscale 피어) | **L7** Ed25519 키의 TOFU 핀, `known-peers.json` 0600에 영구 · **L8** 프로브 바디 상한 256 KB + 피어 메타데이터 ANSI 스트리프 · **L9** rootless Saboteur 샌드박스: `--network=none`, 읽기 전용 리포지토리, 512 MB / 1 CPU / 30초 |
-| 🟠 **존 4 — 실행 게이트웨이**(v0.5.0) | **L10** 2-of-2 쿼럼 게이트: 파괴적 경로(`.truncador/`, 시크릿, auth)는 자동 승인 절대 없음 · **L11** 서명된 Skill Cartridge: Ed25519 검증, `fence.js`가 신뢰할 수 없는 지시 무력화, 실행 가능 키 dry-reject · **L12** 옵트인 메타데이터 전용 디렉터리, Ed25519 서명 하트비트, https/루프백 엔드포인트만 |
+| 🟠 **존 4 — 실행 게이트웨이**(v0.5.0 → v0.6.0) | **L10** 2-of-2 쿼럼 게이트: 파괴적 경로(`.truncador/`, 시크릿, auth)는 자동 승인 절대 없음 · **L11** 서명된 Skill Cartridge: Ed25519 검증, `fence.js`가 신뢰할 수 없는 지시 무력화, 실행 가능 키 dry-reject · **L12** 옵트인 메타데이터 전용 디렉터리, Ed25519 서명 하트비트, https/루프백 엔드포인트만 |
 
 횡단 불변식: 런타임 npm 의존성 제로(Node 네이티브 모듈만), 결정론적 해시 릴리스(`SHA256SUMS.txt`), 모든 spawn에서 `shell: false` — 게이트 1–10은 각 릴리스에서 `npm run audit`으로 요구된다.
 
@@ -123,6 +123,12 @@ Truncador는 AI 컨텍스트 압축을 위한 로컬 우선·의존성 제로 �
 - `protocol.js`는 정규 와이어 태그(`[!FOCUS:]`, `[!CHECKPOINT]`, …)를 정의하며 이
   태그들은 UI 언어와 무관하게 **항상 영어**입니다; `i18n.js`는 사람 대상 라벨만
   로케라이즈합니다.
+
+## v0.6.0 부록 — Architect 메모리와 cartridge 내보내기
+
+- **서명된 대조적 cartridge 내보내기**(`POST /architect/cartridge/export`): `weight >= 0.65`인 교훈만 내보내기 자격이 있고, 모든 내보내기 패턴은 서명 *전에* 다층 레댁터를 통과합니다 — 시크릿이 절대로 팩을 탈 수 없습니다. Ed25519 개인 키는 `TRUNCADOR_CARTRIDGE_PRIVKEY`(PEM 또는 base64 seed)에서 가져오며, 미설정 시 라우트가 임시 키쌍을 만들어 공개 절반만 반환합니다. 내보내기는 실패-닫힘(fail-closed): 검증된 교훈이 없는 아카이브는 거의 빈 팩을 보내는 대신 `424 NO_VERIFIED_LESSONS`로 응답합니다.
+- **Architect 아카이브 프라이버시**: JSONL 아카이브는 `~/.config/truncador/architect-archive.jsonl`에 모드 `0600`으로 저장되며, 위의 검증된 내보내기를 통하지 않고는 기계 밖으로 나가지 않습니다; `[!POTENTIAL_PATTERN]` 캡처는 원본 트랜스크립트가 아니라 마스킹된 anti/fix 패턴 쌍을 저장합니다.
+- **크래시 재개 스텝 저널** 역시 로컬 전용(루프백 데몬)이라, 세션 중 크래시도 네트워크를 넘는 상태 없이 재생됩니다.
 
 ## 알려진 한계(정직한 목록)
 

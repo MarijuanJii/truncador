@@ -50,7 +50,7 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 ---
 
-### v0.5.0 —— 一條命令到就緒堆疊
+### v0.5.0 → v0.6.0 —— 一條命令到就緒堆疊
 
 `npm run setup` 一次性跑完硬體調校器與堆疊體檢（GPU 档位、llama-server 計劃、
 `/deck` URL）；隨後 `http://127.0.0.1:4815/deck` 開啟 Web 駕駛艙——SSE
@@ -60,6 +60,8 @@ Sentinel/Antibody 即時串流、租約板、Time-Lapse 拖曳條、Topology/Bri
   Architect——0600 工作階段帳本、2,400-token 上限、斷路器。
 - **法定人數與漸進式雲端救援**：破壞性步驟需 2-of-2 法定人數；失敗按
   本機 → 雲端（去識別化）→ 人工升級，絕不靜默重試。
+- **v0.6.0**：當機續跑步驟日誌、`/arena` 跑分器、對比式 Top-2 教訓蒸餾 +
+  簽章 cartridge 匯出（`POST /architect/cartridge/export`）。
 
 ---
 
@@ -177,12 +179,12 @@ curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matri
 
 ## Recipe 4 — 好友群運算小隊與 spot 租用池化
 
-**已上線邀請流程 + v0.5.0 閘道。**四個朋友、四台機組（外加偶爾租用的 spot GPU），一個有公平記帳的 Squad。
+**已上線邀請流程 + v0.6.0 閘道。**四個朋友、四台機組（外加偶爾租用的 spot GPU），一個有公平記帳的 Squad。
 
 ### 今日已上線：鑄造邀請，朋友一行命令加入
 ```sh
-# Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# Host: mints a base64url token (host URL, node id, ZK keypair, runner secret,
+# expiry) + prints the join line; --stream=<room> adds live step commentary.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.

@@ -1,6 +1,6 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![Chrome ウェブストアで入手](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.5.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Chrome ウェブストアで入手](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
   <img src="../extension/icons/logo-t.svg" width="120" alt="Truncador slashed-T logo" />
@@ -8,11 +8,33 @@
 
 # Truncador — 決定論的マルチAI実行エンジン & コンテキスト圧縮器
 
-**v0.5.0** — 長い AI コーディング・セッションのための、ローカルファーストなコンテキスト圧縮、シークレット秘匿化、QA ゲーティング——さらに Web コックピット(`/deck`)、2-of-2 クーラムゲート、適応 VRAM シフトモード、署名付き Skill Cartridge、メタデータのみディレクトリ、1 コマンドの `npm run setup` を追加。実行時 npm 依存ゼロ: ランナーには Node ビルトイン、拡張にはブラウザ Web API のみ。
+**v0.6.0** — 長い AI コーディング・セッションのための、ローカルファーストなコンテキスト圧縮、シークレット秘匿化、QA ゲーティング——今度は **対照的 top-2 ブレークスルー記憶**、Ed25519 署名付き cartridge エクスポート、クラッシュ再開ステップジャーナル、マルチタッドクラウドルーティング、Selector Doctor、`/arena` ベンチマーカーを添えて。実行時 npm 依存ゼロ: ランナーには Node ビルトイン、拡張にはブラウザ Web API のみ。
 
 Truncador はコンテキスト窓の死を生き延びます。進行中のプロジェクト状態を秘匿化チェックポイントへ圧縮し、**Cloud Architect**(作業を計画する AI)と **Local Workhorse**(それを実行するモデル)の間のワンクリック引き継ぎを生成し、失敗レシートがもう 1 ターンを燃やす前に、すべての QA ステップをローカルの Sentinel 審判員でゲートします。
 
 すべては `chrome.storage.local` と `127.0.0.1` の上に残ります。サーバーなし、テレメトリなし、依存なし — ビルド時さえも。**Chrome Web Store** で入手可能、またはリポジトリのビルドを展開して読み込めます(下記 *検証と読み込み* 参照)。
+
+## 神経系を一目で
+
+| 臓器 | コンポーネント | 役割 |
+|---|---|---|
+| 👀 **目と手** | Observer(`content.js` + 📸 Snap Tab)· ランナーのドライバー | DOM を見て、リロード/クリック/入力 — ヒューマン・イン・ザ・ループなしで UI を自己テスト。 |
+| 👄 **口と耳** | ボイス・コディレクター(`[!SAY]` / `[!ASK_VOICE]`) | ローカル TTS が秘匿化済みテキストを読み上げ; STT が 1 つの音声回答を聴く。 |
+| 🧠 **作業記憶** | チェックポイント、Deep Save、クラッシュ再開ステップジャーナル | コンテキスト窓の死 *と* プロジェクト クラッシュの両方を生き延びる ≤180/≤1,200 トークンの状態。 |
+| 📚 **長期記憶** | Architect アーカイブ(教訓 + `[!POTENTIAL_PATTERN]`)、👑 Grand Ledger | 重み付きの教訓と対照的ブレークスルー; 署名済み cartridge としてエクスポート可能。 |
+| 🛡️ **免疫系** | 自己修復型 Antibody + Sentinel ゲート | 全ての FAIL レシートから学習; 決定論的主審は 3 ターン目を決して燃やさない。 |
+
+## v0.6.0 の新機能
+
+- 📈 **単調な能力エンベロープ** — ロールの予算は実行中は上方へのラチェットのみ; ダウングレードには明示的な `[!LESSON_OVERRIDE]` が必要で、サイレント リセットは绝不。
+- 🔁 **フェンスなしステージ引き継ぎ** — `[!STAGE_HANDOFF]...[/STAGE_HANDOFF]` が生作業をステージ間でフェンスのエスケープ ゼロで移動; `/deck` は Raw Handoff Vault を保持。
+- 🛡️ **出力ガード + コントラクト ロック** — Smart-Quote と Completeness ガードが途中切れの回答を阻止; `[!API_LOCK]` が API コントラクトを実行全体に固定。
+- 🧬 **対照的記憶** — Architect アーカイブは無制限化され、`{ antiPattern, fixPattern }` ブレークスルー(Sentinel FAIL 時の top-2 リコール)を蒸留; 検証済み教訓(`weight ≥ 0.65`)を Ed25519 署名付き cartridge パックとしてエクスポート。
+- 📓 **クラッシュ再開ステップジャーナル** — 全ステップがジャーナルに記録され、死んだランナーは `[!LEASE]` スコープをそのままに停止位置から正確に再開。
+- 🗂️ **マルチタッド クラウドルーティング** — クラウド スロットはタブ間にルーティングされ、タブ上限では自動 DOM ロールオーバー; ワンクリックの **Selector Doctor** が壊れたハーネス セレクターを修復。
+- 🏟️ **`/arena` ベンチマーカー + プロジェクト & ドクター API** — UCB1 供給の総当たりリーダーボード; `POST /project/scan` が cartridge をあなたのスタックにマッチング、`POST /doctor/repair` が安全な修正を適用、`npm run invite --stream` が検証済み StreamSync ルーム リンクを全招待に追加。
+
+*(v0.5.0 のすべて — `/deck` PWA、TOFU ピン、クーラム ゲート、クラウドレスキュー、`[!SHIFT_ROLE]`、cartridge 読み込み、`npm run setup` — はそのまま現役; 下記チェンジログ参照。)*
 
 ## v0.5.0 の新機能
 
@@ -207,20 +229,22 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 # v0.4.0: hardware tuner + friend invite minting
 npm run tune                      # tier recommendation + llama-server command (--bench to measure)
 npm run invite                    # prints a join one-liner for a friend's machine
+npm run setup                     # v0.5.0: tuner + doctor combo — one command to a ready stack
 
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## スケーリングのビジョン(進化ロードマップ)
+## スケーリングのビジョン(v0.2.3 → v0.6.0 shipped)
 
 - **v0.2.3-dev** — Away Mode: cwd ロックされた stdin アダプター、Auto-KV Reset、Diff-Hash Loop Breaker、アトミックな WIP コミット、⏸ Pause & Shelve → ▶ Resume、VRAM Yield + Anti-Cheat Safe-Mode、msmtp/webhook 承認。
 - **v0.3.0-dev** — 🔒 Locked / 🔄 Dynamic ロールルーティングとポップアップの Node Cluster パネルを備えたマルチノード・クラスター登録; rootless `--network=none` Saboteur サンドボックス; Observer 視覚プローブ; `doctor.mjs` + `bump-version.mjs`。
 - **v0.3.1** — ポップアップの帰属フッター(作者 + オープンソースリンク)、content script とポップアップ両方の Alt+Shift+K 一時停止/再開トグルのフォールバック、修正された ▶ Start Runner クリップボードコマンド。
 - **v0.4.0** — ハードウェアチューナー(`tune.mjs`)、ZK 参加ハンドシェイク付きの友人招待トークン(`invite.mjs`)、git レスプロジェクト初期化(`POST /project/init`)、Game Dev プリセット + Scene/Meta/GC lint ゲート(`gamedev-gate.mjs`)、そして Pass 2C ハーデニング: ハッシュチェーン監査ログ、TOFU ノードピン、プローブ上限、マニフェスト CSP ゲート。
 - **v0.4.5** — Cross-Reality ボイス・コディレクター(`[!SAY]` / `[!ASK_VOICE]`)、👑 Grand Ledger チェックポイント マージャー、自己修復型 Antibody 免疫メモリ、UCB1 バンディット ルーター、`[!LEASE]` チームメイト リース、Sentinel PASS タイムラプス レジャー — すべてのモジュール実装・テスト済み。
-- **v0.5.0** *(現在)* — Pass 1: Web コックピット PWA(`/deck` ライブ SSE ストリーム + Time-Lapse)、永続 TOFU ピン、Discord 自動ダッキング。Pass 2: 2-of-2 クーラム ゲート、漸進クラウド レスキュー、適応 VRAM シフト モード(`[!SHIFT_ROLE]`)、署名付き Skill Cartridge、オプトイン メタデータのみ ディレクトリ、`npm run setup`。次はスクワッド — 階層的な 4–6 ノード連合、ロール昇格/再配分、条件付き `[!RACE: n=2]`、ライブカウントダウン ETA 付き `DRAINING_NODE` ⏸ Finish & Leave; Shadow Architect フェイルオーバーと $0 P2P シグナリングは設計図のまま。
+- **v0.5.0** — Pass 1: Web コックピット PWA(`/deck` ライブ SSE ストリーム + Time-Lapse)、永続 TOFU ピン、Discord 自動ダッキング。Pass 2: 2-of-2 クーラム ゲート、漸進クラウド レスキュー、適応 VRAM シフト モード(`[!SHIFT_ROLE]`)、署名付き Skill Cartridge、オプトイン メタデータのみ ディレクトリ、`npm run setup`。
+- **v0.6.0** *(現在)* — 単調な能力エンベロープ、フェンスなし `[!STAGE_HANDOFF]` + Raw Handoff Vault、出力ガード + `[!API_LOCK]`、対照的 top-2 蒸留と署名済み cartridge エクスポートを備えた無制限の Architect アーカイブ、クラッシュ再開ジャーナル、マルチタッド クラウドルーティング、Selector Doctor、`/arena` ベンチマーカー、`/project/scan` + `/doctor/repair`、`invite --stream`。次は Shadow Architect フェイルオーバー(署名付き `#shadow=` 招待)、$0 P2P シグナリング、2-of-2 ZK レシート。
 
 完全な設計: [ARCHITECTURE.md](ARCHITECTURE.ja.md) · 実践セットアップ:
 [RECIPES.md](RECIPES.ja.md)

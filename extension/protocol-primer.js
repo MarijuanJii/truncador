@@ -95,15 +95,24 @@
     },
     {
       token: "[!LESSON_OVERRIDE]",
-      detail: "Bidirectional weight lift/drop for one archived lesson id (delta −0.20 "
-        + "by default). Negative deltas demote a stale lesson; positive deltas rescue "
-        + "one the decay loop under-valued. Clamped like every other weight.",
+      detail: "Bidirectional weight lift/drop for one archived lesson or contrastive "
+        + "potential id (delta −0.20 by default). Negative deltas demote a stale "
+        + "lesson; positive deltas rescue one the decay loop under-valued. Clamped "
+        + "like every other weight.",
     },
     {
       token: "[!SUPERSEDES]",
       detail: "Links an updated [!ARCHITECT_NOTE] to the note it replaces; compaction "
         + "folds the superseded line away so recall returns only the canonical lesson. "
         + "Both ids must exist in the archive or the link is ignored.",
+    },
+    {
+      token: "[!POTENTIAL_PATTERN]",
+      detail: "Contrastive breakthrough capture (runner/architect-memory.mjs): a "
+        + "{ antiPattern, fixPattern } pair carrying the FAIL→PASS root cause, deduped "
+        + "by errorSignature. First sighting weighs 0.35–0.45; repeat recovery +0.20; "
+        + "cloud-solved/shift-solved rescues earn a boost local models inherit. Recall "
+        + "on FAIL #1 returns at most 2 non-overlapping pairs (≤100 tokens).",
     },
     {
       token: "[!RECALL_LOG]",

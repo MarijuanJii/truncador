@@ -3,8 +3,9 @@
  * ONE handler mounts every Pass 2 surface so truncador-runner.mjs stays at its
  * LOC ceiling: POST /session/preflight (git branch + dirty-tree sentinel via
  * checkBranchAndTreeGuard), GET /architect/archive/export, POST
- * /architect/recall, POST /arena/run + GET /arena/leaderboard (UCB1 feed),
- * POST /project/scan, POST /doctor/repair. Chained from inside
+ * /architect/recall, POST /architect/cartridge/export (Ed25519-signed
+ * truncador-pack.json of verified contrastive lessons), POST /arena/run +
+ * GET /arena/leaderboard (UCB1 feed), POST /project/scan, POST /doctor/repair. Chained from inside
  * createV050Routes BEFORE the Pass 1 fall-through (inherited HMAC auth).
  * Free-form strings pass through redactor.redactString before they leave the
  * daemon; git probes use execFile arg arrays — never a shell. Zero runtime npm
@@ -12,10 +13,12 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { createRequire } from "node:module";
 import { checkBranchAndTreeGuard, loadUserCeiling } from "./capability-envelope.mjs";
 import { BANDIT_ROLES } from "./bandit-router.mjs";
-import { createArchitectMemory, resolveArchivePath } from "./architect-memory.mjs";
+import { CARTRIDGE_EXPORT_MIN_WEIGHT, createArchitectMemory, resolveArchivePath } from "./architect-memory.mjs";
+import { CARTRIDGE_FILE, MAX_STEPS, validateCartridge } from "./cartridge-loader.mjs";
 import { probeRunnerPort, resolveConfigDir, runSafeRepairs, scanProject, writeRepairReport } from "./arena-scanner.mjs";
 
 const require = createRequire(import.meta.url);
@@ -23,6 +26,15 @@ const redactor = require("../extension/redactor.js"); // global + module.exports
 
 /** Free-form strings get redacted + flattened before they leave the daemon. */
 const safeText = (s, max = 240) => redactor.redactString(String(s == null ? "" : s)).replace(/\s+/g, " ").trim().slice(0, max);
+
+/** Env private key → PEM: accepts a PEM string or base64 of a raw 32-byte ed25519 seed. */
+function cartridgePrivateKey(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  if (s.includes("-----BEGIN")) return s;
+  const der = Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(s, "base64")]);
+  return `-----BEGIN PRIVATE KEY-----\n${der.toString("base64").match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----`;
+}
 
 function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
@@ -87,6 +99,31 @@ export function createV060Pass2Routes(deps = {}) {
       if (!payload) return json(res, 400, { error: "BAD_JSON" });
       const out = memory.recall(safeText(payload.query || "", 400), { budgetTokens: payload.budgetTokens });
       return json(res, 200, out);
+    }
+    if (method === "POST" && pathname === "/architect/cartridge/export") { // Ed25519-signed truncador-pack.json of verified lessons
+      const payload = parseBody(rawBody);
+      if (!payload) return json(res, 400, { error: "BAD_JSON" });
+      const verified = memory.verifiedPotentials(); // only weight >= CARTRIDGE_EXPORT_MIN_WEIGHT ships
+      if (!verified.length) return json(res, 424, { ok: false, error: "NO_VERIFIED_LESSONS", minWeight: CARTRIDGE_EXPORT_MIN_WEIGHT });
+      const steps = verified.slice(0, MAX_STEPS).map((p, i) => ({ id: `lesson-${i + 1}`, antiPattern: safeText(p.antiPattern),
+        fixPattern: safeText(p.fixPattern), tags: p.tags.map((t) => safeText(t, 32)),
+        weight: p.weight, solvedBy: safeText(p.solvedBy, 24) }));
+      const name = String(payload.name || "truncador-contrastive").replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 63);
+      const version = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(String(payload.version || "")) ? String(payload.version) : "0.6.0";
+      const pack = { name, version, stack: safeText(payload.stack || "generic", 80), steps,
+        gates: (Array.isArray(payload.gates) ? payload.gates : []).slice(0, 12).map((g) => safeText(g, 240)) };
+      const check = validateCartridge(pack); // defense in depth: the loader will re-validate on import
+      if (!check.ok) return json(res, 400, { error: "BAD_PACK", errors: check.errors });
+      let privateKey = cartridgePrivateKey(env.TRUNCADOR_CARTRIDGE_PRIVKEY);
+      let publicKeyPem = env.TRUNCADOR_CARTRIDGE_PUBKEY || null;
+      if (!privateKey) { // no operator key → mint one and hand back the public half for TRUNCADOR_CARTRIDGE_PUBKEY
+        const kp = generateKeyPairSync("ed25519");
+        privateKey = kp.privateKey;
+        publicKeyPem = kp.publicKey.export({ type: "spki", format: "pem" }).toString();
+      }
+      const body = JSON.stringify(pack);
+      const signature = sign(null, Buffer.from(body, "utf8"), privateKey).toString("base64");
+      return json(res, 200, { ok: true, file: CARTRIDGE_FILE, signature, publicKeyPem, steps: steps.length, pack });
     }
     if (method === "POST" && pathname === "/arena/run") { // record an outcome, or ask UCB1 for the best arm
       const payload = parseBody(rawBody);

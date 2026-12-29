@@ -1,10 +1,10 @@
 > 🌐 [English](../SECURITY.md) · [README](README.pt-BR.md)
 
-# Truncador — Modelo de Segurança (v0.5.0)
+# Truncador — Modelo de Segurança (v0.6.0)
 
 Truncador é uma extensão de navegador local-first e zero-dependência para compressão de contexto de IA, mais um daemon runner local opcional e cluster multi-nó. Este documento é o resumo pronto para audit da sua postura de segurança.
 
-## Mapa de defesa em 12 camadas (v0.5.0)
+## Mapa de defesa em 12 camadas (v0.6.0)
 
 Quatro zonas de confiança, doze camadas — se uma camada individual for comprometida, as defesas seguintes sobrevivem:
 
@@ -13,7 +13,7 @@ Quatro zonas de confiança, doze camadas — se uma camada individual for compro
 | 🟢 **Zona 1 — Navegador** (páginas da extensão & content scripts) | **L1** allowlist estrita de hosts de página + origens arbitrárias apenas por clique · **L2** zero sinks HTML dinâmicos + CSP `'self'`, sem inline/eval · **L3** redatores multicamada — segredos *removidos* antes de armazenamento, área de transferência & exportação |
 | 🔵 **Zona 2 — Daemon loopback** (`127.0.0.1:4815`) | **L4** bind loopback + gate de cabeçalho Host (`403 HOST_REJECTED`) · **L5** assinaturas de requisição HMAC-SHA256, janela de replay ≤60 s, `timingSafeEqual` · **L6** log de auditoria append-only com cadeia de hash (manipulação *comprovável*) |
 | 🟣 **Zona 3 — Mesh de frota** (pares LAN / Tailscale) | **L7** pins TOFU de chaves Ed25519, persistentes em `known-peers.json` 0600 · **L8** limite de corpo de sonda 256 KB + striping ANSI dos metadados de par · **L9** sandbox Saboteur rootless: `--network=none`, repo somente leitura, 512 MB / 1 CPU / 30 s |
-| 🟠 **Zona 4 — Execution Gateway** (v0.5.0) | **L10** gate de quórum 2-of-2: caminhos destrutivos (`.truncador/`, segredos, auth) nunca auto-aprovados · **L11** Skill Cartridges assinadas: verificação Ed25519, `fence.js` neutraliza instruções não confiáveis, chaves executáveis rejeitadas a seco · **L12** diretório opt-in somente-metadados, heartbeats assinados Ed25519, endpoints https/loopback apenas |
+| 🟠 **Zona 4 — Execution Gateway** (v0.5.0 → v0.6.0) | **L10** gate de quórum 2-of-2: caminhos destrutivos (`.truncador/`, segredos, auth) nunca auto-aprovados · **L11** Skill Cartridges assinadas: verificação Ed25519, `fence.js` neutraliza instruções não confiáveis, chaves executáveis rejeitadas a seco · **L12** diretório opt-in somente-metadados, heartbeats assinados Ed25519, endpoints https/loopback apenas |
 
 Invariantes transversais: zero dependências npm em runtime (somente módulos nativos do Node), releases com hash determinístico (`SHA256SUMS.txt`), `shell: false` em cada spawn — as portas 1–10 são exigidas a cada release via `npm run audit`.
 
@@ -95,6 +95,12 @@ Dez gates automatizados impõem as restrições duras; os relevantes para segura
 - `popup` ↔ `background`: configurações, alarmes de snooze, requisições de checkpoint.
 - `background` ↔ `content`: mensagens capture/checkpoint/insert-prompt; o content script só roda em origens da allowlist.
 - `protocol.js` define as tags canônicas de fio (`[!FOCUS:]`, `[!CHECKPOINT]`, …) que são **sempre em inglês** independentemente do idioma da UI; `i18n.js` localiza apenas rótulos voltados ao usuário.
+
+## Addendum v0.6.0 — memória do Architect & exportação de cartridge
+
+- **Exportação contrastiva assinada de cartridge** (`POST /architect/cartridge/export`): apenas lições com `weight >= 0.65` são elegíveis, e todo padrão exportado passa pelo redator multicamada *antes* da assinatura — segredos nunca podem viajar num pack. A chave privada Ed25519 vem de `TRUNCADOR_CARTRIDGE_PRIVKEY` (PEM ou seed base64); se não estiver definida, a rota gera um par de chaves efêmero e retorna apenas a metade pública. A exportação é fail-closed: um arquivo sem lições verificadas responde `424 NO_VERIFIED_LESSONS` em vez de expedir um pack quase vazio.
+- **Privacidade do arquivo do Architect**: o arquivo JSONL vive em `~/.config/truncador/architect-archive.jsonl` com modo `0600` e nunca sai da máquina exceto pela exportação verificada acima; capturas `[!POTENTIAL_PATTERN]` armazenam pares anti/padrão-de-correção redigidos, não transcrições brutas.
+- **O step journal de crash-resume** é igualmente somente-local (daemon loopback), então um crash em meiado de sessão faz replay sem nenhum estado cruzar a rede.
 
 ## Limitações conhecidas (lista honesta)
 

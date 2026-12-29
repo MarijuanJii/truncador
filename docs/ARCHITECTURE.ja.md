@@ -2,7 +2,7 @@
 
 # Truncador — アーキテクチャ
 
-**v0.5.0** の設計リファレンス。以下のすべてのコンポーネントは、このコードベースの 2 つの厳格な制約に従います: **ファイルあたり ≤350 LOC**(`scripts/audit.mjs` が強制)と **実行時 npm 依存ゼロ**(Node ビルトイン + ブラウザ Web API のみ)。ロードマップ節は未来を見据えた設計図です; v0.5.0 コアは完全に実装され `tests/` でテスト済みです。
+**v0.6.0** の設計リファレンス。以下のすべてのコンポーネントは、このコードベースの 2 つの厳格な制約に従います: **ファイルあたり ≤350 LOC**(`scripts/audit.mjs` が強制)と **実行時 npm 依存ゼロ**(Node ビルトイン + ブラウザ Web API のみ)。ロードマップ節は未来を見据えた設計図です; v0.6.0(Pass 1–2)は完全に実装され `tests/` でテスト済みです。
 
 ## 1. 6 ロールの自律スタック
 
@@ -167,9 +167,9 @@ AI 引き継ぎが保存されたベースラインデフォルト(`[!STATELESS]
 
 ロール別リーダーボード(Architect / Scout / Workhorse / Verifier / Observer)で、ロールごとの **Apex バッジ上限が勝利数 250 / 500 / 2,500**、さらに **MVP & Clutch Save ティッカー**。Sentinel は設計上 MVP スコアリングから除外される: 審判員は競争しない。
 
-## 16. v0.4.5 → v0.5.0 コア — ディレクター、元帳、リース、コックピット、クーラム、cartridge
+## 16. v0.4.5 → v0.6.0 コア — ディレクター、元帳、リース、コックピット、クーラム、cartridge、対照的記憶
 
-6 つのモジュールすべてが実装・テスト済み(`tests/v045-*.test.js`):
+以下のすべてのモジュールが実装・テスト済み(`tests/v045-*`、`tests/v050-*`):
 
 - **Voice Co-Director**(`extension/voice-director.js`)— AI の返信から `[!SAY:]` / `[!ASK_VOICE:]` を解析; 読み上げ前にすべての発話を秘匿化; ランナーは署名付き `/audio/speak` + `/voice/note` シームを公開。
 - **Grand Ledger**(`extension/grand-ledger.js`)— 共有チェックポイントをプロジェクト → ピン留め優先のツリーにマージし、プロジェクトごとに重複除去されたロールアップを生成。
@@ -177,25 +177,15 @@ AI 引き継ぎが保存されたベースラインデフォルト(`[!STATELESS]
 - **バンディットルーター**(`extension/bandit-router.js`)— 上限付きテレメトリログ上の UCB1 モデル選択。
 - **リースマネージャー**(`runner/lease-manager.mjs`)— ファイルスコープのマルチプレイヤーリース; 競合は `409 LEASE_CONFLICT` で応答; デフォルト TTL 15 分。
 - **タイムラプスレジャー**(`extension/timelapse-ledger.js`)— Sentinel PASS 判定の上限付きビジュアル再生。
-- **v0.5.0 Pass 1 の新機能**: 永続 TOFU ピン(`tofu-pins.mjs` → `known-peers.json`、0600、CLI `--unpin` のみ)、Discord 自動ダッキング(`audio-bridge.mjs`)、ループバック ゲート付き read-only PWA Web コックピット(`/deck`)。
-- **v0.5.0 Pass 2 の新機能**: クーラム ゲート(`quorum-gate.mjs`、破壊的パスは自動承認绝不)、適応シフト モード(`shift-scheduler.mjs`、`[!SHIFT_ROLE]`、台帳 0600 + ブレーカー)、署名付き Skill Cartridge(`cartridge-loader.mjs` + `fence.js`)、ディレクトリ、`v050-routes.mjs`、`npm run setup`。
+- **v0.5.0 の追加**: 永続 TOFU ピン(`tofu-pins.mjs` → `known-peers.json`、0600、CLI `--unpin` のみ)、Discord 自動ダッキング(`audio-bridge.mjs`)、ループバック ゲート付き read-only PWA Web コックピット(`/deck`)、クーラム ゲート(`quorum-gate.mjs`、破壊的パスは自動承認绝不)、適応シフト モード(`shift-scheduler.mjs`、`[!SHIFT_ROLE]`)、署名付き Skill Cartridge(`cartridge-loader.mjs` + `fence.js`)、ディレクトリ、`npm run setup`。
+- **v0.6.0 の追加**(`tests/v060-*`、すべてグリーン): 単調な能力エンベロープ; フェンスなし `[!STAGE_HANDOFF]` + `/deck` Raw Handoff Vault; Smart-Quote と Completeness の出力ガード; `[!API_LOCK]` コントラクト ガード; 対照的 top-2 `{antiPattern, fixPattern}` ポテンシャル蒸留と Ed25519 署名付き cartridge エクスポート(`POST /architect/cartridge/export`)を備えた無制限の Architect アーカイブ(`architect-memory.mjs`); クラッシュ再開ステップジャーナル(`step-journal.mjs`); マルチタッド クラウド スロットルーティング + DOM ロールオーバー(`tab-orchestrator.js`、`v060-routes.mjs`、`v060-pass2-routes.mjs`); Selector Doctor; `/arena` ベンチマーカー; `POST /project/scan`; `POST /doctor/repair`; `npm run invite --stream`。
 
-## 17. ファイルマップ(v0.5.0)
+## 17. ファイルマップ(v0.6.0)
 
 ```
-extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director,
-                      grand-ledger, antibody-store, bandit-router, timelapse-ledger…)
-  icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg
-runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs
-                      + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
-                      + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
-                      + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
-                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
-                      (127.0.0.1:4815)
-scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,
-                      bump-version.mjs, build-chromium/firefox.mjs
-tests/                28 test files — node --test tests/
-README.md             user guide + cheat-sheet (this doc set)
-ARCHITECTURE.md       this file
-RECIPES.md            hands-on rig recipes
+extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director, grand-ledger, antibody-store, bandit-router, timelapse-ledger, popup-deck, selectors, tab-orchestrator…)
+  icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg, logo-t.svg (README banner)
+runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs + architect-memory.mjs + step-journal.mjs + v060-routes.mjs + v060-pass2-routes.mjs (127.0.0.1:4815)
+scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs, bump-version.mjs, build-chromium/firefox.mjs · tests/ 31 test files (node --test tests/)
+README.md             user guide + cheat-sheet · ARCHITECTURE.md this file · RECIPES.md hands-on rig recipes
 ```

@@ -1,6 +1,6 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![Chrome 웹스토어에서 설치](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.5.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Chrome 웹스토어에서 설치](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
   <img src="../extension/icons/logo-t.svg" width="120" alt="Truncador slashed-T logo" />
@@ -8,11 +8,33 @@
 
 # Truncador — 결정론적 멀티 AI 실행 엔진 & 컨텍스트 압축기
 
-**v0.5.0** — 긴 AI 코딩 세션을 위한 로컬 우선 컨텍스트 압축, 시크릿 마스킹, QA 게이팅 — 이제 웹 코크핏(`/deck`), 2-of-2 쿼럼 게이트, 적응형 VRAM 시프트 모드, 서명된 Skill Cartridge, 메타데이터 전용 디렉터리, 원클릭 `npm run setup`이 추가되었습니다. 런타임 npm 의존성 0: 러너에는 Node 내장 모듈, 확장에는 브라우저 Web API만 사용합니다.
+**v0.6.0** — 긴 AI 코딩 세션을 위한 로컬 우선 컨텍스트 압축, 시크릿 마스킹, QA 게이팅 — 이제 **대조적 Top-2 돌파구 메모리**, Ed25519 서명 cartridge 내보내기, 크래시 재개 스텝 저널, 멀티탭 클라우드 라우팅, Selector Doctor, `/arena` 벤치마커가 추가되었습니다. 런타임 npm 의존성 0: 러너에는 Node 내장 모듈, 확장에는 브라우저 Web API만 사용합니다.
 
 Truncador는 컨텍스트 창의 죽음을 살아남습니다. 진행 중인 프로젝트 상태를 마스킹된 체크포인트로 압축하고, **Cloud Architect**(작업을 계획하는 AI)와 **Local Workhorse**(그것을 실행하는 모델) 사이의 원클릭 핸드오프를 만들며, 실패 영수증이 또 한 턴을 태우기 전에 모든 QA 단계를 로컬 Sentinel 심판에게 통과시킵니다.
 
-모든 것은 `chrome.storage.local`와 `127.0.0.1`에 남습니다. 서버 없음, 텔레메트리 없음, 의존성 없음 — 빌드 시점에도 없습니다.
+모든 것은 `chrome.storage.local`와 `127.0.0.1`에 남습니다. 서버 없음, 텔레메트리 없음, 의존성 없음 — 빌드 시점에도 없습니다. **Chrome 웹스토어**에서 설치하거나 저장소 빌드를 압축 해제하여 로드하세요(*검증 및 로드* 아래 참조).
+
+## 한눈에 보는 신경계
+
+| 장기(Organ) | 컴포넌트 | 하는 일 |
+|---|---|---|
+| 👀 **눈과 손** | Observer(`content.js` + 📸 Snap Tab) · 러너 드라이버 | DOM을 보고, 새로고침/클릭/입력 — 사람 없이 UI를 자체 테스트. |
+| 👄 **입과 귀** | Voice Co-Director(`[!SAY]` / `[!ASK_VOICE]`) | 로컬 TTS가 마스킹된 텍스트를 소리로 읽고, STT가 음성 답변 하나를 듣습니다. |
+| 🧠 **작업 메모리** | 체크포인트, Deep Save, 크래시 재개 스텝 저널 | 컨텍스트 창의 죽음 *과* 프로세스 크래시를 모두 살아남는 ≤180/≤1,200 토큰 상태. |
+| 📚 **장기 메모리** | Architect 아카이브(교훈 + `[!POTENTIAL_PATTERN]`), 👑 Grand Ledger | 가중 교훈과 대조적 돌파구 — 서명된 cartridge로 내보내기 가능. |
+| 🛡️ **면역 체계** | Self-Healing Antibodies + Sentinel 게이트 | 모든 FAIL 영수증에서 학습; 결정론적 심판은 세 번째 턴을 절대 태우지 않습니다. |
+
+## v0.6.0 새로운 기능
+
+- 📈 **단조적 역량 엔벨로프** — 역할 예산은 실행 중 위로만 래칫; 다운그레이드에는 명시적 `[!LESSON_OVERRIDE]`가 필요하며 조용한 리셋은 절대 없습니다.
+- 🔁 **펜스 없는 스테이지 핸드오프** — `[!STAGE_HANDOFF]...[/STAGE_HANDOFF]`가 원시 작업을 스테이지 간에 펜스 이탈 0으로 이동; `/deck`는 Raw Handoff Vault를 유지합니다.
+- 🛡️ **출력 가드 + 계약 잠금** — Smart-Quote·Completeness 가드가 잘린 답변을 막고, `[!API_LOCK]`이 API 계약을 실행 전체 동안 동결합니다.
+- 🧬 **대조적 메모리** — Architect 아카이브는 무제한이며 `{ antiPattern, fixPattern }` 돌파구를 증류합니다(Sentinel FAIL 시 Top-2 recall), 검증된 교훈(`weight ≥ 0.65`)을 Ed25519 서명 cartridge 팩으로 내보냅니다.
+- 📓 **크래시 재개 스텝 저널** — 모든 스텝이 저널링되며, 죽은 러너는 `[!LEASE]` 범위를 그대로 유지한 채 멈춘 지점에서 정확히 재개됩니다.
+- 🗂️ **멀티탭 클라우드 라우팅** — 클라우드 슬롯이 탭 전반에 라우팅되고 탭 상한에서 자동 DOM 롤오버가 발생; 원클릭 **Selector Doctor**가 깨진 하네스 셀렉터를 수리합니다.
+- 🏟️ **`/arena` 벤치마커 + Project·Doctor API** — 헤드투헤드 실행용 UCB1 피드 리더보드; `POST /project/scan`이 cartridge를 내 스택에 맞추, `POST /doctor/repair`가 안전한 수정을 적용하고, `npm run invite --stream`이 모든 초대에 검증된 StreamSync 룸 링크를 추가합니다.
+
+*(v0.5.0의 모든 것 — `/deck` PWA, TOFU 핀, Quorum Gate, Cloud Rescue, `[!SHIFT_ROLE]`, cartridge 로딩, `npm run setup` — 여전히 현재 유효; 아래 체인지로그 참조.)*
 
 ## v0.5.0 새 기능
 
@@ -198,20 +220,25 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 # v0.4.0: hardware tuner + friend invite minting
 npm run tune                      # tier recommendation + llama-server command (--bench to measure)
 npm run invite                    # prints a join one-liner for a friend's machine
+npm run setup                     # v0.5.0: tuner + doctor combo — one command to a ready stack
+
+# Cross-OS mesh in one line: install Tailscale on every box (Windows/macOS/Linux),
+# then `npm run invite` — peers join over the tailnet with an Ed25519 ZK handshake; no port forwarding.
 
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## 스케일링 비전(진화 로드맵)
+## 스케일링 비전(v0.2.3 → v0.6.0 출시)
 
 - **v0.2.3-dev** — Away Mode: cwd 고정 stdin 어댑터, Auto-KV Reset, Diff-Hash Loop Breaker, 원자적 WIP 커밋, ⏸ Pause & Shelve → ▶ Resume, VRAM Yield + Anti-Cheat Safe-Mode, msmtp/webhook 승인.
 - **v0.3.0-dev** — 🔒 Locked / 🔄 Dynamic 역할 라우팅과 팝업 Node Cluster 패널이 있는 멀티노드 클러스터 레지스트리; rootless `--network=none` Saboteur 샌드박스; Observer 시각 프로브; `doctor.mjs` + `bump-version.mjs`.
 - **v0.3.1** — 팝업 출처 푸터(작성자 + 오픈소스 링크), 콘텐츠 스크립트와 팝업 양쪽의 Alt+Shift+K 일시정지/재개 토글 폴백, 수정된 ▶ Start Runner 클립보드 명령.
 - **v0.4.0** — 하드웨어 튜너(`tune.mjs`), ZK 참가 핸드셰이크가 있는 친구 컴퓨팅 초대 토큰(`invite.mjs`), git 없는 프로젝트 이니셜라이저(`POST /project/init`), Game Dev 프리셋 + Scene/Meta/GC lint 게이트(`gamedev-gate.mjs`), Pass 2C 강화: 해시 체인 감사 로그, TOFU 노드 핀, 프로브 상한, 매니페스트 CSP 게이트.
 - **v0.4.5** — 크로스 레얼리티 보이스 코디렉터(`[!SAY]` / `[!ASK_VOICE]`), 👑 Grand Ledger 체크포인트 머ージャー, 자기 치유형 Antibody 면역 메모리, UCB1 밴딧 라우터, `[!LEASE]` 팀메이트 리스, Sentinel PASS 타임랩스 원장 — 모든 모듈 구현·테스트 완료.
-- **v0.5.0** *(현재)* — Pass 1: 웹 코크핏 PWA(`/deck` 라이브 SSE 스트림 + Time-Lapse), 영구 TOFU 핀, Discord 자동 덕킹. Pass 2: 2-of-2 쿼럼 게이트, 점진적 클라우드 레스큐, 적응형 VRAM 시프트 모드(`[!SHIFT_ROLE]`), 서명된 Skill Cartridge, 옵트인 메타데이터 전용 디렉터리, `npm run setup`. 다음은 스쿼드 — 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave; Shadow Architect 페일오버와 $0 P2P 시그널링은 Still 청사진.
+- **v0.5.0** — Pass 1: 웹 코크핏 PWA(`/deck` 라이브 SSE 스트림 + Time-Lapse), 영구 TOFU 핀, Discord 자동 덕킹. Pass 2: 2-of-2 쿼럼 게이트, 점진적 클라우드 레스큐, 적응형 VRAM 시프트 모드(`[!SHIFT_ROLE]`), 서명된 Skill Cartridge, 옵트인 메타데이터 전용 디렉터리, `npm run setup`. 다음은 스쿼드 — 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave — 여전히 청사진.
+- **v0.6.0** *(현재)* — 단조적 역량 엔벨로프, 펜스 없는 `[!STAGE_HANDOFF]` + Raw Handoff Vault, 출력 가드 + `[!API_LOCK]`, 대조적 Top-2 증류와 서명된 cartridge 내보내기가 있는 무제한 Architect 아카이브, 크래시 재개 저널, 멀티탭 클라우드 라우팅, Selector Doctor, `/arena` 벤치마커, `/project/scan` + `/doctor/repair`, `invite --stream`. 다음: Shadow Architect 페일오버(서명된 `#shadow=` 초대), $0 P2P 시그널링, 2-of-2 ZK 영수증.
 
 전체 설계: [ARCHITECTURE.md](ARCHITECTURE.ko.md) · 실습 설정:
 [RECIPES.md](RECIPES.ko.md)

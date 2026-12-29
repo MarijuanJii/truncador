@@ -49,7 +49,7 @@ CUDA_VISIBLE_DEVICES=1 llama-server -m Qwen2.5-Coder-14B-Q4_K_M.gguf -c 4096 --p
 
 - **热看门狗**：任何上报 `gpuTempC` 超过 82 °C 的节点都会被自动绕开（`fallbackReason: "thermal_throttle"`）；doctor/弹窗给过热节点打 ⚠️ 标记。
 
-### v0.5.0 —— 一条命令到就绪栈
+### v0.5.0 → v0.6.0 —— 一条命令到就绪栈
 
 `npm run setup` 一次性跑完硬件调优器与栈体检（GPU 档位、llama-server 计划、
 `/deck` URL）；随后 `http://127.0.0.1:4815/deck` 打开 Web 驾驶舱——SSE
@@ -59,6 +59,8 @@ Sentinel/Antibody 实时流、租约板、Time-Lapse 拖拽条、Topology/Briefi
   Architect——0600 会话账本、2,400-token 上限、断路器。
 - **法定人数与渐进式云端救援**：破坏性步骤需 2-of-2 法定人数；失败按
   本地 → 云端（脱敏）→ 人工升级，绝不静默重试。
+- **v0.6.0**：崩溃恢复步骤日志、`/arena` 基准测试器、对比式 Top-2 教训蒸馏
+  + 签名 cartridge 导出（`POST /architect/cartridge/export`）。
 
 ---
 
@@ -180,13 +182,13 @@ curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matri
 
 ## 配方 4 —— 好友算力小队与 spot 租赁聚合
 
-**实装邀请流程 + v0.5.0 门控。** 四位好友、四台主机（偶尔加租的 spot GPU）、一个账目公平的小队。
+**实装邀请流程 + v0.6.0 门控。** 四位好友、四台主机（偶尔加租的 spot GPU）、一个账目公平的小队。
 
 ### 今日实装：铸造邀请，好友一条命令加入
 
 ```sh
 # Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# expiry) and prints the exact join line to send your friend; --stream=<room> adds live step commentary.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.

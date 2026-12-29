@@ -52,14 +52,15 @@ ZK 핸드셰이크로 등록됩니다(네이티브 node:crypto; `POST /nodes/zk-
 | 🛰️ Sidecar | GTX 1080 8GB LAN/Tailscale 머신 | `TRUNCADOR_NODES` 피어; Verifier / Scout 역할 |
 | 🛰️ Fleet | 사이드카 2대 이상 | `selectNodeForRole()`가 팬아웃; 싱글 슬롯 머신은 순차 유지 |
 
-- **온도 워치독**: `gpuTempC`가 82 °C를 넘는 노드는 자동으로 라우팅에서 제외됩니다
-  (`fallbackReason: "thermal_throttle"`); doctor/팝업이 뜨거운 노드에 ⚠️를 붙입니다.
+- **온도 워치독**: `gpuTempC`가 82 °C를 넘는 노드는 자동으로 라우팅에서 제외됩니다(`fallbackReason: "thermal_throttle"`); doctor/팝업이 뜨거운 노드에 ⚠️를 붙입니다.
 
 ---
 
-### v0.5.0 — 커맨드에서 준비된 스택으로
+### v0.5.0 → v0.6.0 — 커맨드에서 준비된 스택으로
 
 `npm run setup`은 튜너와 스택 검진을 한 번에 실행합니다(GPU 티어, llama-server 플랜, `/deck` URL); 이어서 `http://127.0.0.1:4815/deck`을 열어 웹 코크핏으로 — Sentinel/Antibody 라이브 SSE 스트림, 리스 보드, 드래그 지원 Time-Lapse 바, Topology/Briefing 뷰. 적응 시프트 모드(`[!SHIFT_ROLE]`)는 VRAM 압력 하에서 Workhorse ↔ Architect를 핫스왑하고(세션 원장 0600, 2,400 토큰 상한, 서킷 브레이커), 파괴적 스텝은 2-of-2 쿼럼이 필요하며, 실패는 로컬 → 클라우드(마스킹) → 인간으로 에스컬레이션됩니다 — 조용한 재시도 없음.
+
+- **v0.6.0**: 크래시 재개 스텝 저널, `/arena` 벤치마커, 대조적 Top-2 교훈 증류 + 서명된 cartridge 내보내기(`POST /architect/cartridge/export`).
 
 ---
 
@@ -225,13 +226,13 @@ curl -X POST "$WEBHOOK_URL" -d "$APPROVAL_JSON"   # or any webhook (phone, matri
 
 ## 레시피 4 — 친구 그룹 컴퓨팅 스쿼드 & 스팟 임대 풀링
 
-**라이브 초대 흐름 + v0.5.0 게이트.** 친구 네 명, 랙 네 대(가끔 임대한 스팟 GPU 추가), 공정한 계정이 있는 하나의 스쿼드.
+**라이브 초대 흐름 + v0.6.0 게이트.** 친구 네 명, 랙 네 대(가끔 임대한 스팟 GPU 추가), 공정한 계정이 있는 하나의 스쿼드.
 
 ### 오늘 기준 라이브: 초대 발행, 친구는 명령 한 번으로 참여
 
 ```sh
 # Host: mints a base64url token (host URL, node id, fresh ZK keypair, runner secret,
-# expiry) and prints the exact join line to send your friend.
+# expiry) + prints the join line; --stream=<room> adds live step commentary.
 npm run invite -- --host=https://your-tailnet:4815 --roles=verifier,observer
 # Friend: runs the printed one-liner — zk-challenge → signChallenge → zk-verify
 # (timestamped) → POST /nodes register. Expired/tampered tokens parse to null.

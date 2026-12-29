@@ -3,7 +3,7 @@
 [![Installer depuis le Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
-  <img src="../extension/icons/logo-t.svg" width="120" alt="Truncador slashed-T logo" />
+  <img src="../extension/icons/bracket-slice.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
 # Truncador — Moteur d'exécution multi-IA déterministe & compresseur de contexte

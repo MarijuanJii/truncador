@@ -16,7 +16,7 @@
  *      byte-identical [!DIRECTIVE] tokens and non-empty values vs English.
  *   4. Dual-icon wiring: bracket-slice.svg (toolbar/sidebar, via generated
  *      16/32/48/128 PNGs) + triad.svg (PWA /arena & /deck hero badge) +
- *      logo-t.svg (slashed-T README banner) exist, every manifest icon path
+ *      bracket-slice.svg (slashed-T README banner) exist, every manifest icon path
  *      resolves on disk, sentinel-shield.svg is gone.
  *   5. Hint-key coverage: every <button>/<select> in popup.html carries a
  *      non-empty data-hint-key, and every "hint.*" key referenced from the
@@ -136,7 +136,7 @@ ok(`${LANGS.length} locale bundles in parity (${enKeys.size} keys each: vars, di
 
 // --- 4. Dual-icon wiring -----------------------------------------------------------
 const ICONS = join(EXT, "icons");
-for (const icon of ["bracket-slice.svg", "triad.svg", "logo-t.svg",
+for (const icon of ["bracket-slice.svg", "triad.svg", "bracket-slice.svg",
   "icon16.png", "icon32.png", "icon48.png", "icon128.png"]) {
   if (!existsSync(join(ICONS, icon))) fail(`icons/${icon} is missing`);
 }

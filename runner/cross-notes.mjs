@@ -17,8 +17,15 @@ export const BM25_DEDUP_THRESHOLD = 0.7;
 export const DEDUP_WEIGHT_DELTA = 0.15;
 
 const FIELD_RE = /(\w+)\s*=\s*"((?:[^"\\]|\\.)*)"/g;
+const DIRECTIVE_RE = /\[![^\]]*\]/g; // [!CROSS_NOTE], [!STEP_CONFIG], … — never trusted prose
+const SHELL_CALL_RE = /(`[^`]*`|\$\([^)]*\)|\|\||&&|>[&]?\s*\S+|\b(?:rm|curl|wget|sudo|chmod|sh|bash|python\d?|node|eval)\s+-[^\n]*)/gi;
 
-/** Extract every CROSS_NOTE field map from a transcript chunk. */
+/** v0.6.2 Vector C: strip [!…] directives + shell invocations from remote note text. */
+export function sanitizeRemoteText(text) {
+  return String(text || "").replace(DIRECTIVE_RE, " ").replace(SHELL_CALL_RE, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Extract every CROSS_NOTE field map from a transcript chunk (scope optional). */
 export function parseCrossNotes(text) {
   const out = [];
   const src = String(text || "");
@@ -26,7 +33,8 @@ export function parseCrossNotes(text) {
     const fields = {};
     for (const f of m[1].matchAll(FIELD_RE)) fields[f[1].toLowerCase()] = f[2].replace(/\\(["\\])/g, "$1");
     if (!fields.note) continue; // a cross-note without a note body is noise
-    out.push({ project: String(fields.project || "").trim(), bucket: BUCKETS.includes(fields.bucket) ? fields.bucket : "next", tags: String(fields.tags || "").split(",").map((t) => t.trim()).filter(Boolean), note: String(fields.note).trim() });
+    const scope = String(fields.scope || "").trim().slice(0, 32);
+    out.push({ project: String(fields.project || "").trim(), bucket: BUCKETS.includes(fields.bucket) ? fields.bucket : "next", tags: String(fields.tags || "").split(",").map((t) => t.trim()).filter(Boolean), ...(scope ? { scope } : {}), note: String(fields.note).trim() });
   }
   return out;
 }
@@ -68,15 +76,19 @@ export function sortBuckets(notes) {
 }
 
 /**
- * Route one parsed cross-note. Deps: `memory` = { recall(q), appendNote(t,m), override(id,d) }.
- * Returns { action: "deduped"|"stored", note, matchId?, similarity? }.
+ * Route one parsed cross-note. Deps: `memory` = { recall(q), appendNote(t,m), override(id,d) },
+ * `remote` = true for untrusted federation transcripts (v0.6.2 Vector C: sanitize + fence).
+ * Returns { action: "deduped"|"stored"|"dropped", note, matchId?, similarity? }.
  */
 export function routeCrossNote(cross, deps = {}) {
   const memory = deps.memory || {};
-  const corpus = (memory.recall ? memory.recall(cross.note) : []) || [];
+  const remote = !!(deps.remote || cross.remote); // untrusted spoke source → sanitize first
+  const noteText = remote ? sanitizeRemoteText(cross.note) : String(cross.note || "");
+  if (remote && !noteText) return { action: "dropped", note: cross, similarity: 0 };
+  const corpus = (memory.recall ? memory.recall(noteText) : []) || [];
   const nDocs = Math.max(1, corpus.length);
   const avgDl = (corpus.length ? corpus.reduce((s, n) => s + tokenize(n.text || "").length, 0) / corpus.length : 10) || 10;
-  const qTokens = tokenize(cross.note);
+  const qTokens = tokenize(noteText);
   // Self-ceiling: the query scored against a document of its own tokens — an
   // identical archive note then scores exactly 1.0 (normalizeScore divides by it).
   const ceiling = bm25Score(qTokens, qTokens, avgDl, nDocs) || 1;
@@ -90,12 +102,12 @@ export function routeCrossNote(cross, deps = {}) {
     return { action: "deduped", note: cross, matchId: best.id, similarity: best.similarity };
   }
   if (memory.appendNote) {
-    memory.appendNote(`[CROSS_NOTE→${cross.project}] ${cross.note}`, { bucket: cross.bucket, tags: cross.tags.join(","), source: "cross-note-router" });
+    memory.appendNote(`[CROSS_NOTE→${cross.project}] ${noteText}`, { bucket: cross.bucket, tags: cross.tags.join(","), source: "cross-note-router", scope: cross.scope || "", remote });
   }
   return { action: "stored", note: cross, similarity: best ? best.similarity : 0 };
 }
 
-/** Route a whole transcript; returns per-note results in urgency order. */
+/** Route a whole transcript; `deps.remote: true` marks it as federation input. */
 export function routeTranscript(text, deps = {}) {
   const parsed = parseCrossNotes(text);
   const results = parsed.map((c) => routeCrossNote(c, deps));

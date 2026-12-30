@@ -15,7 +15,9 @@
     "https://chat.openai.com/*",
     "https://claude.ai/*",
     "https://gemini.google.com/*",
-    "https://chat.deepseek.com/*"
+    "https://chat.deepseek.com/*",
+    "http://127.0.0.1:4815/*",
+    "http://localhost:4815/*"
   ],
   "optional_host_permissions": [
     "https://*/*",

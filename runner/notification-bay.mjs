@@ -4,9 +4,9 @@
  * The runner-side event ring behind the extension's 🔔 bell: milestones,
  * permission requests, Architect escalations, [!CROSS_NOTE] ideas and
  * Sentinel halt/pass all land here in chronological order with an unread
- * counter. Optionally mirrors each event to an ntfy topic (webhook) so a
- * phone gets pinged while the popup is closed — titles are redacted and the
- * body only ever carries the milestone %, never source text or paths.
+ * counter. Optionally mirrors each event to an ntfy topic (webhook): v0.6.2
+ * Vector D pushes strict JSON { project, milestonePct, eventType, deckPath }
+ * only — never titles, details, source text or paths.
  *
  * Zero npm deps: node:https for the optional ntfy POST, in-memory ring.
  */
@@ -51,15 +51,21 @@ export function createNotificationBay(opts = {}) {
   const events = [];
   let seq = 0;
 
-  /** Push a webhook notification (fire-and-forget; failures never break runs). */
-  function notify(title, body) {
+  /** v0.6.2 Vector D: ntfy pushes carry ONLY { project, milestonePct, eventType,
+   * deckPath } as JSON — never titles, details, source text or paths. */
+  function notify(meta = {}) {
     if (!ntfyUrl) return;
     const lib = ntfyUrl.startsWith("https:") ? httpsRequest : httpRequest;
-    let payload = "";
+    const pct = Number(meta.milestonePct);
+    const payload = JSON.stringify({
+      project: String(meta.project || "truncador").slice(0, 64),
+      milestonePct: Number.isFinite(pct) ? Math.min(100, Math.max(0, Math.round(pct))) : 0,
+      eventType: BAY_KINDS.includes(meta.eventType) ? meta.eventType : "milestone",
+      deckPath: String(opts.deckBase || "").slice(0, 200),
+    });
     try {
-      const req = lib(ntfyUrl, { method: "POST", headers: { "content-type": "text/plain", title } }, (res) => { res.resume(); });
+      const req = lib(ntfyUrl, { method: "POST", headers: { "content-type": "application/json", "content-length": Buffer.byteLength(payload) } }, (res) => { res.resume(); });
       req.on("error", () => {});
-      payload = `${title}\n${redactedTitle(body || "")}`;
       req.end(payload);
     } catch (err) { /* webhook is best-effort only */ }
   }
@@ -69,7 +75,7 @@ export function createNotificationBay(opts = {}) {
     const ev = { id: ++seq, at: Date.now(), kind: BAY_KINDS.includes(kind) ? kind : "milestone", title: redactedTitle(title), detail: String(detail).slice(0, 400), done: false, actions: Array.isArray(extra.actions) ? extra.actions.slice(0, 6) : [] };
     events.push(ev);
     if (events.length > BAY_MAX_EVENTS) events.splice(0, events.length - BAY_MAX_EVENTS);
-    notify(ev.title, `${ev.detail}\n${opts.deckBase || ""}`.trim());
+    notify({ project: extra.project, milestonePct: extra.milestonePct, eventType: ev.kind }); // Vector D
     return ev;
   }
 

@@ -15,9 +15,28 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
+import { createRequire } from "node:module";
 
 const pexec = promisify(execFile);
+const require_ = createRequire(import.meta.url);
+// v0.6.2 Vector E: reuse the extension redactor's secret patterns for staged-diff scans.
+const Redactor = require_(join(dirname(new URL(import.meta.url).pathname), "..", "extension", "redactor.js"));
+
+/**
+ * v0.6.2 Vector E: scan a `git diff --cached` payload with redactor secret
+ * patterns. Only added lines (+) count — deletions never leak into a commit.
+ * Returns { clean, hits: [{ rule, line }] }.
+ */
+export function scanStagedDiff(diffText) {
+  const hits = [];
+  for (const raw of String(diffText || "").split("\n")) {
+    if (!raw.startsWith("+") || raw.startsWith("+++")) continue;
+    const r = Redactor.redact(raw, { tier: "local" });
+    if (r.redactionCount > 0) hits.push({ rule: r.matchedRules.join(","), line: raw.slice(0, 120) });
+  }
+  return { clean: hits.length === 0, hits };
+}
 
 /** Git-safe branch suffix: letters/digits/./_/- only (git check-ref-format). */
 export function safeBranchName(id) {
@@ -106,5 +125,23 @@ export function createGitIsolation(opts = {}) {
     try { await git(["branch", "-D", branch]); return true; } catch (err) { return false; }
   }
 
-  return { isRepo, isolateRun, checkpoint, rollbackTo, listCheckpoints, cleanupRun, safeBranchName, checkpointRef };
+  /**
+   * v0.6.2 Vector E: Auto-Git micro-checkpoint commit. Scans `git diff --cached`
+   * with redactor secret patterns and ABORTS when a secret is detected — nothing
+   * sensitive can ever be committed by the runner. Returns { ok, sha?, error? }.
+   */
+  async function autoCommit(message) {
+    if (!enabled || !(await isRepo())) return { ok: false, error: "NOT_A_REPO" };
+    let staged = "";
+    try { staged = await git(["diff", "--cached"]); } catch (err) { return { ok: false, error: "DIFF_FAILED" }; }
+    if (!staged.trim()) return { ok: false, error: "NOTHING_STAGED" };
+    const scan = scanStagedDiff(staged);
+    if (!scan.clean) return { ok: false, error: "SECRET_IN_DIFF", hits: scan.hits.slice(0, 5) };
+    try { await git(["commit", "-qm", String(message || "truncador checkpoint").slice(0, 200)]); } catch (err) { return { ok: false, error: "COMMIT_FAILED" }; }
+    let sha = "";
+    try { sha = await git(["rev-parse", "--short", "HEAD"]); } catch (err) { /* cosmetic */ }
+    return { ok: true, sha };
+  }
+
+  return { isRepo, isolateRun, checkpoint, autoCommit, rollbackTo, listCheckpoints, cleanupRun, safeBranchName, checkpointRef };
 }

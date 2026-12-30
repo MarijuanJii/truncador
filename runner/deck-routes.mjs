@@ -19,7 +19,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { TIMELAPSE_MAX_ENTRIES } from "./timelapse-ledger.mjs";
-import { readBody } from "./http-gate.mjs"; // v0.6.2: bay POST endpoints parse bodies inline (unsigned seam)
+import { readBody } from "./http-gate.mjs"; // v0.6.2: bay POST endpoints parse bodies inline
+import { verifySignature } from "./http-auth.mjs"; // v0.6.2 Vector A: HMAC-gate the bay mutation seam
 import { topologyNodes, antibodyRules, latestSentinelPass } from "./v050-routes.mjs"; // shared sanitize
 import { loadContracts, verifyContracts, collectSourceTexts } from "./contract-guard.mjs";
 import { createArchitectMemory } from "./architect-memory.mjs";
@@ -115,6 +116,29 @@ export function resanitizeFrame(frame) {
   return safe == null ? null : `event: ${m[1]}\ndata: ${JSON.stringify(safe)}\n\n`;
 }
 
+/** v0.6.2 Vector A: unauthenticated projections never carry absolute paths,
+ * secret-ish metadata or long prompt fragments — full detail needs a valid HMAC. */
+const SECRET_KEY_RE = /(secret|token|apikey|api_key|password|passwd|credential|authorization|cookie)/i;
+const ABS_PATH_RE = /\/(?:home|Users|root|tmp|var|etc|opt|srv|mnt)\b[^\s"'`,;:)\]}]*/g;
+const WIN_PATH_RE = /\b[A-Za-z]:\\[^\s"'`,;:)\]}]*/g;
+const SCRUB_TEXT_CAP = 240;
+
+export function scrubText(text) {
+  let s = String(text == null ? "" : text).replace(ABS_PATH_RE, "[path]").replace(WIN_PATH_RE, "[path]");
+  if (s.length > SCRUB_TEXT_CAP) s = `${s.slice(0, 180)}…`;
+  return s;
+}
+
+export function scrubSnapshot(value) {
+  if (Array.isArray(value)) return value.map(scrubSnapshot);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = SECRET_KEY_RE.test(k) ? "[redacted]" : scrubSnapshot(v);
+    return out;
+  }
+  return typeof value === "string" ? scrubText(value) : value;
+}
+
 function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "content-length": Buffer.byteLength(body) });
@@ -123,14 +147,20 @@ function sendJson(res, status, obj) {
 
 /**
  * Build the deck route handler. Deps: { version, audit, antibodies, leases,
- * timelapse, nodes, banditRouter, sseClients } — all read-only seams from
- * createRunner. Returns async (req, res, pathname) => true when the deck
- * handled the request.
+ * timelapse, nodes, banditRouter, sseClients, bay, secret } — read-only seams
+ * from createRunner (secret unlocks full /deck/state detail + bay mutations).
+ * Returns async (req, res, pathname) => true when the deck handled the request.
  */
 export function createDeckRoutes(deps = {}) {
   const version = String(deps.version || "");
   const sseClients = deps.sseClients;
+  const secret = String(deps.secret || ""); // v0.6.2 Vector A: HMAC key for gated deck detail
   const handoffVault = deps.vault || sharedHandoffVault; // tests inject an isolated vault
+
+  /** v0.6.2 Vector A: true when the request carries a valid HMAC for this route. */
+  function deckSigned(req, pathname, body = "") {
+    return !!secret && verifySignature(secret, req.headers, String(req.method || "GET"), pathname, body);
+  }
 
   function serveAsset(req, res, [routePath, fileName, type]) {
     let body;
@@ -219,7 +249,7 @@ export function createDeckRoutes(deps = {}) {
       return true;
     }
     if (asset) { serveAsset(req, res, asset); return true; } // explicit true: the writers return undefined
-    if (pathname === "/deck/state") { sendJson(res, 200, snapshot()); return true; }
+    if (pathname === "/deck/state") { const full = snapshot(); sendJson(res, 200, deckSigned(req, pathname) ? full : scrubSnapshot(full)); return true; } // v0.6.2 Vector A: unsigned → scrubbed
     if (pathname === "/deck/topology") { sendJson(res, 200, topologySnapshot()); return true; }
     if (pathname === "/deck/briefing") { sendJson(res, 200, briefingSnapshot()); return true; }
     if (pathname === "/deck/handoff") { sendJson(res, 200, { handoff: handoffVault.latest() }); return true; }
@@ -230,10 +260,13 @@ export function createDeckRoutes(deps = {}) {
     return true;
   };
 
-  /** v0.6.2 🔔 POST seam: cockpit/extension record + acknowledge bay events (loopback-only). */
+  /** v0.6.2 🔔 POST seam: cockpit/extension record + acknowledge bay events — HMAC-gated (Vector A). */
   async function bayRoute(req, res, pathname) {
+    let raw = "";
+    try { raw = await readBody(req); } catch (err) { return sendJson(res, 413, { error: "BODY_TOO_LARGE" }); }
+    if (!deckSigned(req, pathname, raw)) return sendJson(res, 401, { error: "AUTH_REQUIRED" }); // Vector A: no unsigned bay mutations
     let payload = null;
-    try { payload = JSON.parse(await readBody(req) || "{}"); } catch (err) { return sendJson(res, 400, { error: "BAD_JSON" }); }
+    try { payload = JSON.parse(raw || "{}"); } catch (err) { return sendJson(res, 400, { error: "BAD_JSON" }); }
     if (pathname === "/deck/bay") {
       const ev = deps.bay.record(String(payload.kind || "milestone"), String(payload.title || ""), String(payload.detail || ""));
       return sendJson(res, 200, { ok: true, event: ev, unread: deps.bay.unreadCount() });

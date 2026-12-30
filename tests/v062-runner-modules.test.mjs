@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  CHUNK_TIERS, HANDOFF_FILL_RATIO, readChunkLines, envBudgetBlock,
+  CHUNK_TIERS, HANDOFF_FILL_RATIO, readChunkLines, envBudgetBlock, THREAT_MODEL_GATE,
   preMortemInvariants, goalAnchors, freshContextHandoff, signatureSkeleton,
 } from "../runner/context-budget.mjs";
 import {
@@ -65,8 +65,10 @@ test("envBudgetBlock emits the dynamic [!ENV_BUDGET] contract with overrides", (
   assert.ok(low.includes("editPatchMode=whole-file"));
 });
 
-test("preMortemInvariants + goalAnchors render directive blocks (empty → empty string)", () => {
-  assert.equal(preMortemInvariants([]), "");
+test("preMortemInvariants + goalAnchors render directive blocks (threat-model gate always injected)", () => {
+  const empty = preMortemInvariants([]); // v0.6.2: gate rides even with zero invariants
+  assert.ok(empty.includes(THREAT_MODEL_GATE));
+  assert.ok(empty.startsWith("[!PRE_MORTEM]\n"));
   const pm = preMortemInvariants(["audit stays clean", "x".repeat(200)]);
   assert.ok(pm.startsWith("[!PRE_MORTEM]\n"));
   assert.ok(pm.includes("- audit stays clean"));

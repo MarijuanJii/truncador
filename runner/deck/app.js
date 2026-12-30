@@ -303,6 +303,8 @@ function initDrawer() {
     drawer.classList.toggle("closed", !open);
     body.hidden = !open;
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    const caret = toggle.querySelector(".caret"); // v0.6.2: ▼ collapsed, ▲ expanded
+    if (caret) caret.textContent = open ? "▲" : "▼";
   });
   $("switcher").addEventListener("submit", (e) => {
     e.preventDefault();

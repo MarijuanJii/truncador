@@ -21,7 +21,7 @@ import { createSessionDeck } from "./session-deck.mjs";
 import { createShelveManager } from "./shelve-manager.mjs";
 import { createNodeRegistry, createGpuTempReader } from "./node-registry.mjs";
 import { KNOWN_PEERS_FILE_DEFAULT } from "./tofu-pins.mjs"; // v0.5.0: persistent TOFU pins (CLI default)
-import { hostGateOk, readBody, SLOWLORIS_TIMEOUT_MS } from "./http-gate.mjs"; // v0.4.0 Pass 2A
+import { hostGateOk, readBody, corsPreflight, SLOWLORIS_TIMEOUT_MS } from "./http-gate.mjs"; // v0.4.0 Pass 2A + v0.6.2 CORS preflight
 import { createZkPeerAuth } from "./zk-peer-auth.mjs"; // v0.4.0 Pass 2A: Ed25519 peer handshake
 import { createSandboxHandler } from "./sandbox-runner.mjs"; // v0.3.0 Pass 2: rootless podman sandbox
 import { createObserverHandler } from "./observer-probe.mjs"; // v0.3.0 Pass 2: visual assertion probe
@@ -135,7 +135,7 @@ export function createRunner(opts = {}) {
   const bay = createNotificationBay({ ntfyUrl: opts.ntfyUrl, deckBase: `http://${host}:${port}/deck` }); // v0.6.2 🔔 bell ring
   const gitIso = createGitIsolation({ repoRoot: opts.repoRoot }); // v0.6.2 isolation + micro-checkpoints
   const deckRoutes = createDeckRoutes({ version: RUNNER_VERSION, audit, antibodies, leases: leaseManager, // v0.5.0 Web Cockpit
-    timelapse: timelapseLedger, nodes, banditRouter, sseClients, bay });
+    timelapse: timelapseLedger, nodes, banditRouter, sseClients, bay, secret }); // v0.6.2 Vector A: deck HMAC gate
   const v050 = createV050Routes({ nodes, antibodies, leases: leaseManager, banditRouter, audit }); // Pass 2 grouped routes
 
   const gate = createGate({
@@ -180,9 +180,9 @@ export function createRunner(opts = {}) {
     let body = "";
     try {
       const bound = server.address(); if (!hostGateOk(req, host, bound && typeof bound === "object" ? bound.port : port)) {
-        await audit.append({ type: "host-reject", host: String(req.headers.host || "") });
-        return send(res, 403, { error: "HOST_REJECTED" });
+        await audit.append({ type: "host-reject", host: String(req.headers.host || "") }); return send(res, 403, { error: "HOST_REJECTED" });
       }
+      if (req.method === "OPTIONS") return corsPreflight(req, res); // v0.6.2: CORS preflight answered before deck dispatch + signature checks; no host-reject spam
       const url = new URL(req.url || "/", `http://${req.headers.host || host}`);
       if (await deckRoutes(req, res, url.pathname)) return; // v0.5.0: unsigned cockpit routes (loopback + Host gate)
       if (req.method !== "GET" && req.method !== "HEAD") body = await readBody(req);

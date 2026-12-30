@@ -37,13 +37,13 @@ function signedHeaders(secret, method, path, body = "", ts = Date.now()) {
   };
 }
 
-/** Raw node:http request (fetch forbids overriding Host) → { status, body }. */
+/** Raw node:http request (fetch forbids overriding Host) → { status, headers, body }. */
 function rawRequest(port, { method = "GET", path = "/health", headers = {}, body = "" } = {}) {
   return new Promise((resolve, reject) => {
     const req = httpRequest({ host: "127.0.0.1", port, method, path, headers }, (res) => {
       let data = "";
       res.on("data", (c) => { data += c; });
-      res.on("end", () => resolve({ status: res.statusCode, body: data }));
+      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: data }));
     });
     req.on("error", reject);
     req.end(body);
@@ -213,4 +213,32 @@ test("live: rebinding Host / evil Origin / cross-site → 403; extension Origin 
   const types = audit.events.map((e) => e.type);
   assert.ok(types.includes("host-reject"), "host-reject audited");
   assert.ok(types.includes("body-reject"), "body-reject audited");
+});
+
+test("live v0.6.2: OPTIONS preflight → 204 with scoped CORS; never host-reject/auth spam", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "truncador-cors-"));
+  const runner = createRunner({ port: 0, secret: SECRET, auditDir: dir });
+  await runner.listen();
+  t.after(async () => { await runner.shutdown(); await rm(dir, { recursive: true, force: true }); });
+
+  // Exactly what a chrome-extension:// page sends before its signed POST /run.
+  const pre = await rawRequest(runner.port, { method: "OPTIONS", path: "/run", headers: {
+    origin: "chrome-extension://truncador",
+    "access-control-request-method": "POST",
+    "access-control-request-headers": "content-type,x-truncador-sig,x-truncador-timestamp",
+  } });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.body, "");
+  assert.equal(pre.headers["access-control-allow-origin"], "chrome-extension://truncador"); // echoed, never *
+  assert.equal(pre.headers["access-control-allow-methods"], "GET, POST, OPTIONS");
+  for (const h of ["Content-Type", "X-Truncador-Timestamp", "X-Truncador-Signature"]) {
+    assert.ok(String(pre.headers["access-control-allow-headers"]).includes(h), `allow-headers missing ${h}`);
+  }
+  assert.equal(pre.headers.vary, "Origin");
+
+  // The preflight must not pollute the audit trail: no host-reject, no auth-reject.
+  const audit = await (await fetch(`http://127.0.0.1:${runner.port}/audit`, { headers: signedHeaders(SECRET, "GET", "/audit") })).json();
+  const types = audit.events.map((e) => e.type);
+  assert.ok(!types.includes("host-reject"), "preflight never trips the Host gate");
+  assert.ok(!types.includes("auth-reject"), "preflight is answered before signature verification");
 });

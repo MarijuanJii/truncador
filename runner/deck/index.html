@@ -32,6 +32,7 @@
 
     <section class="panel" aria-labelledby="h-antibodies">
       <h2 id="h-antibodies">Antibodies</h2>
+      <p class="sub">Immune memory for failing steps — healed or quarantined.</p>
       <ul id="antibodies" class="list"></ul>
     </section>
 
@@ -63,6 +64,7 @@
 
     <section class="panel wide" aria-labelledby="h-handoff">
       <h2 id="h-handoff">Raw Handoff Vault</h2>
+      <p class="sub">Latest redacted context handoff, staged for a fresh session.</p>
       <div id="handoff-meta" class="muted">Vault empty — nothing staged yet.</div>
       <textarea id="handoff-raw" rows="6" readonly wrap="off"
                 aria-label="Latest staged handoff (read-only)"
@@ -72,6 +74,7 @@
 
     <section class="panel wide" aria-labelledby="h-timelapse">
       <h2 id="h-timelapse">Time-Lapse</h2>
+      <p class="sub">Sentinel PASS frames — scrub the timeline to replay runs.</p>
       <input id="scrubber" type="range" min="0" max="0" step="1" value="0"
              aria-label="Time-Lapse timeline scrubber" disabled>
       <div id="frame-detail" class="detail">No PASS frames recorded yet.</div>
@@ -80,7 +83,7 @@
 
   <aside id="drawer" class="drawer closed" aria-label="StreamSync drawer">
     <button id="drawer-toggle" type="button" aria-expanded="false" aria-controls="drawer-body">
-      StreamSync Studio Lounge <span class="caret">▲</span>
+      StreamSync Studio Lounge <span class="caret">▼</span>
     </button>
     <div id="drawer-body" class="drawer-body" hidden>
       <div id="lease-labels" class="chips" title="teammates holding leases"></div>

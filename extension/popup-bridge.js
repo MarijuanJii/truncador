@@ -203,15 +203,22 @@
     }
   }
 
-  /** Live pills: signed GET /health → Bridge Connected + Runner Online/Off; mirrors the model to storage. */
+  /** Live pills: signed GET /health → Bridge Connected + Runner Online/Off; mirrors the model to storage.
+   * v0.6.2: ANY HTTP response (200 or 401) means the runner is online — a 401 only means the pasted
+   * secret does not match, and the pill then points at ~/.config/truncador/runner.secret. */
   async function pollHealth() {
     let health = null; try { health = await client().health(); } catch (err) { health = null; }
+    const answered = Boolean(health); // any HTTP answer = runner up; a thrown fetch = offline
+    const unauthorized = answered && health.__status === 401;
     const ok = Boolean(health && health.ok), addr = runnerAddr(), model = String((health && health.model) || "");
     if (model !== lastModel) { lastModel = model; env.store.set({ [MODEL_KEY]: model }); }
     for (const v of views) {
       v.refs.pill.textContent = ok ? t("autoai.pillOn", { addr }) : t("autoai.pillOff");
-      v.refs.rPill.textContent = ok ? `🟢 Runner: Online (${addr})` : "⚪ Runner: Off";
-      v.refs.pill.className = v.refs.rPill.className = `autoai-pill ${ok ? "autoai-on" : "autoai-off"}`;
+      v.refs.rPill.textContent = answered
+        ? `🟢 Runner: Online (${addr})${unauthorized ? " (401 — paste secret from ~/.config/truncador/runner.secret)" : ""}`
+        : "⚪ Runner: Off";
+      v.refs.pill.className = `autoai-pill ${ok ? "autoai-on" : "autoai-off"}`;
+      v.refs.rPill.className = `autoai-pill ${answered ? "autoai-on" : "autoai-off"}`;
     }
   }
 

@@ -33,7 +33,10 @@
         headers: { "content-type": "application/json", "x-truncador-sig": sig, "x-truncador-timestamp": ts },
         body: payload || undefined,
       });
-      return res.json();
+      const data = await res.json();
+      // v0.6.2: non-enumerable status echo so callers can tell 401 (bad secret) from a network miss
+      if (data && typeof data === "object") Object.defineProperty(data, "__status", { value: res.status, enumerable: false });
+      return data;
     }
     return { call, health: () => call("GET", "/health", null) };
   }

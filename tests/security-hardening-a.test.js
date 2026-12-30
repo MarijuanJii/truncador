@@ -10,7 +10,7 @@
  *   - Body cap: unsigned oversized POST → 413 BODY_TOO_LARGE (gate runs before auth).
  *   - Podman jail flags (--cap-drop=ALL, no-new-privileges, --read-only, pids cap,
  *     noexec/nosuid tmpfs) + TRUNCADOR_SECRET stripped from the child env.
- *   - resolveBootSecret: env pin wins; otherwise a fresh 0600 secret per boot.
+ *   - resolveBootSecret: env pin wins; a valid 0600 secret is reused across boots (rotate on demand).
  */
 
 import test from "node:test";
@@ -37,13 +37,13 @@ function signedHeaders(secret, method, path, body = "", ts = Date.now()) {
   };
 }
 
-/** Raw node:http request (fetch forbids overriding Host) → { status, body }. */
+/** Raw node:http request (fetch forbids overriding Host) → { status, headers, body }. */
 function rawRequest(port, { method = "GET", path = "/health", headers = {}, body = "" } = {}) {
   return new Promise((resolve, reject) => {
     const req = httpRequest({ host: "127.0.0.1", port, method, path, headers }, (res) => {
       let data = "";
       res.on("data", (c) => { data += c; });
-      res.on("end", () => resolve({ status: res.statusCode, body: data }));
+      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: data }));
     });
     req.on("error", reject);
     req.end(body);
@@ -150,7 +150,7 @@ test("sanitizedEnv strips TRUNCADOR_SECRET but keeps every other variable", () =
 
 // --- Boot secret rotation ------------------------------------------------------------------------
 
-test("resolveBootSecret: env pin wins; otherwise a fresh 0600 secret is rotated every boot", async () => {
+test("resolveBootSecret: env pin wins; a valid 0600 secret is reused across boots; rotate only on demand", async () => {
   const dir = await mkdtemp(join(tmpdir(), "truncador-secret-"));
   const file = join(dir, "runner.secret");
   try {
@@ -158,15 +158,22 @@ test("resolveBootSecret: env pin wins; otherwise a fresh 0600 secret is rotated 
     assert.deepEqual(resolveBootSecret(file), { secret: "pinned-from-env", rotated: false });
     assert.equal(existsSync(file), false); // the env path never touches disk
     delete process.env.TRUNCADOR_SECRET;
-    writeFileSync(file, "stale\n", { mode: 0o644 }); // pre-existing world-readable file
+    writeFileSync(file, "stale\n", { mode: 0o644 }); // pre-existing file too short to be a valid secret
     const a = resolveBootSecret(file);
-    assert.equal(a.rotated, true);
+    assert.equal(a.rotated, true); // invalid content → fresh rotation
     assert.match(a.secret, /^[0-9a-f]{64}$/);
     assert.equal(statSync(file).mode & 0o777, 0o600); // chmod forces 0600 even pre-existing
     assert.equal(readFileSync(file, "utf8").trim(), a.secret);
     const b = resolveBootSecret(file);
-    assert.notEqual(b.secret, a.secret); // fresh entropy on every boot
+    assert.equal(b.secret, a.secret); // v0.6.2: the persisted secret survives the next boot
+    assert.equal(b.reused, true);
     assert.equal(statSync(file).mode & 0o777, 0o600);
+    writeFileSync(file, "x".repeat(40) + "\n", { mode: 0o644 }); // valid >=32-char secret, world-readable
+    const c = resolveBootSecret(file, { rotate: true }); // --rotate-secret forces fresh entropy
+    assert.equal(c.rotated, true);
+    assert.notEqual(c.secret, a.secret);
+    const d = resolveBootSecret(file); // ...and the rotated secret is reused like any other
+    assert.equal(d.secret, c.secret);
   } finally {
     delete process.env.TRUNCADOR_SECRET;
     await rm(dir, { recursive: true, force: true });
@@ -206,4 +213,32 @@ test("live: rebinding Host / evil Origin / cross-site → 403; extension Origin 
   const types = audit.events.map((e) => e.type);
   assert.ok(types.includes("host-reject"), "host-reject audited");
   assert.ok(types.includes("body-reject"), "body-reject audited");
+});
+
+test("live v0.6.2: OPTIONS preflight → 204 with scoped CORS; never host-reject/auth spam", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "truncador-cors-"));
+  const runner = createRunner({ port: 0, secret: SECRET, auditDir: dir });
+  await runner.listen();
+  t.after(async () => { await runner.shutdown(); await rm(dir, { recursive: true, force: true }); });
+
+  // Exactly what a chrome-extension:// page sends before its signed POST /run.
+  const pre = await rawRequest(runner.port, { method: "OPTIONS", path: "/run", headers: {
+    origin: "chrome-extension://truncador",
+    "access-control-request-method": "POST",
+    "access-control-request-headers": "content-type,x-truncador-sig,x-truncador-timestamp",
+  } });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.body, "");
+  assert.equal(pre.headers["access-control-allow-origin"], "chrome-extension://truncador"); // echoed, never *
+  assert.equal(pre.headers["access-control-allow-methods"], "GET, POST, OPTIONS");
+  for (const h of ["Content-Type", "X-Truncador-Timestamp", "X-Truncador-Signature"]) {
+    assert.ok(String(pre.headers["access-control-allow-headers"]).includes(h), `allow-headers missing ${h}`);
+  }
+  assert.equal(pre.headers.vary, "Origin");
+
+  // The preflight must not pollute the audit trail: no host-reject, no auth-reject.
+  const audit = await (await fetch(`http://127.0.0.1:${runner.port}/audit`, { headers: signedHeaders(SECRET, "GET", "/audit") })).json();
+  const types = audit.events.map((e) => e.type);
+  assert.ok(!types.includes("host-reject"), "preflight never trips the Host gate");
+  assert.ok(!types.includes("auth-reject"), "preflight is answered before signature verification");
 });

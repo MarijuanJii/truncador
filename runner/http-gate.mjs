@@ -47,6 +47,24 @@ export function hostGateOk(req, host, port) {
 }
 
 /**
+ * v0.6.2 CORS preflight: browsers send OPTIONS (with Access-Control-Request-*)
+ * before any cross-origin fetch carrying custom headers — e.g. the extension's
+ * signed POSTs from a chrome-extension:// page to http://127.0.0.1:4815. The
+ * runner must answer 204 BEFORE signature verification, echoing only Origins
+ * that already passed hostGateOk() (callers gate first), so preflights never
+ * trip the auth-reject/host-reject audit paths and never enable wildcard CORS.
+ */
+export function corsPreflight(req, res) {
+  res.writeHead(204, {
+    "access-control-allow-origin": String(req.headers.origin || ""),
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Content-Type, X-Truncador-Timestamp, X-Truncador-Signature, X-Truncador-Sig",
+    vary: "Origin",
+  });
+  res.end();
+}
+
+/**
  * Read a request body with a hard byte cap. On overflow rejects with an Error
  * carrying `status: 413` — the socket is NOT destroyed here so the runner can
  * still deliver the 413 response, then drops the connection on res "finish".

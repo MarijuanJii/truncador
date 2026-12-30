@@ -20,6 +20,9 @@
 export const CHUNK_TIERS = { low: 150, mid: 250, high: 1000 }; // lines per read chunk
 export const HANDOFF_FILL_RATIO = 0.6; // hand off to fresh context at 60% fill
 
+/** v0.6.2 Threat-Model Gate: one-line invariant injected into every step config. */
+export const THREAT_MODEL_GATE = "Threat-model gate: check Auth, Replay, Injection, Origin/SSRF, and Quota/DoS on any new route, webhook, or parser.";
+
 /** Scale read-chunk size by hardware tier and remaining context window. */
 export function readChunkLines(tier = "mid", ctxFillRatio = 0) {
   const base = CHUNK_TIERS[tier] ?? CHUNK_TIERS.mid;
@@ -44,11 +47,11 @@ export function envBudgetBlock(opts = {}) {
   ].join("\n");
 }
 
-/** Pre-Mortem Invariants: assume the run already failed; list what must hold. */
+/** Pre-Mortem Invariants: assume the run already failed; list what must hold.
+ * v0.6.2 Threat-Model Gate: the invariant line is always injected first. */
 export function preMortemInvariants(invariants = []) {
-  const rows = (Array.isArray(invariants) ? invariants : []).map((s) => `- ${String(s).slice(0, 160)}`);
-  if (!rows.length) return "";
-  return ["[!PRE_MORTEM]", "Assume this step already failed. Before acting, verify each invariant still holds:", ...rows, "[!/PRE_MORTEM]"].join("\n");
+  const rows = [THREAT_MODEL_GATE, ...(Array.isArray(invariants) ? invariants : []).map((s) => `- ${String(s).slice(0, 160)}`)];
+  return ["[!PRE_MORTEM]", "Assume this step already failed. Before acting, verify each invariant still holds:", ...rows.map((r) => (r.startsWith("- ") ? r : `- ${r}`)), "[!/PRE_MORTEM]"].join("\n");
 }
 
 /**

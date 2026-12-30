@@ -19,6 +19,16 @@ export const JOURNAL_DIR_DEFAULT = join(homedir(), ".config", "truncador", "sess
 export const STEP_STATES = Object.freeze(["planned", "dispatched", "verified"]);
 export const STEP_OUTCOMES = Object.freeze(["PASS", "FAIL"]);
 
+/** v0.6.2 ETA post-mortem: deterministic run estimate + delay-counter names. */
+export const DELAY_COUNTERS = Object.freeze(["compactions", "sentinelRetries", "subagentWaves", "permissionWaits"]);
+export const ETA_BASE_MINUTES = 5; // fixed floor so tiny runs still get an estimate
+export const ETA_MINUTES_PER_STEP = 3; // deterministic per-planned-step increment
+
+/** Deterministic run estimate in minutes: never random, always reproducible. */
+export function estimateRunMinutes(stepCount) {
+  return ETA_BASE_MINUTES + ETA_MINUTES_PER_STEP * Math.max(0, Number(stepCount) || 0);
+}
+
 /** Journal dir: TRUNCADOR_JOURNAL_DIR override, else sessions/journal under the config home. */
 export function resolveJournalDir(env = process.env) {
   return String(env.TRUNCADOR_JOURNAL_DIR || JOURNAL_DIR_DEFAULT);
@@ -136,5 +146,42 @@ export function createStepJournal(opts = {}) {
     return [...scopes];
   }
 
-  return { plan, dispatch, verify, load, resume, activeLeases, journalFile };
+  /** v0.6.2 ETA: stamp a run start with startedAt + deterministic estMinutes. */
+  function startRun(sessionId, opts3 = {}) {
+    const sid = String(sessionId || "");
+    const rec = load(sid) || { sessionId: sid, createdAt: nowImpl(), steps: [] };
+    const stepCount = Number(opts3.stepCount);
+    rec.run = { startedAt: Number.isFinite(Number(opts3.startedAt)) ? Number(opts3.startedAt) : Date.now(),
+      estMinutes: Number.isFinite(Number(opts3.estMinutes)) ? Number(opts3.estMinutes) : estimateRunMinutes(Number.isFinite(stepCount) ? stepCount : rec.steps.length),
+      counters: Object.fromEntries(DELAY_COUNTERS.map((c) => [c, 0])) };
+    return save(rec).run;
+  }
+
+  /** v0.6.2 ETA: bump one delay counter (compactions, sentinelRetries, …). */
+  function bumpCounter(sessionId, name, by = 1) {
+    const sid = String(sessionId || "");
+    const key = String(name || "");
+    if (!DELAY_COUNTERS.includes(key)) return { ok: false, error: "UNKNOWN_COUNTER" };
+    return mutate(sid, (rec) => {
+      rec.run = rec.run || { startedAt: Date.now(), estMinutes: estimateRunMinutes(rec.steps.length), counters: {} };
+      rec.run.counters = rec.run.counters || {};
+      rec.run.counters[key] = (Number(rec.run.counters[key]) || 0) + Math.max(1, Number(by) || 1);
+      return { ok: true, counter: key, value: rec.run.counters[key] };
+    });
+  }
+
+  /** v0.6.2 ETA post-mortem: elapsed vs estimate; top 1–2 delay counters when over. */
+  function completeRun(sessionId) {
+    const rec = load(String(sessionId || ""));
+    if (!rec || !rec.run) return { ok: false, error: "NO_RUN" };
+    const elapsedMin = (Date.now() - Number(rec.run.startedAt || Date.now())) / 60_000;
+    const estMin = Number(rec.run.estMinutes) || 0;
+    const overrun = elapsedMin - estMin;
+    if (overrun <= 0) return { ok: true, elapsedMin: Number(elapsedMin.toFixed(2)), estMinutes: estMin, overran: false, topDelays: [] };
+    const counters = Object.entries(rec.run.counters || {}).filter(([, v]) => Number(v) > 0).sort((a, b) => b[1] - a[1]);
+    return { ok: true, elapsedMin: Number(elapsedMin.toFixed(2)), estMinutes: estMin, overrunMin: Number(overrun.toFixed(2)),
+      overran: true, topDelays: counters.slice(0, 2).map(([name, value]) => ({ name, value })) };
+  }
+
+  return { plan, dispatch, verify, load, resume, activeLeases, startRun, bumpCounter, completeRun, journalFile };
 }

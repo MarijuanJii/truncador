@@ -193,7 +193,7 @@
   "autoai.cwdPlaceholder": "ex. /workspace/my-app/projects/myapp",
   "autoai.launch": "🚀 Démarrer la session OpenCode",
   "autoai.urlPlaceholder": "http://127.0.0.1:4815",
-  "autoai.secretPlaceholder": "Secret HMAC (partagé avec le runner)",
+  "autoai.secretPlaceholder": "Secret runner (depuis ~/.config/truncador/runner.secret)",
   "autoai.armed": "Armé — l'Architecte dispatchera des tâches bornées, chacune vérifiée via Sentinel.",
   "autoai.stopped": "Auto-AI arrêté.",
   "autoai.rolledBack": "Restauré et arrêté — point de contrôle d'avant exécution restauré proprement.",

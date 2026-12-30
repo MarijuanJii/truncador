@@ -13,6 +13,10 @@
  * fixPattern } pairs start at 0.35–0.45, repeat recoveries lift +0.20, cloud/shift-solved
  * rescues get a boost, and recall hands back at most 2 non-overlapping potentials
  * (≤100 tokens). Zero runtime npm dependencies.
+ * v0.6.2 memory upgrades: optional `scope` sub-facet filters recall pre-BM25,
+ * Ebbinghaus decay (×0.97 / 7d unreferenced) with a +0.15 Sentinel-PASS boost,
+ * and remote-spoke notes are weight-capped ≤0.35, fenced on recall and never
+ * auto-promoted to the playbook (Vector C). Pure helpers live in memory-core.mjs.
  */
 
 import { createHash, randomBytes } from "node:crypto";
@@ -22,8 +26,9 @@ import { dirname, join } from "node:path";
 
 export const ARCHIVE_FILE_DEFAULT = join(homedir(), ".config", "truncador", "architect-archive.jsonl");
 export const PLAYBOOK_FILE_DEFAULT = join(homedir(), ".config", "truncador", "playbook.md");
-export const WEIGHT_MIN = 0.15;
-export const WEIGHT_MAX = 1.0;
+import { WEIGHT_MIN, WEIGHT_MAX, clampWeight, estTokens, tokenize, foldRecords, bm25Score, recencyFactor, ebbinghausFactor, SENTINEL_BOOST_DELTA, REMOTE_SPOKE_MAX_WEIGHT } from "./memory-core.mjs"; // v0.6.2: pure helpers extracted
+
+export { WEIGHT_MIN, WEIGHT_MAX };
 export const REINFORCE_DELTA = 0.25; // repeat lesson → stronger memory
 export const DECAY_STEP = 0.05; // applied once per CLEAN_PASS_WINDOW clean passes
 export const CLEAN_PASS_WINDOW = 10;
@@ -38,9 +43,6 @@ export const POTENTIAL_DECAY_STEP = DECAY_STEP; export const POTENTIAL_PRUNE_BEL
 export const POTENTIAL_TOP_K = 2; export const POTENTIAL_TOKEN_CAP = 100; // strict FAIL #1 diversity cap
 export const CLOUD_BOOST_DELTA = 0.15; // cloud-solved / shift-solved inherit boost for local models
 export const CARTRIDGE_EXPORT_MIN_WEIGHT = 0.65; // only verified lessons ship in a cartridge
-const BM25_K1 = 1.5;
-const BM25_B = 0.75;
-const RECENCY_HALF_LIFE_DAYS = 30;
 
 /** Archive path: TRUNCADOR_ARCHITECT_ARCHIVE override, else the default file. */
 export function resolveArchivePath(env = process.env) {
@@ -50,69 +52,6 @@ export function resolveArchivePath(env = process.env) {
 /** Playbook path: TRUNCADOR_PLAYBOOK_PATH override, else the default file. */
 export function resolvePlaybookPath(env = process.env) {
   return String(env.TRUNCADOR_PLAYBOOK_PATH || PLAYBOOK_FILE_DEFAULT);
-}
-
-/** Clamp a lesson weight into [WEIGHT_MIN, WEIGHT_MAX]. */
-export function clampWeight(w) {
-  const n = Number(w);
-  if (!Number.isFinite(n)) return WEIGHT_MIN;
-  return Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, n));
-}
-
-/** Rough token estimate (~4 chars/token) — budgeting, not billing. */
-function estTokens(text) {
-  return Math.ceil(String(text || "").length / 4);
-}
-
-/** Lowercase alphanumeric word tokens (len ≥ 2) for BM25 scoring. */
-function tokenize(text) {
-  return String(text || "").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
-}
-
-/** Fold update records into live notes: returns [{id, at, tags, text, weight}]. */
-export function foldRecords(records) {
-  const byId = new Map();
-  for (const r of records) {
-    if (!r || typeof r !== "object") continue;
-    if (r.kind === "update") {
-      if (r.target === "*") { // clean-pass decay hits every live lesson
-        for (const n of byId.values()) n.weight = clampWeight(n.weight + Number(r.addWeight || 0));
-        continue;
-      }
-      const target = byId.get(r.target);
-      if (!target) continue;
-      if (r.addWeight !== undefined) target.weight = clampWeight(target.weight + Number(r.addWeight));
-      if (r.supersededBy) { target.supersededBy = String(r.supersededBy); target.at = r.at || target.at; }
-      continue;
-    }
-    if (!r.id || r.text === undefined) continue;
-    byId.set(String(r.id), { id: String(r.id), at: r.at || "", tags: Array.isArray(r.tags) ? r.tags : [],
-      text: String(r.text), weight: clampWeight(r.weight) });
-  }
-  return [...byId.values()];
-}
-
-/** BM25 score of one note against query tokens. */
-function bm25Score(noteTokens, queryTokens, avgLen, docCount, termFreqs) {
-  if (!queryTokens.length || !docCount) return 0;
-  const len = noteTokens.length || 1;
-  let score = 0;
-  for (const qt of new Set(queryTokens)) {
-    const tf = noteTokens.filter((t) => t === qt).length;
-    if (!tf) continue;
-    const df = termFreqs.get(qt) || 0;
-    const idf = Math.log(1 + (docCount - df + 0.5) / (df + 0.5));
-    score += idf * ((tf * (BM25_K1 + 1)) / (tf + BM25_K1 * (1 - BM25_B + BM25_B * (len / avgLen))));
-  }
-  return score;
-}
-
-/** Recency multiplier: 1.0 for fresh lessons, halving every half-life window. */
-function recencyFactor(at, nowMs) {
-  const t = Date.parse(String(at || ""));
-  if (!Number.isFinite(t)) return 0.5;
-  const days = Math.max(0, (nowMs - t) / 86_400_000);
-  return 1 / (1 + days / RECENCY_HALF_LIFE_DAYS);
 }
 
 /** Clamp a potential weight: no floor, so sub-prune weights stay detectable. */
@@ -176,20 +115,25 @@ export function createArchitectMemory(opts = {}) {
     return foldRecords(readRecords()).filter((n) => !n.supersededBy);
   }
 
-  /** Append a lesson. Repeats of identical text reinforce instead of duplicating. */
+  /** Append a lesson. Repeats reinforce; v0.6.2 adds an optional `scope` sub-facet
+   * ("relay", "extension", …) and caps unverified remote-spoke notes at ≤ 0.35 (Vector C). */
   function appendNote(text, meta = {}) {
     const body = String(text || "").replace(/\s+/g, " ").trim();
     if (!body) return { ok: false, error: "EMPTY_NOTE" };
     const at = nowImpl();
     const tags = (Array.isArray(meta.tags) ? meta.tags : []).map((t) => String(t).slice(0, 32)).slice(0, 8);
+    const scope = String(meta.scope || "").trim().toLowerCase().slice(0, 32);
+    const remote = !!meta.remote;
+    let weight = clampWeight(meta.weight === undefined ? 0.5 : meta.weight);
+    if (remote) weight = Math.min(weight, REMOTE_SPOKE_MAX_WEIGHT); // Vector C cap
     const dup = liveNotes().find((n) => n.text.toLowerCase() === body.toLowerCase());
     if (dup) { // repeat lesson → +0.25 reinforcement, never a second copy
-      appendLine({ v: 1, kind: "update", at, target: dup.id, addWeight: REINFORCE_DELTA });
+      appendLine({ v: 1, kind: "update", at, target: dup.id, addWeight: REINFORCE_DELTA, lastRef: at });
       return { ok: true, id: dup.id, reinforced: true, weight: clampWeight(dup.weight + REINFORCE_DELTA) };
     }
     const id = newId();
-    appendLine({ v: 1, id, at, tags, text: body, weight: clampWeight(meta.weight === undefined ? 0.5 : meta.weight) });
-    return { ok: true, id, reinforced: false, weight: clampWeight(meta.weight === undefined ? 0.5 : meta.weight) };
+    appendLine({ v: 1, id, at, tags, scope, remote, lastRef: at, text: body, weight });
+    return { ok: true, id, reinforced: false, weight, scope, remote };
   }
 
   /** [!LESSON_OVERRIDE]: bidirectional single-lesson (or potential) weight lift/demotion. */
@@ -218,14 +162,18 @@ export function createArchitectMemory(opts = {}) {
     return { decayed: true, pending: CLEAN_PASS_WINDOW };
   }
 
-  /** Budgeted BM25 recall packed with weight + recency re-scoring. */
+  /** Budgeted BM25 recall packed with weight + recency + Ebbinghaus re-scoring.
+   * v0.6.2: `opts.scope` filters sub-facets before scoring (scoped notes only surface
+   * inside their facet; unscoped notes stay global), remote notes come back fenced in
+   * <untrusted_spoke_memory>, and `opts.sentinelPass` reinforces picked notes +0.15. */
   function recall(query, opts = {}) {
     const q = String(query || "").replace(/\s+/g, " ").trim();
     let budget = Number(opts.budgetTokens);
     if (!Number.isFinite(budget)) budget = RECALL_BUDGET_DEFAULT;
     budget = Math.min(RECALL_BUDGET_MAX, Math.max(RECALL_BUDGET_MIN, Math.round(budget)));
+    const scope = String(opts.scope || "").trim().toLowerCase();
     const queryTokens = tokenize(q);
-    const notes = liveNotes();
+    const notes = liveNotes().filter((n) => !scope || !n.scope || n.scope === scope); // facet filter pre-BM25
     const nowMs = Date.parse(nowImpl()) || Date.now();
     const avgLen = notes.length ? notes.reduce((s, n) => s + tokenize(n.text).length, 0) / notes.length : 1;
     const termFreqs = new Map();
@@ -233,7 +181,7 @@ export function createArchitectMemory(opts = {}) {
     const scored = notes.map((n) => {
       const toks = tokenize(`${n.text} ${n.tags.join(" ")}`);
       const base = bm25Score(toks, queryTokens, avgLen || 1, notes.length, termFreqs);
-      return { ...n, score: (base + 0.01) * (0.5 + 0.5 * n.weight) * recencyFactor(n.at, nowMs) };
+      return { ...n, score: (base + 0.01) * (0.5 + 0.5 * n.weight) * recencyFactor(n.at, nowMs) * ebbinghausFactor(n.lastRef || n.at, nowMs) };
     }).sort((a, b) => b.score - a.score);
     const picked = [];
     let used = 0;
@@ -241,9 +189,11 @@ export function createArchitectMemory(opts = {}) {
       const cost = estTokens(n.text) + estTokens(n.tags.join(" ")) + 8;
       if (used + cost > budget) continue;
       used += cost;
-      picked.push({ id: n.id, at: n.at, tags: n.tags, text: n.text, weight: Number(n.weight.toFixed(3)),
+      picked.push({ id: n.id, at: n.at, tags: n.tags, scope: n.scope, remote: n.remote, weight: Number(n.weight.toFixed(3)),
+        text: n.remote ? `<untrusted_spoke_memory>${n.text}</untrusted_spoke_memory>` : n.text, // Vector C fence
         score: Number(n.score.toFixed(4)) });
     }
+    if (opts.sentinelPass) { const at = nowImpl(); for (const p of picked) appendLine({ v: 1, kind: "update", at, target: p.id, addWeight: SENTINEL_BOOST_DELTA, lastRef: at }); }
     const log = `[!RECALL_LOG: query="${q.slice(0, 120)}"]`;
     return { ok: true, query: q, budgetTokens: budget, tokensUsed: used, notes: picked, log };
   }
@@ -313,7 +263,7 @@ export function createArchitectMemory(opts = {}) {
     const pots = livePotentials();
     ensureDir(archivePath);
     const tmp = `${archivePath}.${process.pid}.tmp`;
-    const lines = live.map((n) => JSON.stringify({ v: 1, id: n.id, at: n.at, tags: n.tags, text: n.text, weight: n.weight }));
+    const lines = live.map((n) => JSON.stringify({ v: 1, id: n.id, at: n.at, tags: n.tags, scope: n.scope || "", remote: !!n.remote, lastRef: n.lastRef || n.at, text: n.text, weight: n.weight }));
     for (const p of pots) { // potentials survive compaction as canonical pair records
       lines.push(JSON.stringify({ v: 1, type: "potential", id: p.id, at: p.at, tags: p.tags, antiPattern: p.antiPattern,
         fixPattern: p.fixPattern, errorSignature: p.errorSignature, weight: p.weight, solvedBy: p.solvedBy, boosted: p.boosted }));
@@ -324,10 +274,11 @@ export function createArchitectMemory(opts = {}) {
     return { ok: true, notes: live.length };
   }
 
-  /** Promote the strongest lessons to a ≤600-token markdown playbook (0600). */
+  /** Promote the strongest lessons to a ≤600-token markdown playbook (0600).
+   * v0.6.2 Vector C: unverified remote-spoke notes are never auto-promoted. */
   function promotePlaybook(opts = {}) {
     const minWeight = Number(opts.minWeight) || 0.5;
-    const strong = liveNotes().filter((n) => n.weight >= minWeight).sort((a, b) => b.weight - a.weight);
+    const strong = liveNotes().filter((n) => !n.remote && n.weight >= minWeight).sort((a, b) => b.weight - a.weight);
     const lines = ["# Truncador Playbook", ""];
     let tokens = estTokens(lines.join("\n"));
     for (const n of strong) {

@@ -53,6 +53,7 @@
     if (rPill) {
       rPill.textContent = online ? "🛰️ ●" : "🛰️ ○";
       rPill.className = `status-pill ${online ? "status-on" : "status-off"}`;
+      rPill.title = online ? "Runner online (127.0.0.1:4815)" : "Runner offline"; // v0.6.2: any HTTP answer (incl. 401) means online
     }
     let armed = false;
     try { armed = Boolean(((await D.getJson(D.SETTINGS_KEY, {})).autoAi || {}).enabled); } catch (err) { armed = false; }
@@ -101,9 +102,19 @@
   async function postDone(id, actions) {
     const base = await runnerBase();
     try {
-      await doFetch(`${base}/deck/bay/done`, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, actions }),
-      });
+      // v0.6.2 Vector A: the bay mutation seam is HMAC-gated — sign via the
+      // shared client when a secret is configured (same pattern as replies).
+      const RC = globalThis.TruncadorRunnerClient;
+      let s = {};
+      try { s = await D.getJson(D.SETTINGS_KEY, {}); } catch (err) { s = {}; }
+      const secret = String(((s.autoAi || {}).secret) || "");
+      if (RC && RC.createClient && secret) {
+        await RC.createClient({ url: base, secret }).call("POST", "/deck/bay/done", { id, actions });
+      } else {
+        await doFetch(`${base}/deck/bay/done`, {
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, actions }),
+        });
+      }
     } catch (err) { /* runner offline — badge retries on next poll */ }
     await refreshBay();
   }
@@ -119,6 +130,63 @@
     const client = RC.createClient({ url: String(auto.url || DEFAULT_BASE), secret: String(auto.secret) });
     await client.call("POST", "/session/cmd", { sessionId: String(auto.sessionId), cmd: text });
     return true;
+  }
+
+  // --- v0.6.2 ETA post-mortem ------------------------------------------------------------------
+  // The runner journals estMinutes; the popup mirrors the run clock locally so a
+  // completed run can report its top delay counters when it overran the estimate.
+
+  const ETA_STORE_KEY = "truncador.eta";
+  const DELAY_COUNTERS = ["compactions", "sentinelRetries", "subagentWaves", "permissionWaits"];
+  const memEtaStore = new Map(); // fallback when chrome.storage is absent (headless tests)
+
+  async function etaGet() {
+    try { if (D && D.store) return (await D.store.get(ETA_STORE_KEY)) || {}; } catch (err) { /* fall through */ }
+    return memEtaStore.has(ETA_STORE_KEY) ? memEtaStore.get(ETA_STORE_KEY) : {};
+  }
+
+  async function etaSet(rec) {
+    try { if (D && D.store) { await D.store.set({ [ETA_STORE_KEY]: rec }); return; } } catch (err) { /* fall through */ }
+    memEtaStore.set(ETA_STORE_KEY, rec);
+  }
+
+  async function etaRemove() {
+    try { if (D && D.store) { await D.store.remove(ETA_STORE_KEY); return; } } catch (err) { /* fall through */ }
+    memEtaStore.delete(ETA_STORE_KEY);
+  }
+
+  /** Record run start: startedAt + deterministic estMinutes (default 5 min/step-ish). */
+  async function beginRunEta(estMinutes = 10, stepCount = 0) {
+    const est = Number.isFinite(Number(estMinutes)) ? Number(estMinutes) : 5 + 3 * Math.max(0, Number(stepCount) || 0);
+    const rec = { startedAt: Date.now(), estMinutes: est, counters: Object.fromEntries(DELAY_COUNTERS.map((c) => [c, 0])) };
+    await etaSet(rec);
+    return rec;
+  }
+
+  /** Bump one delay counter (compactions, sentinelRetries, subagentWaves, permissionWaits). */
+  async function bumpDelay(name, by = 1) {
+    const key = String(name || "");
+    if (!DELAY_COUNTERS.includes(key)) return { ok: false, error: "UNKNOWN_COUNTER" };
+    const rec = await etaGet();
+    rec.counters = rec.counters || {};
+    rec.counters[key] = (Number(rec.counters[key]) || 0) + Math.max(1, Number(by) || 1);
+    await etaSet(rec);
+    return { ok: true, counter: key, value: rec.counters[key] };
+  }
+
+  /** On completion: elapsedMin - estMinutes; when over, log/return top 1–2 delay counters. */
+  async function finishRunEta() {
+    const rec = await etaGet();
+    if (!rec || !rec.startedAt) return { ok: false, error: "NO_RUN" };
+    const elapsedMin = (Date.now() - Number(rec.startedAt)) / 60_000;
+    const estMin = Number(rec.estMinutes) || 0;
+    const overrun = elapsedMin - estMin;
+    await etaRemove();
+    if (overrun <= 0) return { ok: true, elapsedMin: Number(elapsedMin.toFixed(2)), estMinutes: estMin, overran: false, topDelays: [] };
+    const top = Object.entries(rec.counters || {}).filter(([, v]) => Number(v) > 0).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const lines = top.map(([name, value]) => `eta overrun +${overrun.toFixed(1)}min: ${name} ×${value}`);
+    for (const line of lines) console.info(`[truncador] ${line}`); // delay post-mortem log
+    return { ok: true, elapsedMin: Number(elapsedMin.toFixed(2)), estMinutes: estMin, overrunMin: Number(overrun.toFixed(2)), overran: true, topDelays: lines };
   }
 
   function renderDetail(host, ev) {
@@ -190,8 +258,9 @@
   // --- Init ----------------------------------------------------------------------------------
 
   globalThis.TruncadorBay = {
-    BAY_STORE_KEY, KIND_ICON, // test seams
+    BAY_STORE_KEY, KIND_ICON, ETA_STORE_KEY, DELAY_COUNTERS, // test seams
     pollPills, refreshBay, openDrawer, closeDrawer, replyToArchitect,
+    beginRunEta, bumpDelay, finishRunEta,
     init(deps) {
       D = deps;
       fetchImpl = deps.fetchImpl || null;

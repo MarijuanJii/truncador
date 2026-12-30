@@ -193,7 +193,7 @@
   "autoai.cwdPlaceholder": "例如 /workspace/my-app/projects/myapp",
   "autoai.launch": "🚀 启动 OpenCode 会话",
   "autoai.urlPlaceholder": "http://127.0.0.1:4815",
-  "autoai.secretPlaceholder": "HMAC 密钥（与 runner 共享）",
+  "autoai.secretPlaceholder": "Runner 密钥（来自 ~/.config/truncador/runner.secret）",
   "autoai.armed": "已武装——Architect 将派发有界任务，并经 Sentinel 验证。",
   "autoai.stopped": "Auto-AI 已停止。",
   "autoai.rolledBack": "已回滚并停止——运行前检查点已干净回滚。",

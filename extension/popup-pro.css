@@ -34,6 +34,9 @@
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
+  min-width: 84px; /* v0.6.2: locked width — toggling hints never shifts the topbar badges */
+  justify-content: center;
+  text-align: center;
 }
 .hints-pill:hover { border-color: var(--accent); color: var(--accent); }
 

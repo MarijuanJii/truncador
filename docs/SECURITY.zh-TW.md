@@ -35,12 +35,12 @@ Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI 
 | 威脅 | 緩解措施 |
 | --- | --- |
 | 對 daemon 的 LAN / drive-by 存取 | 預設僅綁定 loopback，加上 Host-header 白名單閘道——其他一律得到 `403 HOST_REJECTED`（並受稽核）。Slowloris 式的停滯請求會在 idle timeout 上限處死亡。 |
-| 未簽章或重放的請求 | 每個非 GET 路由都要求 `X-Truncador-Sig`：以 timestamp + method + path + body 計算的 HMAC-SHA256，金鑰為**每次啟動（per-boot）**的臨時 secret，經頻外分發（invite 交握）。超出 ≤60 s 視窗的 timestamp 被拒絕；比較採 `timingSafeEqual`。失敗回傳 `401 BAD_SIGNATURE` 並受稽核。 |
+| 未簽章或重放的請求 | 每個非 GET 路由都要求 `X-Truncador-Sig`：以 timestamp + method + path + body 計算的 HMAC-SHA256，金鑰為持久 0600 secret（`~/.config/truncador/runner.secret`，僅經 `--rotate-secret` 更新），經頻外分發（invite 交握）。超出 ≤60 s 視窗的 timestamp 被拒絕；比較採 `timingSafeEqual`。失敗回傳 `401 BAD_SIGNATURE` 並受稽核。 |
 | 偽造／超載的 peer 探測回應 | `node-registry.mjs` 透過 `readCappedJson` 串流處理探測內文，並設 256 KB 硬上限（`MAX_PROBE_BODY_BYTES`）——無邊界或敵對的 JSON 內文會中止該次探測（節點從容降級、保持在線），而非耗盡記憶體。 |
 | 透過節點後設資料的終端機逃脫注入 | Peer 提供的 `id`、`url`、`label` 與 `gpu` 字串在正規化之前經過 `stripAnsi()`（CSI/OSC/孤立 ESC 移除、定點運算），因此 ANSI 負載絕不可能在 `/nodes` 輸出或終端機日誌中再現。 |
 | 節點身分置換（MITM 重新註冊） | Ed25519 **TOFU 金鑰釘選**：某個 id 首次見到的 `publicKey`（88 個 hex 字元 = SPKI DER）被釘選；之後以不同金鑰的 upsert 會拋錯，並在 `POST /nodes` 上浮現為 `400`。自 v0.5.0 起釘選持久化到 `~/.config/truncador/known-peers.json`（0600，路徑可用 `TRUNCADOR_KNOWN_PEERS_PATH` 覆蓋），重啟無法洗白金鑰交換；移除僅是運維動作（頻外指紋驗證後 `invite.mjs --unpin <nodeId>`）——刻意**沒有 HTTP unpin 路由**。 |
 | 稽核日誌篡改（編輯／刪除／重複／重排） | 每行稽核記錄都以 HMAC 雜湊鏈結：`{ chain: { prev, mac } }`，其中 `mac = HMAC-SHA256(auditKey, prev + "." + body)`（`runner/audit-chain.mjs`）。驗證會沿著一個輪換世代檢查，並回報第一條斷掉的行。見下方限制——這是篡改*證據*，而非預防。 |
-| 金鑰檔案混淆 | 鏈金鑰是專屬的穩定 secret（預設 `runner/audit/audit.key`，權限 0600、gitignored；`TRUNCADOR_AUDIT_KEY` 環境變數優先）——刻意**不同於** per-boot runner secret，後者會輪換而無法錨定一條鏈。現有的金鑰檔案損壞時 fail closed，而非靜默開一條新鏈。 |
+| 金鑰檔案混淆 | 鏈金鑰是專屬的穩定 secret（預設 `runner/audit/audit.key`，權限 0600、gitignored；`TRUNCADOR_AUDIT_KEY` 環境變數優先）——刻意**不同於** runner secret，後者可輪換（`--rotate-secret`）而無法錨定一條鏈。現有的金鑰檔案損壞時 fail closed，而非靜默開一條新鏈。 |
 
 ### 稽核鏈語義（對它能證明什麼務求精確）
 

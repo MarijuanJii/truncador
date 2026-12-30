@@ -21,50 +21,57 @@
 
   <main class="grid">
     <section class="panel" aria-labelledby="h-fleet">
-      <h2 id="h-fleet">Fleet</h2>
+      <h2 id="h-fleet">Fleet <span class="info" title="Connected AI worker GPUs and available task slots" aria-label="Connected AI worker GPUs and available task slots">ⓘ</span></h2>
+      <p class="sub">Connected AI worker GPUs and available task slots</p>
       <ul id="nodes" class="list"></ul>
     </section>
 
     <section class="panel" aria-labelledby="h-feed">
-      <h2 id="h-feed">Sentinel feed</h2>
+      <h2 id="h-feed">Sentinel feed <span class="info" title="Live log of automatic safety, syntax, and test gate checks" aria-label="Live log of automatic safety, syntax, and test gate checks">ⓘ</span></h2>
+      <p class="sub">Live log of automatic safety, syntax, and test gate checks</p>
       <ul id="feed" class="list feed"></ul>
     </section>
 
     <section class="panel" aria-labelledby="h-antibodies">
-      <h2 id="h-antibodies">Antibodies</h2>
-      <p class="sub">Immune memory for failing steps — healed or quarantined.</p>
+      <h2 id="h-antibodies">Antibodies <span class="info" title="Past bugs the system caught and learned to prevent automatically" aria-label="Past bugs the system caught and learned to prevent automatically">ⓘ</span></h2>
+      <p class="sub">Past bugs the system caught and learned to prevent automatically</p>
       <ul id="antibodies" class="list"></ul>
     </section>
 
     <section class="panel" aria-labelledby="h-leases">
-      <h2 id="h-leases">Lease ownership</h2>
+      <h2 id="h-leases">Lease ownership <span class="info" title="Active file/task locks preventing two AI workers from colliding" aria-label="Active file/task locks preventing two AI workers from colliding">ⓘ</span></h2>
+      <p class="sub">Active file/task locks preventing two AI workers from colliding</p>
       <ul id="leases" class="list"></ul>
     </section>
 
     <section class="panel" aria-labelledby="h-topology">
-      <h2 id="h-topology">Live Topology</h2>
+      <h2 id="h-topology">Live Topology <span class="info" title="Hardware specs, roles, and live status of each local/LAN GPU node" aria-label="Hardware specs, roles, and live status of each local/LAN GPU node">ⓘ</span></h2>
+      <p class="sub">Hardware specs, roles, and live status of each local/LAN GPU node</p>
       <ul id="topology" class="list"></ul>
       <div id="ucb1" class="chips" title="UCB1 role→model arms"></div>
     </section>
 
     <section class="panel" aria-labelledby="h-briefing">
-      <h2 id="h-briefing">Morning Briefing</h2>
+      <h2 id="h-briefing">Morning Briefing <span class="info" title="Quick summary of overnight runs, completed milestones, and active locks" aria-label="Quick summary of overnight runs, completed milestones, and active locks">ⓘ</span></h2>
+      <p class="sub">Quick summary of overnight runs, completed milestones, and active locks</p>
       <ul id="briefing" class="list"></ul>
     </section>
 
     <section class="panel" aria-labelledby="h-policy">
-      <h2 id="h-policy">Policy &amp; Contracts</h2>
+      <h2 id="h-policy">Policy &amp; Contracts <span class="info" title="Hard safety rules (file size limits, secret redaction, no unsafe shells) enforced on every edit" aria-label="Hard safety rules (file size limits, secret redaction, no unsafe shells) enforced on every edit">ⓘ</span></h2>
+      <p class="sub">Hard safety rules (file size limits, secret redaction, no unsafe shells) enforced on every edit</p>
       <ul id="policy" class="list"></ul>
     </section>
 
     <section class="panel" aria-labelledby="h-archive">
-      <h2 id="h-archive">Architect Archive</h2>
+      <h2 id="h-archive">Architect Archive <span class="info" title="High-confidence lessons and project rules distilled from past sessions" aria-label="High-confidence lessons and project rules distilled from past sessions">ⓘ</span></h2>
+      <p class="sub">High-confidence lessons and project rules distilled from past sessions</p>
       <ul id="archive" class="list"></ul>
     </section>
 
     <section class="panel wide" aria-labelledby="h-handoff">
-      <h2 id="h-handoff">Raw Handoff Vault</h2>
-      <p class="sub">Latest redacted context handoff, staged for a fresh session.</p>
+      <h2 id="h-handoff">Raw Handoff Vault <span class="info" title="Exact prompt packet currently staged to send to your coding agent" aria-label="Exact prompt packet currently staged to send to your coding agent">ⓘ</span></h2>
+      <p class="sub">Exact prompt packet currently staged to send to your coding agent</p>
       <div id="handoff-meta" class="muted">Vault empty — nothing staged yet.</div>
       <textarea id="handoff-raw" rows="6" readonly wrap="off"
                 aria-label="Latest staged handoff (read-only)"
@@ -73,8 +80,8 @@
     </section>
 
     <section class="panel wide" aria-labelledby="h-timelapse">
-      <h2 id="h-timelapse">Time-Lapse</h2>
-      <p class="sub">Sentinel PASS frames — scrub the timeline to replay runs.</p>
+      <h2 id="h-timelapse">Time-Lapse <span class="info" title="Visual history scrubber of verified checkpoints (every green Sentinel PASS)" aria-label="Visual history scrubber of verified checkpoints (every green Sentinel PASS)">ⓘ</span></h2>
+      <p class="sub">Visual history scrubber of verified checkpoints (every green Sentinel PASS)</p>
       <input id="scrubber" type="range" min="0" max="0" step="1" value="0"
              aria-label="Time-Lapse timeline scrubber" disabled>
       <div id="frame-detail" class="detail">No PASS frames recorded yet.</div>
@@ -82,19 +89,13 @@
   </main>
 
   <aside id="drawer" class="drawer closed" aria-label="StreamSync drawer">
-    <button id="drawer-toggle" type="button" aria-expanded="false" aria-controls="drawer-body">
+    <button id="drawer-toggle" type="button" aria-expanded="false" aria-controls="drawer-body"
+            title="Optional co-watch &amp; music room while monitoring runs">
       StreamSync Studio Lounge <span class="caret">▼</span>
     </button>
     <div id="drawer-body" class="drawer-body collapsed" hidden>
+      <p class="lounge-sub">Optional co-watch &amp; music room while monitoring runs</p>
       <div id="lease-labels" class="chips" title="teammates holding leases"></div>
-      <form id="switcher" class="switcher">
-        <input id="stream-url" name="stream-url" type="url" inputmode="url"
-               placeholder="https://www.twitch.tv/videos/… or youtube.com/watch?v=…"
-               aria-label="stream URL to watch in StreamSync">
-        <button type="submit">Watch</button>
-      </form>
-      <p id="switch-error" class="error" role="alert" hidden></p>
-      <p id="stream-status" class="status-line" role="status" hidden></p>
       <iframe id="stream-frame" title="StreamSync Studio Lounge"
               sandbox="allow-scripts allow-same-origin allow-popups"
               referrerpolicy="no-referrer"

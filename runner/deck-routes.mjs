@@ -10,8 +10,9 @@
  * filesystem paths, no peer public keys or URLs.
  *
  * The StreamSync drawer iframe is hardcoded to the workers.dev origin and
- * locked down by CSP (frame-src); the multi-stream switcher only ever hands
- * allowlisted https:// stream URLs to that iframe via postMessage.
+ * locked down by CSP (frame-src). v0.6.4: the client-side URL switcher was
+ * removed — the embedded app handles playback itself; isAllowedStreamUrl()
+ * stays as server-side defense-in-depth for any stream URL it may receive.
  */
 
 import { readFileSync } from "node:fs";

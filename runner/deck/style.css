@@ -113,6 +113,14 @@ button:hover { border-color: var(--accent); }
   opacity: 0.85;
 }
 
+/* v0.6.4: ⓘ tooltip marker on card headers (title + aria-label carry the text) */
+.info {
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--accent);
+  cursor: help;
+}
+
 .list {
   list-style: none;
   margin: 0;
@@ -253,36 +261,12 @@ code, .scope {
   color: var(--ink);
 }
 
-.switcher {
-  display: flex;
-  gap: 8px;
-  align-self: start;
-}
+/* v0.6.4: switcher/status-line styles removed — lounge is a pure toggle now */
 
-.switcher input {
-  flex: 1;
-  min-width: 0;
-  background: #0e1320;
-  color: var(--ink);
-  border: 1px solid var(--panel-edge);
-  border-radius: 8px;
-  padding: 8px 10px;
-}
-
-.switcher input:focus { outline: 1px solid var(--accent); }
-
-.error {
+.lounge-sub {
   grid-column: 1 / -1;
   margin: 0;
-  color: var(--bad);
-  font-size: 12px;
-}
-
-/* v0.6.3: status line under the switcher — what the lounge is playing now */
-.status-line {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--good);
+  color: var(--muted);
   font-size: 12px;
 }
 

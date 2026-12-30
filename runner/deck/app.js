@@ -3,16 +3,13 @@
  *
  * Hydrates from GET /deck/state, then live-updates over the sanitizing SSE
  * stream at /deck/events. DOM is built strictly with createElement +
- * textContent (no HTML injection of any kind). The StreamSync drawer hands
- * allowlisted https:// stream URLs to the sandboxed iframe via postMessage —
- * the iframe src itself never changes and stays locked to workers.dev.
+ * textContent (no HTML injection of any kind). The StreamSync drawer is a
+ * pure one-click toggle: the sandboxed iframe stays hardcoded to workers.dev
+ * and handles room joins, music, Twitch/YouTube/Kick playback itself.
  */
 
 const $ = (id) => document.getElementById(id);
 
-/** Mirror of deck-routes.mjs STREAM_HOSTS (kept in sync; server re-checks). */
-const STREAM_HOSTS = ["twitch.tv", "youtube.com", "youtu.be", "kick.com"];
-const STREAMSYNC_ORIGIN = "https://streamsync-web.streamsync-app.workers.dev";
 const FEED_CAP = 50;
 
 /** Create an element with optional class + text in one shot. */
@@ -21,15 +18,6 @@ function el(tag, cls, text) {
   if (cls) node.className = cls;
   if (text != null) node.textContent = String(text);
   return node;
-}
-
-/** Allowlist check mirroring isAllowedStreamUrl() on the server. */
-function allowedStreamUrl(raw) {
-  let u;
-  try { u = new URL(String(raw || "")); } catch (err) { return false; }
-  if (u.protocol !== "https:") return false;
-  const host = u.hostname.toLowerCase();
-  return STREAM_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
 }
 
 const state = { nodeLabels: new Map(), frames: [] };
@@ -292,7 +280,7 @@ function connectStream() {
   }
 }
 
-/* ---------- drawer + stream switcher ---------- */
+/* ---------- lounge drawer (pure toggle) ---------- */
 
 /** v0.6.3: one seam keeps classes, hidden attr, caret and ARIA in sync. */
 function setDrawer(open) {
@@ -309,26 +297,10 @@ function setDrawer(open) {
 }
 
 function initDrawer() {
+  // v0.6.4: lounge is a clean one-click toggle — the embedded StreamSync app
+  // handles room joins, music and Twitch/YouTube/Kick playback natively, so
+  // no URL switcher or postMessage plumbing lives here anymore.
   $("drawer-toggle").addEventListener("click", () => setDrawer(!$("drawer").classList.contains("open")));
-  $("switcher").addEventListener("submit", (e) => { // Watch click or Enter in the field
-    e.preventDefault();
-    const errBox = $("switch-error");
-    const status = $("stream-status");
-    const url = $("stream-url").value.trim();
-    if (!allowedStreamUrl(url)) {
-      errBox.textContent = "Only https:// links on twitch.tv, youtube.com, youtu.be or kick.com are allowed.";
-      errBox.hidden = false;
-      return;
-    }
-    errBox.hidden = true;
-    setDrawer(true); // v0.6.3: watching always reveals the lounge first
-    // The iframe stays pinned to StreamSync (CSP frame-src never widens); the
-    // chosen stream is handed over via postMessage and announced in status.
-    const host = new URL(url).hostname;
-    $("stream-frame").contentWindow.postMessage({ type: "truncador:stream", url }, STREAMSYNC_ORIGIN);
-    status.textContent = `Watching ${host} in the StreamSync Studio Lounge…`;
-    status.hidden = false;
-  });
 }
 
 /* ---------- boot ---------- */

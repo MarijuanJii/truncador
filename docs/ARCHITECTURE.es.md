@@ -137,7 +137,7 @@ Un nodo en standby puede hacerse cargo de una sesión de Architect sin perder co
 
 ## 14. Señalización y recibos (v0.5.0)
 
-- **Señalización de $0**: P2P primero, Tailscale de fallback, Cloudflare Worker como último recurso — la coordinación nunca requiere infraestructura paga.
+- **Señalización de $0**: P2P primero, respaldo Tailscale privado — la coordinación nunca requiere infraestructura paga.
 - **Recibos ZK 2-de-2**: tanto el nodo emisor como el receptor producen recibos verificables por cada paso despachado; un Squad puede probar que un paso corrió sin tener que confiar en la palabra de ningún nodo individual.
 
 ## 15. Seguridad, moderación y la PWA unificada (`/deck` + `/arena`)
@@ -192,7 +192,7 @@ runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mj
                       + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
                       + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
                       + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
-                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      + cartridge-loader.mjs + v050-routes.mjs
                       + architect-memory.mjs + step-journal.mjs + v060-routes.mjs
                       + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,

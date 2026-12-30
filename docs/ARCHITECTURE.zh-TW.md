@@ -137,7 +137,7 @@ slash-command 列綁定作用中的 `sessionId`；橋接健康狀態每 5 秒輪
 
 ## 14. 訊號與憑證（v0.5.0）
 
-- **$0 訊號**：P2P 優先、Tailscale 備援、Cloudflare Worker 最後手段——協調絕不需要付費基礎設施。
+- **$0 訊號**：P2P 優先、私有 Tailscale 備援——協調絕不需要付費基礎設施。
 - **2-of-2 ZK 憑證**：sender 與 receiver 節點都為每個分派的步驟產生可驗證憑證；Squad 可以在不信任任何單一節點之話語的情況下證明某步驟執行過。
 
 ## 15. 安全、審核與統一 PWA（`/deck` + `/arena`）
@@ -192,7 +192,7 @@ runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mj
                       + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
                       + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
                       + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
-                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      + cartridge-loader.mjs + v050-routes.mjs
                       + architect-memory.mjs + step-journal.mjs
                       + v060-routes.mjs + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,

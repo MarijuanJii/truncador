@@ -259,7 +259,7 @@ GTX 1080 8GB)가 하나의 거대한 GPU인 척하지 *않으면서* 하나의 �
 
 ## 14. 시그널링 & 영수증(v0.5.0)
 
-- **$0 시그널링**: P2P 우선, Tailscale 폴백, Cloudflare Worker는 최후의 수단 —
+- **$0 시그널링**: P2P 우선, 프라이빗 Tailscale 폴백 —
   조정에는 절대 유료 인프라가 필요하지 않습니다.
 - **2-of-2 ZK 영수증**: 발신 노드와 수신 노드 모두 디스패치된 모든 단계에 대해
   검증 가능한 영수증을 생성; 스쿼드는 어떤 단일 노드의 말도 신뢰하지 않고도 단계를
@@ -329,7 +329,7 @@ Sentinel은 설계상 MVP 점수에서 제외됩니다: 심판은 경쟁하지 �
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director, grand-ledger, antibody-store, bandit-router, timelapse-ledger, popup-deck, selectors, tab-orchestrator…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg, logo-t.svg (README banner)
-runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs + architect-memory.mjs + step-journal.mjs + v060-routes.mjs + v060-pass2-routes.mjs (127.0.0.1:4815)
+runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + v050-routes.mjs + architect-memory.mjs + step-journal.mjs + v060-routes.mjs + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs, bump-version.mjs, build-chromium/firefox.mjs · tests/ 31 test files (node --test tests/)
 README.md             user guide + cheat-sheet · ARCHITECTURE.md this file · RECIPES.md hands-on rig recipes
 ```

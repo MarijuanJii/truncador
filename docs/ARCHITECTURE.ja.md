@@ -137,7 +137,7 @@ AI 引き継ぎが保存されたベースラインデフォルト(`[!STATELESS]
 
 ## 14. シグナリング & レシート(v0.5.0)
 
-- **$0 シグナリング**: P2P ファースト、Tailscale フォールバック、Cloudflare Worker が最後の手段 — 調整に有料インフラは決して必要としない。
+- **$0 シグナリング**: P2P ファースト、プライベート Tailscale フォールバック — 調整に有料インフラは決して必要としない。
 - **2-of-2 ZK レシート**: 送信ノードと受信ノードの両方が、ディスパッチされたすべてのステップについて検証可能なレシートを生成; Squad はどの単一ノードの言葉も信頼せずにステップが実行されたことを証明できる。
 
 ## 15. セキュリティ、モデレーション、統合 PWA(`/deck` + `/arena`)
@@ -185,7 +185,7 @@ AI 引き継ぎが保存されたベースラインデフォルト(`[!STATELESS]
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director, grand-ledger, antibody-store, bandit-router, timelapse-ledger, popup-deck, selectors, tab-orchestrator…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg, logo-t.svg (README banner)
-runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs + architect-memory.mjs + step-journal.mjs + v060-routes.mjs + v060-pass2-routes.mjs (127.0.0.1:4815)
+runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + v050-routes.mjs + architect-memory.mjs + step-journal.mjs + v060-routes.mjs + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs, bump-version.mjs, build-chromium/firefox.mjs · tests/ 31 test files (node --test tests/)
 README.md             user guide + cheat-sheet · ARCHITECTURE.md this file · RECIPES.md hands-on rig recipes
 ```

@@ -12,7 +12,7 @@ Zero npm dependencies — Node.js ≥ 20 and a browser are all you need.
 | **Node.js ≥ 20** | Runner, tests, builds — everything is plain `node:` built-ins | `node --version` |
 | **git** | Worktree isolation + micro-checkpoints (`runner/git-isolation.mjs`) | `git --version` |
 | **A Chromium browser** (Brave/Chrome/Edge) *or* Firefox | Loads the extension popup | — |
-| *(optional)* **[llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server`** | Local model inference on port 8081 | `llama-server --version` |
+| *(optional)* **[llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server`** | Local model inference on 8080 **or** 8081 — the runner probes both | `llama-server --version` |
 | *(optional)* **NVIDIA GPU + `nvidia-smi`** | Auto tier detection & thermal guards | `nvidia-smi` |
 
 > No GPU? No problem — Truncador degrades gracefully: the runner, deck and
@@ -55,8 +55,22 @@ npm start            # same as: node runner/truncador-runner.mjs
 
 - Listens on **http://127.0.0.1:4815** and prints `TRUNCADOR_SECRET` — keep it local.
 - The Web Cockpit deck is at **http://127.0.0.1:4815/deck**.
+- **Ctrl+C is the kill switch**: it closes `127.0.0.1:4815`, drops every remote
+  and peer connection, and leaves zero background daemons behind.
 - Optional push notifications: set `TRUNCADOR_NTFY_URL=https://ntfy.sh/your-topic`
   before starting to receive redacted milestone/permission pings on your phone.
+
+### Private-only access (Tailscale, never the public internet)
+
+`/deck` is strictly local by default. To reach it from your phone or a friend's
+machine, bind to a **private Tailscale IP** — never `0.0.0.0`:
+
+```sh
+TRUNCADOR_HOST=$(tailscale ip -4) npm start   # → http://<tailscale-ip>:4815/deck
+```
+
+The Host-header gate still rejects anything that isn't your tailnet address, and
+Ctrl+C instantly revokes all remote access. See §8 for the full security model.
 
 ### Platform notes
 
@@ -88,7 +102,9 @@ npm run tune            # prints the exact command for YOUR gpu tier
 llama-server -m <model>.gguf --ctx-size <n> --port 8081
 ```
 
-`TRUNCADOR_LLAMA_URL` overrides the default `http://127.0.0.1:8081`.
+`TRUNCADOR_LLAMA_URL` overrides the default `http://127.0.0.1:8081`. The local
+node health probe tries `http://127.0.0.1:8080/health` first and falls back to
+the configured URL, so either llama-server setup lights up `local · online`.
 
 ---
 
@@ -141,7 +157,29 @@ curl -s http://127.0.0.1:4815/health   # 401 is EXPECTED — it proves the runne
 
 ---
 
-## 8. Troubleshooting
+## 8. Private-only security model
+
+Three rules keep your rig private — they are enforced by design, not policy:
+
+1. **Instant Kill-Switch** — the runner is a foreground process. `Ctrl+C` closes
+   `127.0.0.1:4815`, terminates every remote and peer connection at once, and
+   leaves zero background daemons running. No orphaned listeners, ever.
+2. **Private-Only Access** — `/deck` binds to loopback by default and is strictly
+   local. Expose it only over a private tailnet:
+   `TRUNCADOR_HOST=$(tailscale ip -4) npm start` →
+   `http://<tailscale-ip>:4815/deck`. Never bind `0.0.0.0`; there is no public
+   federation directory, no relay, and no internet-exposed cockpit.
+3. **Trusted-Friends-Only Compute Pooling** — pool GPUs only with peers you
+   trust, over a private Tailscale/WireGuard tailnet (`npm run invite`, Ed25519
+   ZK handshake, no port forwarding). Give friends stateless inference roles —
+   `verifier`, `distiller`, `scribe` — which get zero disk and zero shell
+   access; code-execution workhorses stay strictly on your own machine.
+
+Full threat model: [SECURITY.md](SECURITY.md) · mesh design: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+---
+
+## 9. Troubleshooting
 
 - **"Runner offline — run npm start"** in the popup → the daemon isn't running;
   start it with `npm start` and refresh the popup.
@@ -151,7 +189,7 @@ curl -s http://127.0.0.1:4815/health   # 401 is EXPECTED — it proves the runne
   Any HTTP response means the runner is alive; only a connection refusal means offline.
 - **GPU not detected** → install NVIDIA drivers + `nvidia-smi`; the tuner falls
   back to CPU tier detection otherwise.
-- **llama-server unreachable** → check it's listening on 8081
+- **llama-server unreachable** → check it's listening on 8080 or 8081
   (`curl http://127.0.0.1:8081/health`), or set `TRUNCADOR_LLAMA_URL`.
 - **Windows path issues** → run everything from the repo root; the runner and
   scripts use relative paths only.

@@ -216,7 +216,7 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.3.0-dev** —— 多节点集群注册表，带 🔒 Locked / 🔄 Dynamic 角色路由与弹出式 Node Cluster 面板；rootless `--network=none` Saboteur 沙箱；Observer 视觉探针；`doctor.mjs` + `bump-version.mjs`。
 - **v0.3.1** —— 弹出页署名页脚（作者 + 开源链接）、内容脚本与弹窗中的 Alt+Shift+K 暂停/恢复切换回退，以及修复后的 ▶ Start Runner 剪贴板命令。
 - **v0.4.0** —— 硬件调优器（`tune.mjs`）、带 ZK 加入握手的好友算力邀请令牌（`invite.mjs`）、零 git 项目引导器（`POST /project/init`）、Game Dev 预设 + Scene/Meta/GC lint 门控（`gamedev-gate.mjs`），以及 Pass 2C 加固：哈希链审计日志、TOFU 节点固定、探针上限、清单 CSP 门控。
-- **v0.5.0** —— Web 驾驶舱 PWA（`/deck`，SSE 实时流 + Time-Lapse）、持久 TOFU 固定、Discord 自动闪避；2-of-2 法定人数门、渐进式云端救援、自适应 VRAM 换挡模式（`[!SHIFT_ROLE]`）、签名 Skill Cartridge、仅元数据目录与 `npm run setup`。下一步：squads——4–6 节点层级联邦、角色晋升/重平衡、条件 `[!RACE: n=2]`、带实时倒计时 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave；Shadow Architect 故障切换与 `$0` P2P 信令仍在蓝图。
+- **v0.5.0** —— Web 驾驶舱 PWA（`/deck`，SSE 实时流 + Time-Lapse）、持久 TOFU 固定、Discord 自动闪避；2-of-2 法定人数门、渐进式云端救援、自适应 VRAM 换挡模式（`[!SHIFT_ROLE]`）、签名 Skill Cartridge 与 `npm run setup`。下一步：squads——4–6 节点层级联邦、角色晋升/重平衡、条件 `[!RACE: n=2]`、带实时倒计时 ETA 的 `DRAINING_NODE` ⏸ Finish & Leave；Shadow Architect 故障切换与 `$0` P2P 信令仍在蓝图。
 - **v0.6.0** *（当前）* —— 单调能力包络、无围栏 `[!STAGE_HANDOFF]` + Raw Handoff Vault、输出守卫与 `[!API_LOCK]`、带对比式 top-2 蒸馏与签名 cartridge 导出的无界 Architect archive、崩溃恢复日志、多标签页云端路由、Selector Doctor、`/arena` 基准测试器、`/project/scan` + `/doctor/repair`、`invite --stream`。下一步：Shadow Architect 故障切换（签名 `#shadow=` 邀请）、$0 P2P 信令、2-of-2 ZK 回执。
 
 完整设计：[ARCHITECTURE.md](ARCHITECTURE.zh-CN.md) · 实战搭建：

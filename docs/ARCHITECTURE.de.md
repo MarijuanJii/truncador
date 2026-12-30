@@ -137,7 +137,7 @@ Ein Standby-Knoten kann eine Architect-Session übernehmen, ohne Kontext zu verl
 
 ## 14. Signaling & Belege (v0.5.0)
 
-- **$0-Signaling**: P2P zuerst, Tailscale-Fallback, Cloudflare Worker als letzte Instanz — Koordination erfordert niemals bezahlte Infrastruktur.
+- **$0-Signaling**: P2P zuerst, privater Tailscale-Fallback — Koordination erfordert niemals bezahlte Infrastruktur.
 - **2-of-2-ZK-Belege**: sowohl der Sender- als auch der Empfänger-Knoten erzeugen verifizierbare Belege für jeden dispatched Schritt; ein Squad kann beweisen, dass ein Schritt lief, ohne dem Wort eines einzelnen Knotens zu vertrauen.
 
 ## 15. Security, Moderation & die unified PWA (`/deck` + `/arena`)
@@ -193,7 +193,7 @@ runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mj
                       + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
                       + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
                       + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
-                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      + cartridge-loader.mjs + v050-routes.mjs
                       + architect-memory.mjs + step-journal.mjs + v060-routes.mjs
                       + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,

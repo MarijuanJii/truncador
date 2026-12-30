@@ -185,6 +185,20 @@ export async function probeNode(node, fetchImpl = globalThis.fetch, timeoutMs = 
 }
 
 /**
+ * Local-host llama-server probe with port fallback: llama.cpp's default is
+ * 8080, Truncador's documented default is 8081 (TRUNCADOR_LLAMA_URL). Try
+ * both so either setup lights the `local` node up; the winning URL sticks.
+ */
+export async function probeLocalNode(node, fetchImpl = globalThis.fetch, timeoutMs = DEFAULT_PROBE_TIMEOUT_MS) {
+  let last = null;
+  for (const url of [...new Set(["http://127.0.0.1:8080", node.url])]) {
+    last = await probeNode({ ...node, url }, fetchImpl, timeoutMs);
+    if (last.status === "online") return last; // whichever port answered becomes the node URL
+  }
+  return last;
+}
+
+/**
  * Cached nvidia-smi GPU temperature reader for the runner's own /health.
  * Lazy + non-blocking: the first call kicks off one background execFile and
  * returns null; later calls return the cached reading until ttlMs expires.
@@ -296,7 +310,8 @@ export function createNodeRegistry(opts = {}) {
     try { peers.push(...parseNodesEnv(envRaw)); } catch (err) { /* bad env — ignore, keep local */ }
     for (const peer of loadPeerNodes(nodesFile)) peers.push(peer);
     for (const peer of peers) upsert(peer);
-    const probed = await Promise.all(list().map((n) => probeNode(n, fetchImpl, probeTimeoutMs)));
+    const probed = await Promise.all(list().map((n) =>
+      n.id === LOCAL_NODE_ID ? probeLocalNode(n, fetchImpl, probeTimeoutMs) : probeNode(n, fetchImpl, probeTimeoutMs)));
     for (const rec of probed) nodes.set(rec.id, rec);
     return list();
   }

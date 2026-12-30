@@ -2,9 +2,10 @@
  * Truncador — 🔔 Notification Bay (popup-bay.js, v0.6.2)
  *
  * Zero-dependency popup module (browser global + Node export). Owns:
- *  - the always-visible topbar Bridge + Runner status pills (own lightweight
- *    unsigned /health probe — any HTTP response, even 401, proves the runner
- *    is up; only a fetch rejection means offline),
+ *  - the always-visible topbar Runner status pill (own lightweight unsigned
+ *    /health probe — any HTTP response, even 401, proves the runner is up;
+ *    only a fetch rejection means offline). The 🌉 Bridge pill belongs to
+ *    popup-bridge.js alone, so header and Deck tab can never desync,
  *  - the 🔔 bell badge with unread count, mirrored into chrome.storage.local
  *    (`truncador.bay`) so the count survives popup reloads,
  *  - the Notification Bay drawer: chronological events (milestones, permission
@@ -55,13 +56,8 @@
       rPill.className = `status-pill ${online ? "status-on" : "status-off"}`;
       rPill.title = online ? "Runner online (127.0.0.1:4815)" : "Runner offline"; // v0.6.2: any HTTP answer (incl. 401) means online
     }
-    let armed = false;
-    try { armed = Boolean(((await D.getJson(D.SETTINGS_KEY, {})).autoAi || {}).enabled); } catch (err) { armed = false; }
-    const bPill = $("bridge-pill");
-    if (bPill) {
-      bPill.textContent = armed ? "🌉 ●" : "🌉 ○";
-      bPill.className = `status-pill ${armed ? "status-on" : "status-off"}`;
-    }
+    // v0.6.2: #bridge-pill is intentionally NOT written here — popup-bridge.js owns it
+    // (health-based), so this 10s poll can never clobber the header pill back to offline.
   }
 
   // --- Bell badge + storage mirror -----------------------------------------------------------

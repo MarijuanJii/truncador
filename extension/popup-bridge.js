@@ -203,6 +203,17 @@
     }
   }
 
+  /** v0.6.2: the always-visible topbar 🌉 pill mirrors this exact health state. popup-bay.js no longer
+   * writes it, so the header pill and the Deck tab Bridge pill can never desync again. */
+  function paintTopBridgePill(ok, addr) {
+    if (typeof document === "undefined" || !document.getElementById) return; // headless: tests only
+    const p = document.getElementById("bridge-pill");
+    if (!p) return;
+    p.textContent = ok ? "🌉 ●" : "🌉 ○";
+    p.className = `status-pill ${ok ? "status-on" : "status-off"}`;
+    p.title = ok ? t("autoai.pillOn", { addr }) : t("autoai.pillOff");
+  }
+
   /** Live pills: signed GET /health → Bridge Connected + Runner Online/Off; mirrors the model to storage.
    * v0.6.2: ANY HTTP response (200 or 401) means the runner is online — a 401 only means the pasted
    * secret does not match, and the pill then points at ~/.config/truncador/runner.secret. */
@@ -212,6 +223,7 @@
     const unauthorized = answered && health.__status === 401;
     const ok = Boolean(health && health.ok), addr = runnerAddr(), model = String((health && health.model) || "");
     if (model !== lastModel) { lastModel = model; env.store.set({ [MODEL_KEY]: model }); }
+    paintTopBridgePill(ok, addr); // topbar 🌉 pill: same state the Deck pills get below
     for (const v of views) {
       v.refs.pill.textContent = ok ? t("autoai.pillOn", { addr }) : t("autoai.pillOff");
       v.refs.rPill.textContent = answered

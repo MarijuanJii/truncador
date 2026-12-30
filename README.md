@@ -167,12 +167,9 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
   runner's `TRUNCADOR_KILL` (SIGKILL to every tracked process group).
 - **🤖 Auto-AI Orchestrator** — popup bridge toggle that snapshots your latest
   Deep Save, launches a cwd-pinned session on the runner, drives it with slash
-  commands (`/new`, `/compact`, `/undo`, `/status`), and reconciles pre/post
-  state when you stop or hit **Revert & Stop Now**.
-- **Top Docked AI Override HUD** — persistent banner (never a modal) when an
-  AI handoff overrides saved baseline defaults. Snapshots your baseline,
-  protects locked axes from being overwritten, auto-reverts on completion or
-  crash-reopen, and recovers orphaned override state on next launch.
+  commands (`/new`, `/compact`, `/undo`, `/status`), and reconciles pre/post state.
+- **Top Docked AI Override HUD** — persistent banner (never a modal) when an AI
+  handoff overrides saved baselines; snapshots, protects locked axes, auto-reverts.
 
 ### Local orchestration daemon
 
@@ -188,6 +185,17 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
   through TruncadorRedactor. The same `stepId+diffSignature` failing twice
   consecutively trips **2-Turn Escalation**: the run halts with
   `ESCALATION_REQUIRED` instead of burning a third turn.
+
+### Private-only security model
+
+- **Instant Kill-Switch** — the runner is a foreground process: `Ctrl+C` closes
+  `127.0.0.1:4815`, drops every remote and peer connection, zero background daemons.
+- **Private-Only Access** — `/deck` binds loopback and is strictly local. Phone or
+  friend access only via a private tailnet: `TRUNCADOR_HOST=$(tailscale ip -4) npm start`
+  → `http://<tailscale-ip>:4815/deck`. Never `0.0.0.0`; no public directory, no relay.
+- **Trusted-Friends-Only Pooling** — pool GPUs only with trusted peers over a private
+  Tailscale/WireGuard tailnet; friends get stateless inference roles (`verifier`,
+  `distiller`, `scribe` — zero disk/shell access), code-execution workhorses stay private.
 
 ### Node cluster (v0.3.0-dev)
 
@@ -248,10 +256,9 @@ Hot-swap playbook (swap a friend's box in/out mid-session without losing role co
   CSP (no `unsafe-inline`/`unsafe-eval`, loopback `connect-src`), and required
   host permissions must be exact sites; wildcards only under
   `optional_host_permissions`. Both enforced by `npm run audit` every release.
-- **Adversarial fuzz suite** (`tests/fuzz-hardening.test.js`) — 500
-  deterministic iterations: prototype-pollution event payloads, chain-tamper ops
-  (byte flip / line delete / duplicate / reorder / garbage insert), probe-body
-  overflow, ANSI injection and TOFU key-swap sequences.
+- **Adversarial fuzz suite** (`tests/fuzz-hardening.test.js`) — 500 deterministic
+  iterations: prototype-pollution payloads, chain-tamper ops (byte flip / delete /
+  duplicate / reorder), probe overflow, ANSI injection, TOFU key-swap sequences.
 
 ### Game Dev & Community Compute Pooling (v0.4.0)
 
@@ -282,9 +289,7 @@ Hot-swap playbook (swap a friend's box in/out mid-session without losing role co
 | QA path | Sentinel gate on every step: slower, but receipts stay clean and escalation is automatic | `[!THINKING: off]` + manual `node --test tests/` once at the end |
 | Handoffs | Compact Send ≤180 tok, Deep Save schema, redaction both tiers | Raw payload preview, paste and go |
 
-The rule of thumb: **rigor pays for itself the moment a session spans two
-context windows.** Under that bar, ship fast; over it, let the Sentinel gate
-and checkpoint discipline do the remembering.
+The rule of thumb: **rigor pays for itself the moment a session spans two context windows.**
 
 ## Verify & load (copy-paste)
 
@@ -302,9 +307,6 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 npm run tune                      # tier recommendation + llama-server command (--bench to measure)
 npm run invite                    # prints a join one-liner for a friend's machine
 npm run setup                     # v0.5.0: tuner + doctor combo — one command to a ready stack
-
-# Cross-OS mesh in one line: install Tailscale on every box (Windows/macOS/Linux),
-# then `npm run invite` — peers join over the tailnet with an Ed25519 ZK handshake; no port forwarding.
 
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
@@ -327,7 +329,7 @@ npm run setup                     # v0.5.0: tuner + doctor combo — one command
   `[!LEASE]` teammate leases and the Sentinel PASS timelapse ledger.
 - **v0.5.0** — Web Cockpit PWA (`/deck`), persistent TOFU pins, Discord auto-ducking;
   2-of-2 Quorum Gate, Graduated Cloud Rescue (Local → Cloud → Human), Adaptive Shift
-  Mode (`[!SHIFT_ROLE]`), signed Skill Cartridges, metadata-only Directory, `npm run setup`.
+  Mode (`[!SHIFT_ROLE]`), signed Skill Cartridges, `npm run setup`.
 - **v0.6.0** *(current)* — Monotonic Capability Envelopes, fence-free
   `[!STAGE_HANDOFF]` + Raw Handoff Vault, output guards + `[!API_LOCK]`, unbounded
   Architect archive with contrastive top-2 distillation & signed cartridge export,

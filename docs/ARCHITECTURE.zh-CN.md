@@ -137,7 +137,7 @@ runner 一侧由 `runner/session-deck.mjs` 掌管会话：
 
 ## 14. 信令与回执（v0.5.0）
 
-- **$0 信令**：P2P 优先，Tailscale 回退，Cloudflare Worker 最后兜底——协调永远不需要付费基础设施。
+- **$0 信令**：P2P 优先，私有 Tailscale 回退——协调永远不需要付费基础设施。
 - **2-of-2 ZK 回执**：发送方与接收节点为每个分发步骤生成可验证回执；Squad 无需信任任何单个节点的一面之词即可证明某步运行过。
 
 ## 15. 安全、审核与统一 PWA（`/deck` + `/arena`）
@@ -191,7 +191,7 @@ runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mj
                       + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
                       + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
                       + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
-                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      + cartridge-loader.mjs + v050-routes.mjs
                       + architect-memory.mjs + step-journal.mjs + v060-routes.mjs
                       + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,

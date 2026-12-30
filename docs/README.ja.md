@@ -45,7 +45,7 @@ Truncador はコンテキスト窓の死を生き延びます。進行中のプ�
 - ☁️ **漸進クラウドレスキュー** — 失敗したローカルステップは Tier 1 ローカル → Tier 2 クラウド(秘匿化ペイロードのみ)→ Tier 3 人間へエスカレート; サイレントリトライなし。
 - 🔀 **適応 VRAM シフトモード**(`[!SHIFT_ROLE]`、`runner/shift-scheduler.mjs`)— VRAM 圧下でノード間を Workhorse ↔ Architect がホットスワップ; セッション台帳 0600、2,400 トークン上限、ブレーカー付き。
 - 📦 **署名付き Skill Cartridge**(`runner/cartridge-loader.mjs`)— `truncador-pack.json` は Ed25519 検証後のみ読み込み; 信頼できない指令は `fence.js` が無効化、実行可能キーは dry-reject。
-- 🗺️ **オプトインのメタデータのみディレクトリ**(`runner/directory-client.mjs`)— Ed25519 署名ハートビート(TTL 60 秒)で能力を告知; メタデータのみ、https/loopback エンドポイント専用、`TRUNCADOR_DIRECTORY_URL` なしでは無効。
+- 🗺️ **公開フェデレーション ディレクトリなし** — ノード検出は明示的にペアリングしたピア間のみ(`npm run invite`、`known-peers.json` の TOFU ピン); 公開レジストリもリレーもインターネット公開エンドポイントもない。
 - 🛠️ **`npm run setup`**(`scripts/setup.mjs`)— ハードウェア チューナー + スタック チェックを 1 コマンドで: GPU ティア検出、llama-server プラン、`/deck` URL。
 
 **Pass 1 — コックピットとボイス:**
@@ -244,7 +244,7 @@ npm run setup                     # v0.5.0: tuner + doctor combo — one command
 - **v0.3.1** — ポップアップの帰属フッター(作者 + オープンソースリンク)、content script とポップアップ両方の Alt+Shift+K 一時停止/再開トグルのフォールバック、修正された ▶ Start Runner クリップボードコマンド。
 - **v0.4.0** — ハードウェアチューナー(`tune.mjs`)、ZK 参加ハンドシェイク付きの友人招待トークン(`invite.mjs`)、git レスプロジェクト初期化(`POST /project/init`)、Game Dev プリセット + Scene/Meta/GC lint ゲート(`gamedev-gate.mjs`)、そして Pass 2C ハーデニング: ハッシュチェーン監査ログ、TOFU ノードピン、プローブ上限、マニフェスト CSP ゲート。
 - **v0.4.5** — Cross-Reality ボイス・コディレクター(`[!SAY]` / `[!ASK_VOICE]`)、👑 Grand Ledger チェックポイント マージャー、自己修復型 Antibody 免疫メモリ、UCB1 バンディット ルーター、`[!LEASE]` チームメイト リース、Sentinel PASS タイムラプス レジャー — すべてのモジュール実装・テスト済み。
-- **v0.5.0** — Pass 1: Web コックピット PWA(`/deck` ライブ SSE ストリーム + Time-Lapse)、永続 TOFU ピン、Discord 自動ダッキング。Pass 2: 2-of-2 クーラム ゲート、漸進クラウド レスキュー、適応 VRAM シフト モード(`[!SHIFT_ROLE]`)、署名付き Skill Cartridge、オプトイン メタデータのみ ディレクトリ、`npm run setup`。
+- **v0.5.0** — Pass 1: Web コックピット PWA(`/deck` ライブ SSE ストリーム + Time-Lapse)、永続 TOFU ピン、Discord 自動ダッキング。Pass 2: 2-of-2 クーラム ゲート、漸進クラウド レスキュー、適応 VRAM シフト モード(`[!SHIFT_ROLE]`)、署名付き Skill Cartridge、`npm run setup`。
 - **v0.6.0** *(現在)* — 単調な能力エンベロープ、フェンスなし `[!STAGE_HANDOFF]` + Raw Handoff Vault、出力ガード + `[!API_LOCK]`、対照的 top-2 蒸留と署名済み cartridge エクスポートを備えた無制限の Architect アーカイブ、クラッシュ再開ジャーナル、マルチタッド クラウドルーティング、Selector Doctor、`/arena` ベンチマーカー、`/project/scan` + `/doctor/repair`、`invite --stream`。次は Shadow Architect フェイルオーバー(署名付き `#shadow=` 招待)、$0 P2P シグナリング、2-of-2 ZK レシート。
 
 完全な設計: [ARCHITECTURE.md](ARCHITECTURE.ja.md) · 実践セットアップ:

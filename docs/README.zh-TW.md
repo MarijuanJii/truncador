@@ -47,7 +47,7 @@ Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新�
 - ☁️ **漸進式雲端救援** —— 失敗的本端步驟按 Tier 1 本端 → Tier 2 雲端（僅去識別化負載）→ Tier 3 人工升級，絕不靜默重試。
 - 🔀 **自適應 VRAM 換擋模式**（`[!SHIFT_ROLE]`、`runner/shift-scheduler.mjs`）—— VRAM 壓力下在節點間熱交換 Workhorse ↔ Architect，附 0600 工作階段帳本、2,400-token 上限與斷路器。
 - 📦 **簽章 Skill Cartridge**（`runner/cartridge-loader.mjs`）—— `truncador-pack.json` 僅在 Ed25519 驗證通過後載入；不可信指令被 `fence.js` 中和，可執行鍵硬性拒絕。
-- 🗺️ **可選加入的僅後設資料目錄**（`runner/directory-client.mjs`）—— Ed25519 簽章心跳（60s TTL）廣播能力；僅後設資料、僅限 https/環回端點，未設 `TRUNCADOR_DIRECTORY_URL` 即關閉。
+- 🗺️ **無公開目錄服務** —— 節點僅在明確配對的 peer 之間發現（`npm run invite`、`known-peers.json` 的 TOFU 釘選）；沒有公開 registry、relay 或網路暴露端點。
 - 🛠️ **`npm run setup`**（`scripts/setup.mjs`）—— 硬體調校器 + 堆疊體檢一條命令：GPU 档位偵測、llama-server 計劃、`/deck` URL。
 
 **Pass 1 —— 駕駛艙與語音：**
@@ -240,7 +240,7 @@ npm run setup                     # v0.5.0：tuner + doctor 組合——一條�
 - **v0.3.1** —— 彈出頁署名頁腳（作者 + 開源連結）、內容腳本與彈出視窗中的 Alt+Shift+K 暫停/恢復切換備援，以及修正後的 ▶ Start Runner 剪貼簿指令。
 - **v0.4.0** —— 硬體調校器（`tune.mjs`）、附 ZK 加入握手的好友算力邀請權杖（`invite.mjs`）、零 git 專案引導器（`POST /project/init`）、Game Dev 預設 + Scene/Meta/GC lint 閘道（`gamedev-gate.mjs`），以及 Pass 2C 加固：雜湊鏈稽核日誌、TOFU 節點釘定、探測上限、manifest CSP 閘道。
 - **v0.4.5** —— Voice Co-Director（`[!SAY]` / `[!ASK_VOICE]`）、👑 Grand Ledger 檢查點合併器、Self-Healing Antibody 免疫記憶、UCB1 bandit 路由、`[!LEASE]` 隊友租約與 Sentinel PASS timelapse 帳本。
-- **v0.5.0** —— Web 駕駛艙 PWA（`/deck`，SSE 即時串流 + Time-Lapse）、持久 TOFU 釘選、Discord 自動閃避；2-of-2 法定人數閘、漸進式雲端救援、自適應 VRAM 換擋模式（`[!SHIFT_ROLE]`）、簽章 Skill Cartridge、僅後設資料目錄與 `npm run setup`。
+- **v0.5.0** —— Web 駕駛艙 PWA（`/deck`，SSE 即時串流 + Time-Lapse）、持久 TOFU 釘選、Discord 自動閃避；2-of-2 法定人數閘、漸進式雲端救援、自適應 VRAM 換擋模式（`[!SHIFT_ROLE]`）、簽章 Skill Cartridge 與 `npm run setup`。
 - **v0.6.0** *（目前）* —— 單調能力封套、無圍欄 `[!STAGE_HANDOFF]` + Raw Handoff Vault、輸出保衛 + `[!API_LOCK]`、無上限 Architect archive 附對比式 top-2 蒸餾與簽章 cartridge 匯出、當機續跑步驟日誌、多分頁雲端路由、Selector Doctor、`/arena` 跑分器、`/project/scan` + `/doctor/repair`、`invite --stream`。下一步：Shadow Architect 故障轉移（簽章 `#shadow=` 邀請）、`$0` P2P 訊號傳遞、2-of-2 ZK 收據。
 
 完整設計：[ARCHITECTURE.md](ARCHITECTURE.zh-TW.md) · 實戰搭建：

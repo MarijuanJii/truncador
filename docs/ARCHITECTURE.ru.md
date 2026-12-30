@@ -137,7 +137,7 @@ Sentinel — чистый код Node.js/расширения — `0` VRAM, `0` 
 
 ## 14. Сигнализация и чеки (v0.5.0)
 
-- **Сигнализация за $0**: сначала P2P, fallback — Tailscale, Cloudflare Worker как последняя надежда — координация никогда не требует платной инфраструктуры.
+- **Сигнализация за $0**: сначала P2P, приватный Tailscale как fallback — координация никогда не требует платной инфраструктуры.
 - **ZK-чеки 2-of-2**: и узел-отправитель, и узел-получатель создают верифицируемые чеки на каждый диспетчеризованный шаг; Squad может доказать, что шаг выполнился, неверя доверия какому-либо одному узлу.
 
 ## 15. Безопасность, модерация и единая PWA (`/deck` + `/arena`)
@@ -192,7 +192,7 @@ runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mj
                       + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
                       + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
                       + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
-                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      + cartridge-loader.mjs + v050-routes.mjs
                       + architect-memory.mjs + step-journal.mjs + v060-routes.mjs
                       + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,

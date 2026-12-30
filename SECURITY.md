@@ -14,7 +14,7 @@ the ones behind it standing:
 | 🟢 **Zone 1 — Browser** (extension pages & content scripts) | **L1** Exact-site host allowlist + click-to-grant optional origins · **L2** Zero dynamic HTML sinks + `'self'` CSP, no inline/eval · **L3** Tiered redactor scrubs secrets *before* storage, clipboard or export |
 | 🔵 **Zone 2 — Loopback daemon** (`127.0.0.1:4815`) | **L4** Loopback bind + Host-header gate (`403 HOST_REJECTED`) · **L5** HMAC-SHA256 request signatures, ≤60s replay window, `timingSafeEqual` · **L6** Hash-chained append-only audit log (tamper-*evident*) |
 | 🟣 **Zone 3 — Fleet mesh** (LAN / Tailscale peers) | **L7** Ed25519 TOFU key pinning, persistent 0600 `known-peers.json` · **L8** 256 KB probe-body cap + ANSI stripping on peer metadata · **L9** Rootless Saboteur sandbox: `--network=none`, read-only repo, 512 MB / 1 CPU / 30s |
-| 🟠 **Zone 4 — Execution gates** (v0.5.0 → v0.6.0) | **L10** 2-of-2 Quorum Gate: destructive paths (`.truncador/`, secrets, auth) never auto-approved · **L11** Signed Skill Cartridges: Ed25519-verified, `fence.js` neutralizes untrusted directives, executable keys hard-rejected · **L12** Opt-in Directory is metadata-only, Ed25519-signed heartbeats, https/loopback endpoints only |
+| 🟠 **Zone 4 — Execution gates** (v0.5.0 → v0.6.0) | **L10** 2-of-2 Quorum Gate: destructive paths (`.truncador/`, secrets, auth) never auto-approved · **L11** Signed Skill Cartridges: Ed25519-verified, `fence.js` neutralizes untrusted directives, executable keys hard-rejected · **L12** Pairing-only node discovery: signed invites + TOFU pins; no public registry, relay or internet-exposed endpoint |
 
 Cross-cutting invariants: zero runtime npm dependencies (Node built-ins
 only), deterministic hashed releases (`SHA256SUMS.txt`), and `shell: false`
@@ -91,10 +91,9 @@ is hardened as if every request were hostile:
   packs must verify an Ed25519 signature before load; directive-bearing strings
   from untrusted packs are neutralized, and executable keys (commands, scripts)
   are hard-rejected — a cartridge can carry prompts, never code.
-- **Directory is metadata-only** (`runner/directory-client.mjs`): heartbeats
-  announce node id/capabilities only — no payloads, no paths, no keys; the
-  endpoint must be https or loopback, and the client stays off unless you set
-  `TRUNCADOR_DIRECTORY_URL`.
+- **No public federation directory.** Node discovery happens only between peers
+  you explicitly pair (`npm run invite`, TOFU pins in `known-peers.json`) —
+  there is no public registry, no relay and no internet-exposed endpoint.
 
 ## v0.4.5 addendum — voice, leases & immune memory
 
@@ -173,6 +172,29 @@ Ten automated gates enforce the hard constraints; the security-relevant ones:
   captures store redacted anti/fix pattern pairs, not raw transcripts.
 - **Crash-resume step journal** is likewise local-only (loopback daemon), so a
   mid-session crash replays without any state crossing the network.
+
+## Private-only security model (v0.6.2)
+
+Three design rules keep a Truncador rig off the public internet entirely:
+
+1. **Instant Kill-Switch.** The runner is a foreground process, never a daemon.
+   `Ctrl+C` closes `127.0.0.1:4815`, terminates every remote and peer connection
+   in one step, and leaves zero background listeners behind — there is nothing
+   to orphan and nothing left exposed after the session ends.
+2. **Private-Only Access.** The Web Cockpit (`/deck`) binds to loopback by
+   default and is strictly local. The only sanctioned remote path is a private
+   tailnet: `TRUNCADOR_HOST=$(tailscale ip -4) npm start` exposes
+   `http://<tailscale-ip>:4815/deck` — never `0.0.0.0`. The Host-header gate
+   rejects requests that aren't addressed to your own bind address, and there is
+   no public federation directory, no Cloudflare relay and no internet-exposed
+   cockpit anywhere in the stack.
+3. **Trusted-Friends-Only Compute Pooling.** GPUs may be pooled only with peers
+   you explicitly pair (`npm run invite`, Ed25519 zero-knowledge handshake,
+   TOFU-pinned keys), over a private Tailscale/WireGuard tailnet — no port
+   forwarding required. Grant friends **stateless inference roles** only:
+   `verifier`, `distiller` and `scribe` receive prompts and return results with
+   zero disk and zero shell access to your machine; code-execution workhorses
+   (the roles that run commands or touch the filesystem) stay strictly private.
 
 ## Known limitations (honest list)
 

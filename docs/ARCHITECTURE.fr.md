@@ -137,7 +137,7 @@ Un nœud en veille peut reprendre une session d'Architect sans perdre le context
 
 ## 14. Signalation & reçus (v0.5.0)
 
-- **Signalation $0** : P2P d'abord, repli Tailscale, Cloudflare Worker en dernier recours — la coordination n'exige jamais d'infrastructure payante.
+- **Signalation $0** : P2P d'abord, repli Tailscale privé — la coordination n'exige jamais d'infrastructure payante.
 - **Reçus ZK 2-of-2** : le nœud émetteur et le nœud récepteur produisent tous deux des reçus vérifiables pour chaque étape dispatchée ; un Squad peut prouver qu'une étape a tourné sans faire confiance à la parole d'un nœud unique.
 
 ## 15. Sécurité, modération & PWA unifiée (`/deck` + `/arena`)
@@ -191,7 +191,7 @@ runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mj
                       + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs
                       + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs
                       + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs
-                      + cartridge-loader.mjs + directory-client.mjs + v050-routes.mjs
+                      + cartridge-loader.mjs + v050-routes.mjs
                       + architect-memory.mjs + step-journal.mjs + v060-routes.mjs
                       + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs,

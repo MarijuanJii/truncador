@@ -45,7 +45,7 @@ Truncador는 컨텍스트 창의 죽음을 살아남습니다. 진행 중인 프
 - ☁️ **점진적 클라우드 레스큐** — 실패한 로컬 스텝은 Tier 1 로컬 → Tier 2 클라우드(마스킹된 페이로드만)→ Tier 3 인간으로 에스컬레이션; 조용한 재시도 없음.
 - 🔀 **적응형 VRAM 시프트 모드**(`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`)— VRAM 압력 하에서 노드 간 Workhorse ↔ Architect 핫스왑; 세션 원장 0600, 2,400 토큰 상한, 서킷 브레이커 포함.
 - 📦 **서명된 Skill Cartridge**(`runner/cartridge-loader.mjs`)— `truncador-pack.json`은 Ed25519 검증 후에만 로드; 신뢰할 수 없는 지시는 `fence.js`가 무력화, 실행 가능 키는 dry-reject.
-- 🗺️ **옵트인 메타데이터 전용 디렉터리**(`runner/directory-client.mjs`)— Ed25519 서명 하트비트(TTL 60초)로 능력 광고; 메타데이터만, https/루프백 엔드포인트 전용, `TRUNCADOR_DIRECTORY_URL` 없으면 비활성.
+- 🗺️ **공개 연방 디렉터리 없음** — 노드 발견은 명시적으로 페어링한 피어 간에만 발생(`npm run invite`, `known-peers.json`의 TOFU 핀); 공개 레지스트리도 릴레이도 인터넷 노출 엔드포인트도 없다.
 - 🛠️ **`npm run setup`**(`scripts/setup.mjs`)— 하드웨어 튜너 + 스택 체크를 한 명령으로: GPU 티어 감지, llama-server 플랜, `/deck` URL.
 
 **Pass 1 — 코크핏과 보이스:**
@@ -238,7 +238,7 @@ npm run setup                     # v0.5.0: tuner + doctor combo — one command
 - **v0.3.1** — 팝업 출처 푸터(작성자 + 오픈소스 링크), 콘텐츠 스크립트와 팝업 양쪽의 Alt+Shift+K 일시정지/재개 토글 폴백, 수정된 ▶ Start Runner 클립보드 명령.
 - **v0.4.0** — 하드웨어 튜너(`tune.mjs`), ZK 참가 핸드셰이크가 있는 친구 컴퓨팅 초대 토큰(`invite.mjs`), git 없는 프로젝트 이니셜라이저(`POST /project/init`), Game Dev 프리셋 + Scene/Meta/GC lint 게이트(`gamedev-gate.mjs`), Pass 2C 강화: 해시 체인 감사 로그, TOFU 노드 핀, 프로브 상한, 매니페스트 CSP 게이트.
 - **v0.4.5** — 크로스 레얼리티 보이스 코디렉터(`[!SAY]` / `[!ASK_VOICE]`), 👑 Grand Ledger 체크포인트 머ージャー, 자기 치유형 Antibody 면역 메모리, UCB1 밴딧 라우터, `[!LEASE]` 팀메이트 리스, Sentinel PASS 타임랩스 원장 — 모든 모듈 구현·테스트 완료.
-- **v0.5.0** — Pass 1: 웹 코크핏 PWA(`/deck` 라이브 SSE 스트림 + Time-Lapse), 영구 TOFU 핀, Discord 자동 덕킹. Pass 2: 2-of-2 쿼럼 게이트, 점진적 클라우드 레스큐, 적응형 VRAM 시프트 모드(`[!SHIFT_ROLE]`), 서명된 Skill Cartridge, 옵트인 메타데이터 전용 디렉터리, `npm run setup`. 다음은 스쿼드 — 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave — 여전히 청사진.
+- **v0.5.0** — Pass 1: 웹 코크핏 PWA(`/deck` 라이브 SSE 스트림 + Time-Lapse), 영구 TOFU 핀, Discord 자동 덕킹. Pass 2: 2-of-2 쿼럼 게이트, 점진적 클라우드 레스큐, 적응형 VRAM 시프트 모드(`[!SHIFT_ROLE]`), 서명된 Skill Cartridge, `npm run setup`. 다음은 스쿼드 — 계층적 4–6 노드 연방, 역할 승격/재조정, 조건부 `[!RACE: n=2]`, 실시간 카운트다운 ETA가 있는 `DRAINING_NODE` ⏸ Finish & Leave — 여전히 청사진.
 - **v0.6.0** *(현재)* — 단조적 역량 엔벨로프, 펜스 없는 `[!STAGE_HANDOFF]` + Raw Handoff Vault, 출력 가드 + `[!API_LOCK]`, 대조적 Top-2 증류와 서명된 cartridge 내보내기가 있는 무제한 Architect 아카이브, 크래시 재개 저널, 멀티탭 클라우드 라우팅, Selector Doctor, `/arena` 벤치마커, `/project/scan` + `/doctor/repair`, `invite --stream`. 다음: Shadow Architect 페일오버(서명된 `#shadow=` 초대), $0 P2P 시그널링, 2-of-2 ZK 영수증.
 
 전체 설계: [ARCHITECTURE.md](ARCHITECTURE.ko.md) · 실습 설정:

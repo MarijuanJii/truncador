@@ -45,7 +45,7 @@ Truncador переживает смерть контекстных окон. О�
 - ☁️ **Прогрессивный облачный rescure** — упавшие локальные шаги эскалируют Tier 1 local → Tier 2 cloud (только редактированные нагрузки) → Tier 3 человек, без тихих повторов.
 - 🔀 **Адаптивный режим перестроения передач VRAM** (`[!SHIFT_ROLE]`, `runner/shift-scheduler.mjs`) — hot-swap Workhorse ↔ Architect между узлами под давлением VRAM, с сессионным ledger 0600, потолком 2,400 токенов и breaker.
 - 📦 **Подписанный Skill Cartridge** (`runner/cartridge-loader.mjs`) — `truncador-pack.json` загружается только после проверки Ed25519; недоверенные инструкции нейтрализуются `fence.js`, исполняемые ключи отклоняются всухую.
-- 🗺️ **Opt-in метадата-директория** (`runner/directory-client.mjs`) — heartbeats с подписью Ed25519 (TTL 60с), анонсирующие возможности; только метаданные, endpoints https/loopback исключительно, выключена без `TRUNCADOR_DIRECTORY_URL`.
+- 🗺️ **Без публичного каталога федерации** — узлы обнаруживаются только между явно сопряжёнными пирами (`npm run invite`, TOFU-пины в `known-peers.json`); нет публичного реестра, реле и endpoints, доступных из интернета.
 - 🛠️ **`npm run setup`** (`scripts/setup.mjs`) — тюнер железа + проверка стека одной командой: определение GPU-тира, план llama-server, URL `/deck`.
 
 **Pass 1 — кок и голос:**
@@ -246,7 +246,7 @@ npm run invite                    # prints a join one-liner for a friend's machi
 - **v0.3.1** — Атрибуционный футер в попапе (автор + ссылки на open source), дублирующий переключатель паузы/возобновления Alt+Shift+K в content script и попапе, исправленная буферная команда ▶ Start Runner.
 - **v0.4.0** — Аппаратный тюнер (`tune.mjs`), дружеские токены приглашений к совместным вычислениям с ZK-хендшейком входа (`invite.mjs`), инициализатор проектов без git (`POST /project/init`), пресет Game Dev + lint-гейт Scene/Meta/GC (`gamedev-gate.mjs`) и hardening Pass 2C: хеш-цепочный аудит-лог, TOFU-закрепление узлов, лимиты зондов, CSP-гейты манифеста.
 - **v0.4.5** — Cross-Reality голосовой ко-режиссёр (`[!SAY:]` / `[!ASK_VOICE:]`), 👑 Grand Ledger, самовосстанавливающаяся иммунная память Antibody, UCB1-бандит-роутер, аренды владения файлами (`[!LEASE]`) и ledger Time-Lapse — все модули реализованы и протестированы.
-- **v0.5.0** — PWA веб-кок (`/deck`, живые SSE-стримы + Time-Lapse), постоянные TOFU-пины, авто-дакинг Discord; гейт кворума 2-of-2, прогрессивный облачный rescure, адаптивный режим перестроения передач VRAM (`[!SHIFT_ROLE]`), подписанные Skill Cartridges, метадата-директория и `npm run setup`.
+- **v0.5.0** — PWA веб-кок (`/deck`, живые SSE-стримы + Time-Lapse), постоянные TOFU-пины, авто-дакинг Discord; гейт кворума 2-of-2, прогрессивный облачный rescure, адаптивный режим перестроения передач VRAM (`[!SHIFT_ROLE]`), подписанные Skill Cartridges и `npm run setup`.
 - **v0.6.0** *(текущая)* — Монотонные огибающие возможностей, `[!STAGE_HANDOFF]` без fence + Raw Handoff Vault, выходные гейты + `[!API_LOCK]`, неограниченный архив Architect с контрастивной дистилляцией top-2 и экспортом подписанных cartridge, журнал crash-resume, мульти-вкладочная облачная маршрутизация, Selector Doctor, бенчмаркер `/arena`, `/project/scan` + `/doctor/repair`, `invite --stream`. Далее: failover Shadow Architect (подписанные инвайты `#shadow=`), P2P-сигнализация за $0, ZK-квитанции 2-of-2.
 
 Полный дизайн: [ARCHITECTURE.md](ARCHITECTURE.ru.md) · Практические сборки:

@@ -2,7 +2,7 @@
 
 # Truncador — Arquitetura
 
-**v0.6.0** referência de design. Cada componente abaixo obedece às duas restrições duras deste codebase: **≤350 LOC por arquivo** (imposto por `scripts/audit.mjs`) e **zero dependências npm em runtime** (somente built-ins do Node + Web APIs do navegador). As seções de roadmap são blueprints prospectivos; a v0.6.0 (Passes 1–2) está totalmente implementada e testada em `tests/`.
+**v0.6.2** referência de design. Cada componente abaixo obedece às duas restrições duras deste codebase: **≤350 LOC por arquivo** (imposto por `scripts/audit.mjs`) e **zero dependências npm em runtime** (somente built-ins do Node + Web APIs do navegador). As seções de roadmap são blueprints prospectivos; a v0.6.0 (Passes 1–2) está totalmente implementada e testada em `tests/`.
 
 ## 1. A stack autônoma de 6 papéis
 

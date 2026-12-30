@@ -1,6 +1,6 @@
 > 🌐 [English](../SECURITY.md) · [README](README.de.md)
 
-# Truncador — Security-Modell (v0.6.0)
+# Truncador — Security-Modell (v0.6.2)
 
 Truncador ist eine local-first, dependencies-freie Browser-Extension für AI-Kontext-Kompression, plus ein optionaler lokaler Runner-Daemon und ein Multi-Knoten-Cluster. Dieses Dokument ist die audit-fähige Zusammenfassung ihrer Security-Haltung.
 

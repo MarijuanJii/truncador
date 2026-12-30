@@ -1,6 +1,6 @@
 > 🌐 [English](../SECURITY.md) · [README](README.zh-CN.md)
 
-# Truncador — 安全模型（v0.6.0）
+# Truncador — 安全模型（v0.6.2）
 
 Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下文压缩，另附一个可选的本地 runner 守护进程与多节点集群。本文是其安全态势的审计就绪摘要。
 

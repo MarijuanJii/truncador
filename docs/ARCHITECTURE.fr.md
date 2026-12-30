@@ -2,7 +2,7 @@
 
 # Truncador — Architecture
 
-Référence de conception **v0.6.0**. Chaque composant ci-dessous respecte les deux contraintes dures de cette base de code : **≤350 LOC par fichier** (appliqué par `scripts/audit.mjs`) et **zéro dépendance npm à l'exécution** (modules intégrés de Node + Web APIs du navigateur uniquement). Les sections de feuille de route sont des plans prospectifs ; le cœur v0.6.0 (passes 1–2) est entièrement implémenté et testé dans `tests/`.
+Référence de conception **v0.6.2**. Chaque composant ci-dessous respecte les deux contraintes dures de cette base de code : **≤350 LOC par fichier** (appliqué par `scripts/audit.mjs`) et **zéro dépendance npm à l'exécution** (modules intégrés de Node + Web APIs du navigateur uniquement). Les sections de feuille de route sont des plans prospectifs ; le cœur v0.6.0 (passes 1–2) est entièrement implémenté et testé dans `tests/`.
 
 ## 1. La pile autonome à 6 rôles
 

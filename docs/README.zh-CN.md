@@ -1,12 +1,14 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![从 Chrome 网上应用店安装](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![从 Chrome 网上应用店安装](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.2-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
   <img src="../extension/icons/bracket-slice.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
-# Truncador — 确定性多 AI 执行引擎与上下文压缩器
+# Truncador — 确定性多 AI Agent Harness 与上下文压缩器
+
+**v0.6.2：** `/deck` 驾驶舱全面 i18n 支持 10 种语言、🔔 Notification Bay、Bridge 与 Runner 头部标签——基于 v0.6.0 核心。
 
 **v0.6.0** —— 面向长时间 AI 编程会话的本地优先上下文压缩、密钥脱敏与 QA 门控——现已加入**对比式 Top-2 突破记忆**、Ed25519 签名 cartridge 导出、崩溃恢复步骤日志、多标签页云端路由、Selector Doctor 与 `/arena` 基准测试器。运行时零 npm 依赖：runner 只用 Node 内置模块，扩展只用浏览器 Web API，别无其他。
 

@@ -1,12 +1,14 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![Installer depuis le Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Installer depuis le Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.2-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
   <img src="../extension/icons/bracket-slice.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
-# Truncador — Moteur d'exécution multi-IA déterministe & compresseur de contexte
+# Truncador — Harnais d'agents IA déterministe & compresseur de contexte
+
+**v0.6.2 :** cockpit `/deck` entièrement i18n en 10 langues, Notification Bay et pastilles Bridge & Runner — sur la base du noyau v0.6.0.
 
 **v0.6.0** — compression de contexte local-first, redaction des secrets et gating QA pour les longues sessions de codage IA — désormais avec la **mémoire contrastive top-2**, l'export de cartridge signé Ed25519, un journal d'étapes crash-resume, le routage cloud multi-onglets, le Selector Doctor et le benchmarker `/arena`. Zéro dépendance npm à l'exécution : les modules intégrés de Node dans le runner, les Web APIs du navigateur dans l'extension, rien d'autre.
 

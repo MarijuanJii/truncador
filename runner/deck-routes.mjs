@@ -29,6 +29,11 @@ import { sharedHandoffVault } from "./handoff-vault.mjs"; // same RAM vault the 
 
 const DECK_DIR = join(dirname(fileURLToPath(import.meta.url)), "deck");
 
+/** v0.6.2 /deck i18n: extension locale bundles, gated by a strict 10-locale allowlist. */
+const DECK_LOCALES_DIR = join(DECK_DIR, "..", "..", "extension", "locales");
+const DECK_LOCALE_LANGS = new Set(["en", "zh-CN", "zh-TW", "es", "ru", "ja", "ko", "de", "fr", "pt-BR"]);
+const LOCALE_ROUTE_RE = /^\/deck\/locales\/([\w-]{2,10})\.json$/;
+
 /** The one origin the sandboxed StreamSync drawer iframe may load. */
 export const STREAMSYNC_URL = "https://streamsync-web.streamsync-app.workers.dev/";
 const STREAMSYNC_ORIGIN = "https://streamsync-web.streamsync-app.workers.dev";
@@ -49,6 +54,7 @@ export function isAllowedStreamUrl(raw) {
 const ASSET_TABLE = [
   ["/deck", "index.html", "text/html; charset=utf-8"],
   ["/deck/app.js", "app.js", "text/javascript; charset=utf-8"],
+  ["/deck/i18n.js", "i18n.js", "text/javascript; charset=utf-8"], // v0.6.2: deck cockpit i18n module
   ["/deck/style.css", "style.css", "text/css; charset=utf-8"],
   ["/deck/icon.svg", "icon.svg", "image/svg+xml"],
   ["/manifest.webmanifest", "manifest.webmanifest", "application/manifest+json"],
@@ -172,6 +178,14 @@ export function createDeckRoutes(deps = {}) {
     res.end(req.method === "HEAD" ? undefined : body);
   }
 
+  /** v0.6.2 /deck i18n: serve one allowlisted extension locale bundle as JSON. */
+  function serveLocale(req, res, lang) {
+    let body;
+    try { body = readFileSync(join(DECK_LOCALES_DIR, `${lang}.json`)); } catch (err) { return sendJson(res, 500, { error: "LOCALE_MISSING" }); }
+    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    res.end(req.method === "HEAD" ? undefined : body);
+  }
+
   function openStream(req, res) {
     req.setTimeout(0); // long-lived stream exempt from the slowloris idle cap, like /events
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
@@ -242,14 +256,17 @@ export function createDeckRoutes(deps = {}) {
   return async function deckRoutes(req, res, pathname) {
     const asset = ASSET_TABLE.find(([p]) => p === pathname);
     const jsonRoute = DECK_JSON_ROUTES.has(pathname);
+    const locale = LOCALE_ROUTE_RE.exec(pathname);
+    const localeOk = !!(locale && DECK_LOCALE_LANGS.has(locale[1])); // allowlist hit → safe filename
     if (deps.bay && req.method === "POST" && (pathname === "/deck/bay" || pathname === "/deck/bay/done")) return bayRoute(req, res, pathname);
-    if (!asset && !jsonRoute && pathname !== "/deck/events") return false;
+    if (!asset && !jsonRoute && pathname !== "/deck/events" && !localeOk) return false;
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD", "content-type": "application/json" });
       res.end(JSON.stringify({ error: "METHOD_NOT_ALLOWED" }));
       return true;
     }
     if (asset) { serveAsset(req, res, asset); return true; } // explicit true: the writers return undefined
+    if (localeOk) { serveLocale(req, res, locale[1]); return true; }
     if (pathname === "/deck/state") { const full = snapshot(); sendJson(res, 200, deckSigned(req, pathname) ? full : scrubSnapshot(full)); return true; } // v0.6.2 Vector A: unsigned → scrubbed
     if (pathname === "/deck/topology") { sendJson(res, 200, topologySnapshot()); return true; }
     if (pathname === "/deck/briefing") { sendJson(res, 200, briefingSnapshot()); return true; }

@@ -2,7 +2,7 @@
 
 # Truncador — Architektur
 
-**v0.6.0** Designreferenz. Jede Komponente unten gehorcht den zwei harten Constraints dieses Codebase: **≤350 LOC pro Datei** (erzwungen durch `scripts/audit.mjs`) und **null npm-Laufzeitabhängigkeiten** (nur Node-Built-ins + Browser-Web-APIs). Roadmap-Abschnitte sind vorwärtsgerichtete Blueprints; der v0.6.0-Kern (Passes 1–2) ist vollständig implementiert und in `tests/` getestet.
+**v0.6.2** Designreferenz. Jede Komponente unten gehorcht den zwei harten Constraints dieses Codebase: **≤350 LOC pro Datei** (erzwungen durch `scripts/audit.mjs`) und **null npm-Laufzeitabhängigkeiten** (nur Node-Built-ins + Browser-Web-APIs). Roadmap-Abschnitte sind vorwärtsgerichtete Blueprints; der v0.6.0-Kern (Passes 1–2) ist vollständig implementiert und in `tests/` getestet.
 
 ## 1. Der 6-Rollen-autonome Stack
 

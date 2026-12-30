@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Truncador",
   "version": "0.6.2",
-  "description": "Deterministic multi-AI execution engine & context compressor with secret redaction and local /deck.",
+  "description": "Deterministic multi-AI agent harness & context compressor: secret redaction, Sentinel QA gating, /deck cockpit PWA, zero deps.",
   "permissions": [
     "activeTab",
     "storage",

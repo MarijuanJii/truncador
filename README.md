@@ -238,7 +238,7 @@ Hot-swap playbook (swap a friend's box in/out mid-session without losing role co
   `audit.jsonl` line carries `{ chain: { prev, mac } }`; editing, deleting,
   duplicating or reordering any line breaks the chain and `npm run audit:logs`
   reports the first broken file + line. Keyed by a dedicated stable 0600 key
-  (not the per-boot runner secret); tail truncation is detectable against an
+  (not the runner secret); tail truncation is detectable against an
   externally recorded head mac. Full semantics + limitations: [SECURITY.md](SECURITY.md).
 - **Node registry hardening** — peer probe bodies stream through a hard 256 KB
   cap (`readCappedJson`); ANSI escape payloads in peer-supplied id/url/label/gpu

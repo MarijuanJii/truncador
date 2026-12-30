@@ -336,13 +336,13 @@ export function createRunner(opts = {}) {
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   let boot = null;
-  try { boot = resolveBootSecret(); } catch (err) { console.warn(`could not rotate secret: ${err.message}`); }
+  try { boot = resolveBootSecret(undefined, { rotate: process.argv.includes("--rotate-secret") }); } catch (err) { console.warn(`could not load runner secret: ${err.message}`); }
   const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT), ntfyUrl: process.env.TRUNCADOR_NTFY_URL || "", gpuTempReader: createGpuTempReader(),
-    secret: boot ? boot.secret : undefined, // v0.4.0 Pass 2A: rotated per-boot unless env-pinned
+    secret: boot ? boot.secret : undefined, // v0.6.2: persisted 0600 secret reused across boots unless env-pinned or --rotate-secret
     nodeRegistry: { pinsFile: KNOWN_PEERS_FILE_DEFAULT } }); // v0.5.0: TOFU pins survive restarts (env can override)
   await runner.listen();
   console.log(`truncador-runner v${RUNNER_VERSION} listening on http://${DEFAULT_HOST}:${runner.port}`);
-  console.log(boot ? (boot.rotated ? "rotated a fresh 0600 runner secret" : "using TRUNCADOR_SECRET from env") : "secret not persisted");
+  console.log(boot ? (boot.rotated ? "rotated a fresh 0600 runner secret" : boot.reused ? "loaded existing 0600 runner secret" : "using TRUNCADOR_SECRET from env") : "secret not persisted");
   const fleet = await runner.nodes.probePeers(); // v0.3.0: probe local + peers once at boot
   for (const n of fleet) console.log(`node ${n.id} [${n.status}] roles=${n.roles.join(",") || "-"} slots=${n.slotsIdle}/${n.slotsTotal}`);
   for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await runner.shutdown(); process.exit(0); });

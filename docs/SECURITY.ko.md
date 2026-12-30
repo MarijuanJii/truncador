@@ -37,12 +37,12 @@ Truncador는 AI 컨텍스트 압축을 위한 로컬 우선·의존성 제로 �
 | 위협 | 완화 |
 | --- | --- |
 | 데몬에 대한 LAN / 드라이브바이 접근 | 기본적으로 루프백 바인딩 + Host 헤더 허용 목록 게이트 — 그 외에는 모두 `403 HOST_REJECTED`(감사 기록됨). Slowloris식 정체 요청은 유휴 시간 상한에서 죽습니다. |
-| 서명되지 않거나 리플레이된 요청 | 모든 비-GET 라우트는 `X-Truncador-Sig`를 요구합니다: 타임스탬프 + 메서드 + 경로 + 본문에 대한 HMAC-SHA256으로, **부팅별** 임시 시크릿(초대 핸드셰이크로 아웃오브밴드 배포)으로 키를 씁니다. ≤60초 창 밖의 타임스탬프는 거부됩니다; 비교는 `timingSafeEqual`. 실패는 `401 BAD_SIGNATURE`를 반환하고 감사에 기록됩니다. |
+| 서명되지 않거나 리플레이된 요청 | 모든 비-GET 라우트는 `X-Truncador-Sig`를 요구합니다: 타임스탬프 + 메서드 + 경로 + 본문에 대한 HMAC-SHA256으로, 영구 0600 시크릿(`~/.config/truncador/runner.secret`, `--rotate-secret`로만 갱신; 초대 핸드셰이크로 아웃오브밴드 배포)으로 키를 씁니다. ≤60초 창 밖의 타임스탬프는 거부됩니다; 비교는 `timingSafeEqual`. 실패는 `401 BAD_SIGNATURE`를 반환하고 감사에 기록됩니다. |
 | 위조 / 초과 크기 피어 프로브 응답 | `node-registry.mjs`는 프로브 본문을 하드 256 KB 캡(`MAX_PROBE_BODY_BYTES`)의 `readCappedJson`으로 스트림 처리합니다 — 무한정하거나 적대적인 JSON 본문은 메모리를 소진하는 대신 프로브를 중단시킵니다(노드는 온라인 상태를 유지하며 우아하게 저하). |
 | 노드 메타데이터를 통한 터미널 탈출 주입 | 피어가 제공한 `id`, `url`, `label`, `gpu` 문자열은 정규화 전에 `stripAnsi()`(CSI/OSC/고립 ESC 제거, 고정점)를 통과하므로 ANSI 페이로드가 `/nodes` 출력이나 터미널 로그에 다시 나타날 수 없습니다. |
 | 노드 정체성 교체(MITM 재등록) | Ed25519 **TOFU 키 핀**: 어떤 id에 대해 처음 본 `publicKey`(88자리 16진수 = SPKI DER)가 고정됩니다; 이후 다른 키로 upsert하면 예외가 발생하고 `POST /nodes`에서 `400`으로 표출됩니다. v0.5.0부터 핀은 `~/.config/truncador/known-peers.json`(0600, `TRUNCADOR_KNOWN_PEERS_PATH`로 재정의 가능)에 영구화되어 재시작이 키 교환을 씻어내지 않는다; 제거는 ops 작업(`invite.mjs --unpin <nodeId>`, 아웃오브밴드 지문 검증 후)— 설계상 **HTTP unpin 경로 없음**. |
 | 감사 로그 변조(편집 / 삭제 / 복제 / 재배열) | 모든 감사 줄은 HMAC 해시 체인으로 연결됩니다: `{ chain: { prev, mac } }`, 여기서 `mac = HMAC-SHA256(auditKey, prev + "." + body)`(`runner/audit-chain.mjs`). 검증은 로테이션 한 세대를 따라가며 첫 손상 줄을 보고합니다. 아래 한계 참조 — 이는 변조 방지 değil 변조 *증거*입니다. |
-| 키 파일 혼동 | 체인 키는 전용 안정 시크릿입니다(기본 `runner/audit/audit.key`, 모드 0600, gitignore됨; `TRUNCADOR_AUDIT_KEY` 환경 변수가 우선) — 매 부팅마다 회전하는 러너 시크릿이 **아니라** 의도적으로 그런 것입니다.그런 키는 체인의 닻이 될 수 없습니다. 손상된 기존 키 파일은 조용히 새 체인을 시작하는 대신 실패-닫힘(fail-closed)으로 동작합니다. |
+| 키 파일 혼동 | 체인 키는 전용 안정 시크릿입니다(기본 `runner/audit/audit.key`, 모드 0600, gitignore됨; `TRUNCADOR_AUDIT_KEY` 환경 변수가 우선) — `--rotate-secret`로 회전할 수 있는 러너 시크릿이 **아니라** 의도적으로 그런 것입니다.그런 키는 체인의 닻이 될 수 없습니다. 손상된 기존 키 파일은 조용히 새 체인을 시작하는 대신 실패-닫힘(fail-closed)으로 동작합니다. |
 
 ### 감사 체인 시맨틱(무엇을 증명하는지 정밀하게)
 

@@ -193,7 +193,7 @@
   "autoai.cwdPlaceholder": "例: /workspace/my-app/projects/myapp",
   "autoai.launch": "🚀 OpenCode セッションを開始",
   "autoai.urlPlaceholder": "http://127.0.0.1:4815",
-  "autoai.secretPlaceholder": "HMAC シークレット（ランナーと共有）",
+  "autoai.secretPlaceholder": "Runner シークレット（~/.config/truncador/runner.secret より）",
   "autoai.armed": "待機中 — アーキテクトが範囲を定めたタスクを送り出し、それぞれ Sentinel で検証します。",
   "autoai.stopped": "Auto-AI を停止しました。",
   "autoai.rolledBack": "元に戻して停止しました — 実行前のチェックポイントへ正常にロールバックしました。",

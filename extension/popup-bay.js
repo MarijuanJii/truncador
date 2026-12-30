@@ -53,6 +53,7 @@
     if (rPill) {
       rPill.textContent = online ? "🛰️ ●" : "🛰️ ○";
       rPill.className = `status-pill ${online ? "status-on" : "status-off"}`;
+      rPill.title = online ? "Runner online (127.0.0.1:4815)" : "Runner offline"; // v0.6.2: any HTTP answer (incl. 401) means online
     }
     let armed = false;
     try { armed = Boolean(((await D.getJson(D.SETTINGS_KEY, {})).autoAi || {}).enabled); } catch (err) { armed = false; }

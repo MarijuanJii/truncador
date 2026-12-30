@@ -35,12 +35,12 @@ Truncador 是一个本地优先、零依赖的浏览器扩展，用于 AI 上下
 | 威胁 | 缓解措施 |
 | --- | --- |
 | 局域网/路过式访问守护进程 | 默认回环绑定，外加 Host 头白名单门——其他一律 `403 HOST_REJECTED`（记入审计）。Slowloris 式的停滞请求会被空闲超时上限处死。 |
-| 未签名或被重放的请求 | 每个非 GET 路由都要求 `X-Truncador-Sig`：对时间戳 + 方法 + 路径 + 体的 HMAC-SHA256，密钥为**每次启动**生成的临时密钥，经带外渠道分发（邀请握手）。超出 ≤60s 窗口的时间戳被拒绝；比较用 `timingSafeEqual`。失败返回 `401 BAD_SIGNATURE` 并记入审计。 |
+| 未签名或被重放的请求 | 每个非 GET 路由都要求 `X-Truncador-Sig`：对时间戳 + 方法 + 路径 + 体的 HMAC-SHA256，密钥为持久 0600 密钥（`~/.config/truncador/runner.secret`，仅通过 `--rotate-secret` 刷新），经带外渠道分发（邀请握手）。超出 ≤60s 窗口的时间戳被拒绝；比较用 `timingSafeEqual`。失败返回 `401 BAD_SIGNATURE` 并记入审计。 |
 | 伪造/超大的对端探测响应 | `node-registry.mjs` 经 `readCappedJson` 流式读取探测体，硬上限 256 KB（`MAX_PROBE_BODY_BYTES`）——无界或恶意的 JSON 体会中止该次探测（节点优雅降级、保持在线），而不是耗尽内存。 |
 | 经节点元数据注入终端逃逸 | 对端提供的 `id`、`url`、`label`、`gpu` 字符串在规范化之前先过 `stripAnsi()`（CSI/OSC/孤立 ESC 清除，定点迭代），因此 ANSI 负载永远不会在 `/nodes` 输出或终端日志中重新现身。 |
 | 节点身份交换（MITM 重注册） | Ed25519 **TOFU 密钥固定**：某个 id 首次出现的 `publicKey`（88 个十六进制字符 = SPKI DER）被固定；之后用不同密钥的 upsert 会抛错并在 `POST /nodes` 上表现为 `400`。自 v0.5.0 起固定持久化到 `~/.config/truncador/known-peers.json`（0600，路径可用 `TRUNCADOR_KNOWN_PEERS_PATH` 覆盖），重启无法洗白密钥交换；移除仅是运维动作（带外核验指纹后 `invite.mjs --unpin <nodeId>`）——刻意**没有 HTTP unpin 路由**。 |
 | 审计日志篡改（编辑/删除/重复/重排） | 每条审计行都经 HMAC 哈希链：`{ chain: { prev, mac } }`，其中 `mac = HMAC-SHA256(auditKey, prev + "." + body)`（`runner/audit-chain.mjs`）。校验追溯一个轮转代际并报告第一条断掉的行。见下文局限——这是篡改*证据*，不是预防。 |
-| 密钥文件混淆 | 链密钥是专用的稳定密钥（默认 `runner/audit/audit.key`，权限 0600，已 gitignore；`TRUNCADOR_AUDIT_KEY` 环境变量优先）——刻意**不**用每次启动的 runner 密钥，后者会轮换、无法锚定链。已损坏的现有密钥文件会 fail closed，而不是静默另起一条链。 |
+| 密钥文件混淆 | 链密钥是专用的稳定密钥（默认 `runner/audit/audit.key`，权限 0600，已 gitignore；`TRUNCADOR_AUDIT_KEY` 环境变量优先）——刻意**不**用 runner 密钥，后者可轮换（`--rotate-secret`）、无法锚定链。已损坏的现有密钥文件会 fail closed，而不是静默另起一条链。 |
 
 ### 审计链语义（精确说明它能证明什么）
 

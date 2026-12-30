@@ -37,6 +37,8 @@
  *      across all ten locale bundles) stays within the Chrome Web Store's 132-char cap.
  *  12. Privacy: no personal /home/ paths in shipped extension files (locales, JS,
  *      HTML, CSS); test fixtures legitimately keep them and stay out of scope.
+ *  13. Deck i18n: every data-i18n* key in runner/deck/index.html resolves to a
+ *      non-empty value in all ten locale bundles (flat or nested key shapes).
  * Exits non-zero on any violation.
  */
 
@@ -293,6 +295,24 @@ for (const file of walk(EXT).filter((f) => /\.(js|json|html|css)$/.test(f))) {
 }
 if (!privacyViolations) ok("no /home/ personal paths in extension locales, JS, HTML or CSS");
 
+// --- 13. /deck cockpit i18n: every data-i18n* key resolves across all locales ---------
+const deckHtml = readFileSync(join(ROOT, "runner", "deck", "index.html"), "utf8");
+const deckKeys = new Set();
+for (const m of deckHtml.matchAll(/data-i18n(?:-title|-aria|-placeholder)?="([^"]+)"/g)) deckKeys.add(m[1]);
+if (!deckKeys.size) fail("runner/deck/index.html declares no data-i18n* keys");
+let deckViolations = 0;
+for (const k of [...deckKeys].sort()) {
+  for (const lang of LANGS) {
+    const bundle = bundles.get(lang);
+    const v = k in bundle ? bundle[k] : at(bundle, k); // flat dotted keys or nested objects
+    if (typeof v !== "string" || !v.trim()) {
+      deckViolations++;
+      fail(`deck i18n: key "${k}" missing or empty in ${lang}.json`);
+    }
+  }
+}
+if (!deckViolations) ok(`/deck cockpit: ${deckKeys.size} data-i18n* keys resolve in all ${LANGS.length} locales`);
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks, store-description cap, privacy paths.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks, store-description cap, privacy paths, deck i18n coverage.");

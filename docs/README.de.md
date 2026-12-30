@@ -1,12 +1,14 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![Im Chrome Web Store installieren](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Im Chrome Web Store installieren](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.2-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
   <img src="../extension/icons/bracket-slice.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
-# Truncador — Deterministische Multi-KI-Ausführungs-Engine & Kontext-Kompressor
+# Truncador — Deterministische Multi-KI-Agent-Harness & Kontext-Kompressor
+
+**v0.6.2:** `/deck`-Cockpit vollständig i18n in 10 Sprachen, 🔔 Notification Bay, Bridge-&-Runner-Pills — auf dem bewährten v0.6.0-Kern.
 
 **v0.6.0** — lokale-first Kontextkompression, Secret-Redaction und QA-Gating für lange KI-Coding-Sessions — jetzt mit kontrastivem Top-2-Durchbruchs-Gedächtnis, Ed25519-signiertem Cartridge-Export, Crash-Resume-Schritt-Journal, Multi-Tab-Cloud-Routing, dem Selector Doctor und dem `/arena`-Benchmarker. Null npm-Laufzeitabhängigkeiten: Node-Built-ins im Runner, Browser-Web-APIs in der Extension, sonst nichts.
 

@@ -8,6 +8,8 @@
  * and handles room joins, music, Twitch/YouTube/Kick playback itself.
  */
 
+import { initI18n, t } from "./i18n.js";
+
 const $ = (id) => document.getElementById(id);
 
 const FEED_CAP = 50;
@@ -103,7 +105,7 @@ function renderLeases(data) {
     chips.append(el("span", "chip", `${nodeLabel(l.nodeId)} · ${l.scope || "lease"}`));
   }
   if (!list.children.length) {
-    list.append(el("li", "muted", "No active leases."));
+    list.append(el("li", "muted", t("deck.noLeases")));
     chips.append(el("span", "chip muted", "no teammates on the board"));
   }
 }
@@ -121,7 +123,7 @@ function renderFrame() {
   const box = $("frame-detail");
   box.textContent = "";
   const f = state.frames[Number($("scrubber").value)];
-  if (!f) { box.append(el("span", "muted", "No PASS frames recorded yet.")); return; }
+  if (!f) { box.append(el("span", "muted", t("deck.noFrames"))); return; }
   box.append(
     el("strong", null, f.stepId || "?"),
     el("span", "muted", f.at ? new Date(f.at).toLocaleString() : ""),
@@ -205,7 +207,7 @@ function renderHandoff(data) {
   const h = data && data.handoff;
   if (!h) {
     box.value = "";
-    meta.textContent = "Vault empty — nothing staged yet.";
+    meta.textContent = t("deck.vaultEmpty");
     return;
   }
   box.value = String(h.text == null ? "" : h.text); // server already redacted + stripped control chars
@@ -221,7 +223,7 @@ function initHandoffCopy() {
     } catch (err) {
       btn.textContent = "Copy failed";
     }
-    setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+    setTimeout(() => { btn.textContent = t("deck.copy"); }, 1200);
   });
 }
 
@@ -250,7 +252,7 @@ async function hydrate() {
     renderLeases(s.leases);
     setFrames(s.timelapse && s.timelapse.entries);
   } catch (err) {
-    $("version").textContent = "offline";
+    $("version").textContent = t("deck.offline");
   }
   await Promise.all([
     loadCard("/deck/topology", renderTopology), loadCard("/deck/briefing", renderBriefing),
@@ -309,5 +311,6 @@ $("refresh").addEventListener("click", hydrate);
 $("scrubber").addEventListener("input", renderFrame);
 initDrawer();
 initHandoffCopy();
+try { await initI18n(); } catch { /* locale fetch failed — static English markup stays */ }
 hydrate();
 connectStream();

@@ -2,7 +2,7 @@
 
 # Truncador — Arquitectura
 
-Referencia de diseño **v0.6.0**. Cada componente abajo obedece las dos restricciones duras de este codebase: **≤350 LOC por archivo** (exigido por `scripts/audit.mjs`) y **cero dependencias npm en tiempo de ejecución** (solo módulos nativos de Node + Web APIs del navegador). Las secciones del roadmap son planos con miras al futuro; el núcleo v0.6.0 está completamente implementado y probado en `tests/`.
+Referencia de diseño **v0.6.2**. Cada componente abajo obedece las dos restricciones duras de este codebase: **≤350 LOC por archivo** (exigido por `scripts/audit.mjs`) y **cero dependencias npm en tiempo de ejecución** (solo módulos nativos de Node + Web APIs del navegador). Las secciones del roadmap son planos con miras al futuro; el núcleo v0.6.0 está completamente implementado y probado en `tests/`.
 
 ## 1. La pila autónoma de 6 roles
 

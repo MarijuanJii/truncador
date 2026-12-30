@@ -1,6 +1,6 @@
 > 🌐 [English](../SECURITY.md) · [README](README.fr.md)
 
-# Truncador — Modèle de sécurité (v0.6.0)
+# Truncador — Modèle de sécurité (v0.6.2)
 
 Truncador est une extension navigateur local-first et sans dépendance pour la compression de contexte IA, plus un démon runner local optionnel et un cluster multi-nœuds. Ce document est le résumé prêt pour audit de sa posture de sécurité.
 

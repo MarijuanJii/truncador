@@ -1,6 +1,6 @@
 > 🌐 [English](../SECURITY.md) · [README](README.pt-BR.md)
 
-# Truncador — Modelo de Segurança (v0.6.0)
+# Truncador — Modelo de Segurança (v0.6.2)
 
 Truncador é uma extensão de navegador local-first e zero-dependência para compressão de contexto de IA, mais um daemon runner local opcional e cluster multi-nó. Este documento é o resumo pronto para audit da sua postura de segurança.
 

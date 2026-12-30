@@ -1,12 +1,14 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![Установить в Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Установить в Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.2-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
   <img src="../extension/icons/bracket-slice.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
-# Truncador — Детерминированный мульти-ИИ движок исполнения и сжатия контекста
+# Truncador — Детерминированный мульти-ИИ Agent Harness и компрессор контекста
+
+**v0.6.2:** кокпит `/deck` полностью локализован на 10 языках, 🔔 Notification Bay и пилюли Bridge & Runner — поверх ядра v0.6.0.
 
 **v0.6.0** — локальная компрессия контекста, редактирование секретов и QA-гейтинг для длинных сессий AI-кодинга — теперь с **контрастивной памятью прорывов top-2**, экспортом подписанных cartridge под Ed25519, журналом шагов crash-resume, мульти-вкладочной облачной маршрутизацией, Selector Doctor и бенчмаркером `/arena`. Ноль npm-зависимостей во время выполнения: встроенные модули Node в раннере, Web API браузера в расширении, больше ничего.
 

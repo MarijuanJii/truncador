@@ -1,12 +1,14 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![Chrome ウェブストアで入手](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Chrome ウェブストアで入手](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.2-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
   <img src="../extension/icons/bracket-slice.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
-# Truncador — 決定論的マルチAI実行エンジン & コンテキスト圧縮器
+# Truncador — 決定論的マルチAIエージェントハーネス & コンテキスト圧縮器
+
+**v0.6.2:** `/deck` コックピットが10言語に完全多言語化、🔔 Notification Bay、Bridge & Runner ピル — v0.6.0コアの上に。
 
 **v0.6.0** — 長い AI コーディング・セッションのための、ローカルファーストなコンテキスト圧縮、シークレット秘匿化、QA ゲーティング——今度は **対照的 top-2 ブレークスルー記憶**、Ed25519 署名付き cartridge エクスポート、クラッシュ再開ステップジャーナル、マルチタッドクラウドルーティング、Selector Doctor、`/arena` ベンチマーカーを添えて。実行時 npm 依存ゼロ: ランナーには Node ビルトイン、拡張にはブラウザ Web API のみ。
 

@@ -1,6 +1,6 @@
 # Truncador — Architecture
 
-**v0.6.0** design reference. Every component obeys two hard constraints: **≤350 LOC per file**
+**v0.6.2** design reference — a deterministic multi-AI agent harness & context compressor. Every component obeys two hard constraints: **≤350 LOC per file**
 (`scripts/audit.mjs`) and **zero runtime npm dependencies** (Node built-ins + browser Web APIs only).
 Roadmap sections are forward-looking blueprints; v0.6.0 (Passes 1–2) is fully implemented and tested in `tests/`.
 
@@ -270,7 +270,7 @@ auto-resume when the primary goes quiet past its lease; and
 
 ## 15. Security, moderation & the unified PWA (`/deck` + `/arena`)
 
-One PWA, two surfaces: **/deck** (Fleet Command Deck — operate your Squads)
+One PWA, two surfaces: **/deck** (Fleet Command Deck — operate your Squads; since v0.6.2 fully i18n in 10 languages via `runner/deck/i18n.js` + locale bundles served at `/deck/locales/<lang>.json`, plus a 🔔 Notification Bay)
 and **/arena** (per-role leaderboards and match view).
 
 ### Room Policy Manifest
@@ -343,7 +343,7 @@ All modules below are implemented and tested (`tests/v045-*`, `tests/v050-*`):
 ```
 extension/            MV3 extension (popup, bridge, protocol, redactor, voice-director, grand-ledger, antibody-store, bandit-router, timelapse-ledger, popup-deck, selectors, tab-orchestrator…)
   icons/              bracket-slice.svg (+ generated 16/32/48/128 PNGs), triad.svg, bracket-slice.svg (README banner)
-runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + v050-routes.mjs + architect-memory.mjs + step-journal.mjs + v060-routes.mjs + v060-pass2-routes.mjs (127.0.0.1:4815)
+runner/               truncador-runner.mjs + sentinel-gate.mjs + session-deck.mjs + node-registry.mjs + tofu-pins.mjs + zk-peer-auth.mjs + sandbox-runner.mjs + lease-manager.mjs + deck-routes.mjs + deck/i18n.js (cockpit PWA module) + observer-probe.mjs + quorum-gate.mjs + shift-scheduler.mjs + cartridge-loader.mjs + v050-routes.mjs + architect-memory.mjs + step-journal.mjs + v060-routes.mjs + v060-pass2-routes.mjs (127.0.0.1:4815)
 scripts/              audit.mjs, doctor.mjs, setup.mjs, tune.mjs, invite.mjs, bump-version.mjs, build-chromium/firefox.mjs · tests/ 31 test files (node --test tests/)
 README.md             user guide + cheat-sheet · ARCHITECTURE.md this file · RECIPES.md hands-on rig recipes
 ```

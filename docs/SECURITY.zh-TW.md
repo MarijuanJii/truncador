@@ -1,6 +1,6 @@
 > 🌐 [English](../SECURITY.md) · [README](README.zh-TW.md)
 
-# Truncador — 安全模型（v0.6.0）
+# Truncador — 安全模型（v0.6.2）
 
 Truncador 是一個本機優先、零依賴的瀏覽器擴充功能，用於 AI context 壓縮，外加一個選擇性的本機 runner 常駐程式與多節點叢集。本文件是其安全態勢的可稽核摘要。
 

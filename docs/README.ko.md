@@ -1,12 +1,14 @@
 > 🌐 [English](../README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Español](README.es.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Português (Brasil)](README.pt-BR.md)
 
-[![Chrome 웹스토어에서 설치](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Chrome 웹스토어에서 설치](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.2-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
 <p align="center">
   <img src="../extension/icons/bracket-slice.svg" width="120" alt="Truncador slashed-T logo" />
 </p>
 
-# Truncador — 결정론적 멀티 AI 실행 엔진 & 컨텍스트 압축기
+# Truncador — 결정론적 멀티 AI 에이전트 하네스 & 컨텍스트 압축기
+
+**v0.6.2:** `/deck` 코크핏이 10개 언어로 완전 국제화, 🔔 Notification Bay, Bridge & Runner 필 — v0.6.0 코어 위에.
 
 **v0.6.0** — 긴 AI 코딩 세션을 위한 로컬 우선 컨텍스트 압축, 시크릿 마스킹, QA 게이팅 — 이제 **대조적 Top-2 돌파구 메모리**, Ed25519 서명 cartridge 내보내기, 크래시 재개 스텝 저널, 멀티탭 클라우드 라우팅, Selector Doctor, `/arena` 벤치마커가 추가되었습니다. 런타임 npm 의존성 0: 러너에는 Node 내장 모듈, 확장에는 브라우저 Web API만 사용합니다.
 

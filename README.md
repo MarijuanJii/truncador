@@ -4,14 +4,13 @@
 
 > 🌐 **English** · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Português (Brasil)](docs/README.pt-BR.md)
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.2-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
 
-# Truncador — Deterministic Multi-AI Execution Engine & Context Compressor
+# Truncador — Deterministic Multi-AI Agent Harness & Context Compressor
 
-**v0.6.0** — local-first context compression, secret redaction, and QA gating for
-long AI coding sessions — now with **contrastive top-2 breakthrough memory**,
-Ed25519-signed cartridge export, a crash-resume step journal, multi-tab cloud
-routing, the Selector Doctor and the `/arena` benchmarker. Zero runtime npm dependencies.
+**v0.6.2** — a deterministic multi-AI **agent harness** & context compressor:
+local-first secret redaction, Sentinel QA gating, the `/deck` Web Cockpit PWA
+fully i18n in 10 languages with Notification Bay and Bridge/Runner pills, Ed25519 TOFU multi-GPU orchestration. Zero runtime npm dependencies.
 
 Truncador survives the death of context windows. It compresses rolling project
 state into redacted checkpoints, produces one-click handoffs between a **Cloud
@@ -31,7 +30,7 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
 | 🛡️ **Immune System** | Self-Healing Antibodies + Sentinel gate | Learns from every FAIL receipt; the deterministic referee never burns a third turn. |
 | 🦴 **Spine & Reflex Arc** | Context-budget spine (`context-budget.mjs`) + grammar schemas | Dynamic `[!ENV_BUDGET]`, pre-mortem invariants, U-curve goal anchors and fresh-context handoff keep long runs on rails with no human babysitter. |
 
-## What's new in v0.6.0
+## What's new in v0.6.2
 
 - 📈 **Monotonic Capability Envelopes** — role budgets only ratchet upward mid-run;
   a downgrade needs an explicit `[!LESSON_OVERRIDE]`, never a silent reset.
@@ -48,7 +47,7 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
   rollover at the tab ceiling; one-click **Selector Doctor** repairs broken harness selectors.
 - 🏟️ **`/arena` Benchmarker + Project & Doctor APIs** — UCB1-fed leaderboard; `POST /project/scan` matches cartridges to your stack, `POST /doctor/repair` applies safe fixes, `npm run invite --stream` adds a validated StreamSync room link to every invite.
 
-*(Everything from v0.5.0 — `/deck` PWA, TOFU pins, Quorum Gate, Cloud Rescue, `[!SHIFT_ROLE]`, cartridge loading, `npm run setup` — stays current; see the changelog below.)*
+**v0.6.2 on top of v0.6.0/v0.5.0:** `/deck` cockpit i18n across 10 languages (locale bundles served at `/deck/locales/<lang>.json`, topbar language selector), 🔔 Notification Bay, Bridge & Runner header pills — everything from earlier versions stays current; see the changelog below.
 
 ## Why Most AI Tools Fail on 8GB–16GB Consumer GPUs
 
@@ -313,7 +312,7 @@ npm run setup                     # v0.5.0: tuner + doctor combo — one command
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Scaling vision (v0.2.3 → v0.6.0 shipped)
+## Scaling vision (v0.2.3 → v0.6.2 shipped)
 
 - **v0.2.3** — Away Mode: cwd-locked stdin adapters, Auto-KV Reset, Diff-Hash
   Loop Breaker, Atomic WIP Commits, Pause & Shelve → Resume, VRAM Yield, approvals.
@@ -330,12 +329,13 @@ npm run setup                     # v0.5.0: tuner + doctor combo — one command
 - **v0.5.0** — Web Cockpit PWA (`/deck`), persistent TOFU pins, Discord auto-ducking;
   2-of-2 Quorum Gate, Graduated Cloud Rescue (Local → Cloud → Human), Adaptive Shift
   Mode (`[!SHIFT_ROLE]`), signed Skill Cartridges, `npm run setup`.
-- **v0.6.0** *(current)* — Monotonic Capability Envelopes, fence-free
+- **v0.6.0** — Monotonic Capability Envelopes, fence-free
   `[!STAGE_HANDOFF]` + Raw Handoff Vault, output guards + `[!API_LOCK]`, unbounded
   Architect archive with contrastive top-2 distillation & signed cartridge export,
   crash-resume journal, multi-tab cloud routing, Selector Doctor, `/arena`
   benchmarker, `/project/scan` + `/doctor/repair`, `invite --stream`. Next: Shadow
   Architect failover (signed `#shadow=` invites), $0 P2P signaling, 2-of-2 ZK receipts.
+- **v0.6.2** *(current)* — `/deck` cockpit i18n in 10 languages, 🔔 Notification Bay, Bridge & Runner header pills, private-only mesh hardening (Instant Kill-Switch, Tailscale-only access, trusted-friends pooling).
 
 Full design: [ARCHITECTURE.md](ARCHITECTURE.md) · Hands-on setups: [RECIPES.md](RECIPES.md)
 

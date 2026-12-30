@@ -2,7 +2,7 @@
 
 # Truncador — 架构
 
-**v0.6.0** 设计参考。下文每个组件都遵守本代码库的两条硬约束：**每文件 ≤350 LOC**（由 `scripts/audit.mjs` 强制）与**运行时零 npm 依赖**（只用 Node 内置模块 + 浏览器 Web API）。Roadmap 章节是前瞻性蓝图；v0.6.0（Passes 1–2）已完整实现并在 `tests/` 中通过测试。
+**v0.6.2** 设计参考。下文每个组件都遵守本代码库的两条硬约束：**每文件 ≤350 LOC**（由 `scripts/audit.mjs` 强制）与**运行时零 npm 依赖**（只用 Node 内置模块 + 浏览器 Web API）。Roadmap 章节是前瞻性蓝图；v0.6.0（Passes 1–2）已完整实现并在 `tests/` 中通过测试。
 
 ## 1. 六角色自主栈
 

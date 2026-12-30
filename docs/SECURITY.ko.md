@@ -1,6 +1,6 @@
 > 🌐 [English](../SECURITY.md) · [README](README.ko.md)
 
-# Truncador — 보안 모델(v0.6.0)
+# Truncador — 보안 모델(v0.6.2)
 
 Truncador는 AI 컨텍스트 압축을 위한 로컬 우선·의존성 제로 브라우저 확장이고, 선택적
 로컬 러너 데몬과 멀티노드 클러스터를 함께룹니다. 이 문서는 그 보안 태세의 감사 대응

@@ -1,4 +1,4 @@
-# Truncador — Security Model (v0.6.0)
+# Truncador — Security Model (v0.6.2)
 
 Truncador is a local-first, zero-dependency browser extension for AI context
 compression, plus an optional local runner daemon and multi-node cluster. This

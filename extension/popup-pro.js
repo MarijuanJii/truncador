@@ -279,6 +279,7 @@
       wireHardware(); wireAutoDecide();
       if (globalThis.TruncadorCheckpoints) globalThis.TruncadorCheckpoints.init(deps); // checkpoints + bridge panels
       if (globalThis.TruncadorDeck) globalThis.TruncadorDeck.init(deps); // Deck tab: Working Style Card + /deck cockpit
+      if (globalThis.TruncadorBay) globalThis.TruncadorBay.init(deps); // v0.6.2 🔔 Notification Bay + topbar pills
       if (globalThis.TruncadorGrandLedger) globalThis.TruncadorGrandLedger.init(deps); // 👑 Grand Ledger merge/copy
       if (globalThis.TruncadorPopupVoice) globalThis.TruncadorPopupVoice.init(deps); // 🔊/⏹/🎤 voice co-director buttons
       D.on("mode-simple", "click", () => { applyMode("simple"); saveSettings({ mode: "simple" }); });

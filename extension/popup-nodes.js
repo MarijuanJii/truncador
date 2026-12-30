@@ -105,7 +105,7 @@
 
   function mount() {
     if (typeof document === "undefined" || !document.getElementById) return; // headless: tests only
-    host = document.getElementById("ptab-bridge");
+    host = document.getElementById("deck-controls");
     if (!host) return;
     const head = el("div", "autoai-head");
     head.append(el("span", "nodes-title", t("nodes.title")), btn(t("nodes.refresh"), "", "hint.nodesRefresh", load));
@@ -136,7 +136,7 @@
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 
   // Popup context: self-mount once the DOM is parsed (scripts sit at end of <body>).
-  if (typeof document !== "undefined" && document.getElementById && document.getElementById("ptab-bridge")) {
+  if (typeof document !== "undefined" && document.getElementById && document.getElementById("deck-controls")) {
     boot().catch(() => {});
   }
 })();

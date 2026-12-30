@@ -5,8 +5,10 @@
  * server and the tests can exercise them directly. Zero runtime npm deps.
  *   - Host must be strictly in the allowlist (bound host:port + canonical
  *     127.0.0.1:4815 / localhost:4815) — a rebinding domain never matches.
- *   - An Origin header, when present, must be a chrome-/moz-extension:// URL;
- *     Sec-Fetch-Site: cross-site is always rejected (browser CSRF signal).
+ *   - An Origin header, when present, must be a chrome-/moz-extension:// URL or
+ *     a loopback origin on the runner port (the /deck Web Cockpit PWA fetches
+ *     same-origin); Sec-Fetch-Site: cross-site is always rejected. Rebinding
+ *     stays blocked because Host must still match the strict allowlist above.
  *   - Request bodies are capped at MAX_BODY_BYTES (hard byte count, decoded
  *     as UTF-8 only after the cap passes); idle requests get SLOWLORIS_TIMEOUT_MS.
  */
@@ -21,11 +23,25 @@ export function allowedHosts(host, port) {
   return new Set([`${host}:${port}`, "127.0.0.1:4815", "localhost:4815"]);
 }
 
-/** True only for allowlisted Host, extension-only Origin (when present), same-site fetches. */
+/**
+ * Loopback Origin allowlist: the canonical loopback pair on the runner port plus
+ * the actually bound host:port. The /deck Web Cockpit is served from here, so its
+ * own fetches carry one of these Origins. A rebinding domain can never match —
+ * and the Host allowlist above still rejects it before Origin is even consulted.
+ */
+export function allowedOrigins(host, port) {
+  return new Set([
+    `http://127.0.0.1:${port}`,
+    `http://localhost:${port}`,
+    `http://${host}:${port}`,
+  ]);
+}
+
+/** True only for allowlisted Host, extension/loopback Origin (when present), same-site fetches. */
 export function hostGateOk(req, host, port) {
   if (!allowedHosts(host, port).has(String(req.headers.host || ""))) return false;
   const origin = req.headers.origin;
-  if (origin !== undefined && !EXTENSION_ORIGIN_RE.test(String(origin))) return false;
+  if (origin !== undefined && !EXTENSION_ORIGIN_RE.test(String(origin)) && !allowedOrigins(host, port).has(String(origin))) return false;
   if (String(req.headers["sec-fetch-site"] || "").toLowerCase() === "cross-site") return false;
   return true;
 }

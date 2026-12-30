@@ -10,7 +10,7 @@
 <body class="mode-simple">
   <header class="topbar">
     <div class="topbar-row"><h1><img class="brand-icon" src="icons/bracket-slice.svg" width="28" height="28" alt="" /> Truncador</h1>
-      <div class="topbar-actions"><span class="version version-badge">v0.6.1</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button></div>
+      <div class="topbar-actions"><span id="bridge-pill" class="status-pill status-off" data-i18n-title="bay.bridgeStatus" title="Bridge">🌉 —</span><span id="runner-pill" class="status-pill status-off" data-i18n-title="bay.runnerStatus" title="Runner">🛰️ —</span><span class="version version-badge">v0.6.2</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button><button id="bay-bell" class="bay-bell" data-i18n-title="bay.bellTitle" data-hint-key="hint.bayBell" title="Notification Bay">🔔<span id="bay-badge" class="bay-badge" hidden>0</span></button></div>
     </div>
     <div class="topbar-kill-row"><button id="kill-btn" class="kill-btn" data-i18n="kill.compact" data-i18n-title="kill.title" data-hint-key="hint.killBtn" title="Emergency stop (Alt+Shift+K)">🛑 Kill</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span><span id="model-pill" class="autoai-pill autoai-off" title="Live model status">⚪ No model in use</span></div>
     <p class="tagline" data-i18n="app.tagline">Deterministic multi-AI execution engine &amp; context compressor</p>
@@ -120,6 +120,16 @@
       <div class="row">
         <button id="save-profile" class="primary" data-i18n="profile.save" data-hint-key="hint.saveProfile">Save Profile</button>
         <span id="profile-status" class="status" role="status"></span>
+      </div>
+
+      <h3 data-i18n="deck.cadence">Working Style Card ([!CADENCE:])</h3>
+      <p class="hint" data-i18n="deck.cadenceHint">Opt-in, ≤90 tokens. Travels with handoffs when enabled.</p>
+      <label class="checkbox-row"><input id="cadence-enable" type="checkbox" data-hint-key="hint.cadenceEnable" /><span data-i18n="deck.cadenceEnable">Include Working Style Card</span></label>
+      <textarea id="cadence-card" rows="3" data-i18n-placeholder="deck.cadencePlaceholder" data-hint-key="hint.cadenceCard" placeholder="e.g. Terse diffs, test-first, no drive-by refactors…"></textarea>
+      <div class="row">
+        <span id="cadence-count" class="count"></span>
+        <button id="cadence-save" data-i18n="deck.cadenceSave" data-hint-key="hint.cadenceSave">Save Card</button>
+        <span id="cadence-status" class="status" role="status"></span>
       </div>
     </section>
 
@@ -280,22 +290,11 @@
     </section>
   </div>
 
-  <!-- ============ Deck mode (v0.6.1 top-level tab): [!CADENCE:] Working Style Card + /deck Web Cockpit ============ -->
+  <!-- ============ Deck mode (v0.6.2 top-level tab): orchestrator/runner/nodes controls + /deck Web Cockpit ============ -->
   <section id="deck-view" hidden>
     <h2 data-i18n="deck.title">Deck</h2>
     <div class="row"><button id="deck-open" data-i18n="deck.openCockpit" data-hint-key="hint.deckOpenCockpit">Open /deck Web Cockpit</button></div>
-    <h3 data-i18n="deck.cadence">Working Style Card ([!CADENCE:])</h3>
-    <p class="hint" data-i18n="deck.cadenceHint">Opt-in, ≤90 tokens. Travels with handoffs when enabled.</p>
-    <label class="checkbox-row">
-      <input id="cadence-enable" type="checkbox" data-hint-key="hint.cadenceEnable" />
-      <span data-i18n="deck.cadenceEnable">Include Working Style Card</span>
-    </label>
-    <textarea id="cadence-card" rows="3" data-i18n-placeholder="deck.cadencePlaceholder" data-hint-key="hint.cadenceCard" placeholder="e.g. Terse diffs, test-first, no drive-by refactors…"></textarea>
-    <div class="row">
-      <span id="cadence-count" class="count"></span>
-      <button id="cadence-save" data-i18n="deck.cadenceSave" data-hint-key="hint.cadenceSave">Save Card</button>
-      <span id="cadence-status" class="status" role="status"></span>
-    </div>
+    <div id="deck-controls"></div>
   </section>
 
   <!-- ============ Preview Raw Payload drawer ============ -->
@@ -341,6 +340,7 @@
   <script src="popup-deepsave.js"></script>
   <script src="popup-hints.js"></script>
   <script src="runner-client.js"></script>
+  <script src="popup-bay.js"></script>
   <script src="popup-bridge.js"></script>
   <script src="popup-nodes.js"></script>
   <script src="popup-i18n.js"></script>

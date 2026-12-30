@@ -108,7 +108,7 @@ async function bootPanel(store = makeStore(SEED), resp = null) {
   const host = new El("div");
   global.document = {
     createElement: (tag) => new El(tag),
-    getElementById: (id) => (id === "ptab-bridge" ? host : null),
+    getElementById: (id) => (id === "deck-controls" ? host : null),
   };
   calls.length = 0; clientOpts = null;
   responder = resp || (async () => ({ nodes: structuredClone([NODE_A, NODE_B]) }));

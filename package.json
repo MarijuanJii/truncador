@@ -1,6 +1,6 @@
 {
   "name": "truncador",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "description": "Deterministic Multi-AI Execution Engine & Context Compressor: local-first browser extension + zero-dependency local runner with quorum-gated execution, adaptive role shifting, skill cartridges and a one-click stack doctor.",
   "scripts": {
@@ -13,6 +13,7 @@
     "tune": "node scripts/tune.mjs",
     "invite": "node scripts/invite.mjs",
     "runner": "node runner/truncador-runner.mjs",
+    "start": "node runner/truncador-runner.mjs",
     "build:chromium": "node scripts/build-chromium.mjs",
     "build:firefox": "node scripts/build-firefox.mjs"
   },

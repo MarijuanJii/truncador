@@ -22,7 +22,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createRunner, signRequest, resolveBootSecret } from "../runner/truncador-runner.mjs";
-import { hostGateOk, MAX_BODY_BYTES, SLOWLORIS_TIMEOUT_MS } from "../runner/http-gate.mjs";
+import { hostGateOk, allowedOrigins, MAX_BODY_BYTES, SLOWLORIS_TIMEOUT_MS } from "../runner/http-gate.mjs";
 import { generatePeerKeyPair, signChallenge, createZkPeerAuth } from "../runner/zk-peer-auth.mjs";
 import { buildSandboxCommand, sanitizedEnv } from "../runner/sandbox-runner.mjs";
 
@@ -109,6 +109,24 @@ test("hostGateOk: strict Host allowlist + extension-only Origin + no cross-site 
   assert.equal(hostGateOk(reqWith({ host: `127.0.0.1:${port}`, origin: "https://evil.example.com" }), host, port), false);
   assert.equal(hostGateOk(reqWith({ host: `127.0.0.1:${port}`, "sec-fetch-site": "cross-site" }), host, port), false);
   assert.equal(hostGateOk(reqWith({ host: `127.0.0.1:${port}`, "sec-fetch-site": "same-origin" }), host, port), true);
+});
+
+test("hostGateOk v0.6.2: loopback Origins allowed for the deck PWA; rebinding still blocked", () => {
+  const reqWith = (headers) => ({ headers });
+  const host = "127.0.0.1", port = 4999;
+  // host === 127.0.0.1 → the bound-host origin collapses into the canonical one (Set dedupes)
+  assert.deepEqual([...allowedOrigins(host, port)].sort(), [
+    `http://127.0.0.1:${port}`, `http://localhost:${port}`,
+  ].sort());
+  assert.ok(allowedOrigins("0.0.0.0", 4815).has("http://0.0.0.0:4815")); // bound host always included
+  // Deck cockpit same-origin fetches now pass…
+  assert.equal(hostGateOk(reqWith({ host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}` }), host, port), true);
+  assert.equal(hostGateOk(reqWith({ host: `127.0.0.1:${port}`, origin: `http://localhost:${port}` }), host, port), true);
+  // …but only alongside the strict Host allowlist — a rebinding Host never gets this far.
+  assert.equal(hostGateOk(reqWith({ host: "evil.example.com", origin: `http://127.0.0.1:${port}` }), host, port), false);
+  assert.equal(hostGateOk(reqWith({ host: `127.0.0.1:${port}`, origin: "http://evil.example.com" }), host, port), false);
+  assert.equal(hostGateOk(reqWith({ host: `127.0.0.1:${port}`, origin: "https://127.0.0.1:4815" }), host, port), false); // scheme+port must match
+  assert.equal(hostGateOk(reqWith({ host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}`, "sec-fetch-site": "cross-site" }), host, port), false);
 });
 
 // --- Podman jail + env hygiene -------------------------------------------------------------------

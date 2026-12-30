@@ -268,7 +268,7 @@
   on("export-backup", "click", async () => {
     const data = await store.get(null);
     const backup = TruncadorRedactor.redactDeep({
-      app: "truncador", version: "0.6.1", exportedAt: new Date().toISOString(), data,
+      app: "truncador", version: "0.6.2", exportedAt: new Date().toISOString(), data,
     }).value;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);

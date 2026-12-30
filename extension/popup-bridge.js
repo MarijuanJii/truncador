@@ -217,11 +217,11 @@
 
   function mount() {
     if (typeof document === "undefined" || !document.getElementById) return; // headless: tests only
-    for (const id of ["simple-view", "ptab-bridge"]) {
+    for (const id of ["deck-controls"]) {
       const host = document.getElementById(id);
       if (!host) continue;
       const card = buildCard(); views.push(card);
-      host.appendChild(card.root); // Simple: below core actions; Pro: end of Bridge tab
+      host.appendChild(card.root); // Deck tab: orchestrator + runner controls below the cockpit button
     }
   }
 

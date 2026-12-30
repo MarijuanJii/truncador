@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { TIMELAPSE_MAX_ENTRIES } from "./timelapse-ledger.mjs";
+import { readBody } from "./http-gate.mjs"; // v0.6.2: bay POST endpoints parse bodies inline (unsigned seam)
 import { topologyNodes, antibodyRules, latestSentinelPass } from "./v050-routes.mjs"; // shared sanitize
 import { loadContracts, verifyContracts, collectSourceTexts } from "./contract-guard.mjs";
 import { createArchitectMemory } from "./architect-memory.mjs";
@@ -66,7 +67,7 @@ const FRAME_FIELDS = ["sha", "stepId", "summary", "say", "tokens", "at"]; // thu
 
 /** Unsigned JSON card endpoints the deck client hydrates via loadCard(). */
 const DECK_JSON_ROUTES = new Set(["/deck/state", "/deck/topology", "/deck/briefing", "/deck/handoff",
-  "/deck/policy", "/deck/archive"]);
+  "/deck/policy", "/deck/archive", "/deck/bay"]); // v0.6.2: 🔔 Notification Bay ring (GET list)
 
 const NODE_ACTIONS = new Set(["register", "heartbeat", "update"]);
 const LEASE_EVENTS = new Set(["acquire", "renew", "release"]);
@@ -210,6 +211,7 @@ export function createDeckRoutes(deps = {}) {
   return async function deckRoutes(req, res, pathname) {
     const asset = ASSET_TABLE.find(([p]) => p === pathname);
     const jsonRoute = DECK_JSON_ROUTES.has(pathname);
+    if (deps.bay && req.method === "POST" && (pathname === "/deck/bay" || pathname === "/deck/bay/done")) return bayRoute(req, res, pathname);
     if (!asset && !jsonRoute && pathname !== "/deck/events") return false;
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD", "content-type": "application/json" });
@@ -223,7 +225,20 @@ export function createDeckRoutes(deps = {}) {
     if (pathname === "/deck/handoff") { sendJson(res, 200, { handoff: handoffVault.latest() }); return true; }
     if (pathname === "/deck/policy") { sendJson(res, 200, policySnapshot()); return true; }
     if (pathname === "/deck/archive") { sendJson(res, 200, archiveSnapshot()); return true; }
+    if (pathname === "/deck/bay") { sendJson(res, 200, { events: deps.bay.list(), unread: deps.bay.unreadCount() }); return true; } // v0.6.2 🔔
     openStream(req, res);
     return true;
   };
+
+  /** v0.6.2 🔔 POST seam: cockpit/extension record + acknowledge bay events (loopback-only). */
+  async function bayRoute(req, res, pathname) {
+    let payload = null;
+    try { payload = JSON.parse(await readBody(req) || "{}"); } catch (err) { return sendJson(res, 400, { error: "BAD_JSON" }); }
+    if (pathname === "/deck/bay") {
+      const ev = deps.bay.record(String(payload.kind || "milestone"), String(payload.title || ""), String(payload.detail || ""));
+      return sendJson(res, 200, { ok: true, event: ev, unread: deps.bay.unreadCount() });
+    }
+    const ev = deps.bay.markDone(payload.id, Array.isArray(payload.actions) ? payload.actions : []);
+    return ev ? sendJson(res, 200, { ok: true, event: ev, unread: deps.bay.unreadCount() }) : sendJson(res, 404, { error: "NO_SUCH_EVENT" });
+  }
 }

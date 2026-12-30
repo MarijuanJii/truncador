@@ -23,6 +23,7 @@ Todo permanece en `chrome.storage.local` y en `127.0.0.1`. Sin servidores, sin t
 | 🧠 **Memoria de trabajo** | Checkpoints, Deep Save, step journal crash-resume | Estado ≤180/≤1,200 tok que sobrevive a la muerte de la ventana de contexto *y* a crashes del proceso. |
 | 📚 **Memoria de largo plazo** | Archivo del Architect (lecciones + `[!POTENTIAL_PATTERN]`), 👑 Grand Ledger | Lecciones ponderadas y rupturas contrastivas, exportables como cartridges firmados. |
 | 🛡️ **Sistema inmune** | Antibodies auto-reparantes + compuerta Sentinel | Aprende de cada recibo FAIL; el árbitro determinista nunca quema un tercer turno. |
+| 🦴 **Columna y arco reflejo** | Espina de presupuesto de contexto (`context-budget.mjs`) + esquemas de gramática | `[!ENV_BUDGET]` dinámico, invariantes pre-mortem, anclas de objetivo en U y traspaso de contexto fresco mantienen las ejecuciones largas en riel sin niñera humana. |
 
 ## Novedades en v0.6.0
 

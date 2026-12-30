@@ -311,3 +311,27 @@ button.chip:hover { background: rgba(249, 171, 0, 0.15); border-color: #f9ab00; 
 .nodes-tier { font-size: 10px; letter-spacing: 0.2px; }
 .nodes-temp { font-family: monospace; font-size: 10px; }
 .nodes-temp-hot { border-color: #dc2626; color: #dc2626; background: rgba(220, 38, 38, 0.08); }
+
+/* v0.6.2: topbar Bridge/Runner status pills + 🔔 Notification Bay */
+.topbar-actions { gap: 4px; flex-wrap: nowrap; }
+.status-pill { font-size: 10px; padding: 1px 5px; border-radius: 8px; border: 1px solid var(--border); white-space: nowrap; }
+.status-pill.status-on { border-color: #16a34a; color: #16a34a; background: rgba(22, 163, 74, 0.08); }
+.status-pill.status-off { opacity: 0.65; }
+.bay-bell { position: relative; background: none; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 13px; padding: 1px 5px; }
+.bay-badge { position: absolute; top: -5px; right: -6px; min-width: 14px; font-size: 9px; line-height: 1; padding: 2px 3px; border-radius: 7px; background: #dc2626; color: #fff; }
+.bay-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-start; justify-content: center; z-index: 60; }
+.bay-panel { margin-top: 48px; width: 92%; max-height: 78%; overflow: auto; background: var(--bg, #fff); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.bay-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bay-body { display: flex; flex-direction: column; gap: 8px; }
+.bay-list { display: flex; flex-direction: column; gap: 4px; max-height: 40%; overflow: auto; }
+.bay-item { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.bay-item.bay-done { opacity: 0.55; }
+.bay-main { display: flex; flex-direction: column; min-width: 0; }
+.bay-title { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bay-time { font-size: 10px; opacity: 0.7; }
+.bay-detail { border-top: 1px solid var(--border); padding-top: 6px; }
+.bay-detail-body { font-size: 12px; white-space: pre-wrap; }
+.bay-detail-time { font-size: 10px; opacity: 0.7; }
+.bay-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.bay-reply { width: 100%; }
+#deck-view { padding: 12px; }

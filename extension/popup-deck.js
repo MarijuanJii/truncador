@@ -57,7 +57,12 @@
       updateCadenceCount();
       D.setStatus($("cadence-status"), D.t("deck.cadenceSaved", { tokens: P().countTokens(card) }));
     });
-    D.on("deck-open", "click", () => { chrome.tabs.create({ url: COCKPIT_DECK_URL }); });
+    D.on("deck-open", "click", async () => {
+      let online = false;
+      try { await fetch("http://127.0.0.1:4815/health", { method: "GET" }); online = true; } catch (err) { online = false; } // 401 still proves the runner is up
+      if (!online) D.setStatus($("deck-open"), D.t("deck.runnerOffline"));
+      chrome.tabs.create({ url: COCKPIT_DECK_URL });
+    });
   }
 
   // --- Init --------------------------------------------------------------------------------

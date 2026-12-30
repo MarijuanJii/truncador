@@ -29,6 +29,7 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
 | 🧠 **Working Memory** | Checkpoints, Deep Save, crash-resume step journal | ≤180/≤1,200-token state that survives context-window death *and* process crashes. |
 | 📚 **Long-Term Memory** | Architect archive (lessons + `[!POTENTIAL_PATTERN]`), 👑 Grand Ledger | Weighted lessons and contrastive breakthroughs, exportable as signed cartridges. |
 | 🛡️ **Immune System** | Self-Healing Antibodies + Sentinel gate | Learns from every FAIL receipt; the deterministic referee never burns a third turn. |
+| 🦴 **Spine & Reflex Arc** | Context-budget spine (`context-budget.mjs`) + grammar schemas | Dynamic `[!ENV_BUDGET]`, pre-mortem invariants, U-curve goal anchors and fresh-context handoff keep long runs on rails with no human babysitter. |
 
 ## What's new in v0.6.0
 
@@ -45,10 +46,7 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
   exactly where it stopped, `[!LEASE]` scopes intact.
 - 🗂️ **Multi-Tab Cloud Routing** — cloud slots route across tabs with automatic DOM
   rollover at the tab ceiling; one-click **Selector Doctor** repairs broken harness selectors.
-- 🏟️ **`/arena` Benchmarker + Project & Doctor APIs** — UCB1-fed leaderboard for
-  head-to-head runs; `POST /project/scan` matches cartridges to your stack,
-  `POST /doctor/repair` applies safe fixes, `npm run invite --stream` adds a
-  validated StreamSync room link to every invite.
+- 🏟️ **`/arena` Benchmarker + Project & Doctor APIs** — UCB1-fed leaderboard; `POST /project/scan` matches cartridges to your stack, `POST /doctor/repair` applies safe fixes, `npm run invite --stream` adds a validated StreamSync room link to every invite.
 
 *(Everything from v0.5.0 — `/deck` PWA, TOFU pins, Quorum Gate, Cloud Rescue, `[!SHIFT_ROLE]`, cartridge loading, `npm run setup` — stays current; see the changelog below.)*
 

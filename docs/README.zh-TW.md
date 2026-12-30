@@ -25,6 +25,7 @@ Truncador 讓上下文視窗的「死亡」不再是絕症。它把滾動更新�
 | 🧠 **工作記憶** | Checkpoint、Deep Save、當機續跑步驟日誌 | ≤180/≤1,200-token 狀態，撐過上下文視窗之死*與*程序當機。 |
 | 📚 **長期記憶** | Architect archive（教訓 + `[!POTENTIAL_PATTERN]`）、👑 Grand Ledger | 加權教訓與對比式突破，可匯出為簽章 cartridge。 |
 | 🛡️ **免疫系統** | Self-Healing Antibodies + Sentinel gate | 從每個 FAIL 憑證學習；決定性裁判絕不燒掉第三個回合。 |
+| 🦴 **脊柱與反射弧** | 上下文預算脊柱（`context-budget.mjs`）+ 語法模式 | 動態 `[!ENV_BUDGET]`、事前驗屍不變量、U 形目標錨點與新鮮上下文交接讓長時執行自動在軌，無需人工盯守。 |
 
 ## v0.6.0 新功能
 

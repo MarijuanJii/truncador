@@ -33,12 +33,14 @@ import { createLeaseManager } from "./lease-manager.mjs"; // v0.4.5 Pass 2: scop
 import { createTimelapseLedger } from "./timelapse-ledger.mjs"; // v0.4.5 Pass 2: Sentinel PASS timelapse ledger
 import { createDeckRoutes } from "./deck-routes.mjs"; // v0.5.0: local Web Cockpit PWA (/deck)
 import { createV050Routes } from "./v050-routes.mjs"; // v0.5.0 Pass 2: quorum/shift/cartridge/directory/topology/briefing
+import { createNotificationBay } from "./notification-bay.mjs"; // v0.6.2: 🔔 Notification Bay event ring + ntfy webhook
+import { createGitIsolation } from "./git-isolation.mjs"; // v0.6.2: branch/worktree isolation + PASS micro-checkpoints
 import { resolveBootSecret } from "./boot-secret.mjs"; // v0.4.5 Pass 1: extracted to keep the daemon under the LOC ceiling
 import { REPLAY_WINDOW_MS, signRequest, verifySignature } from "./http-auth.mjs"; // v0.4.5 Pass 2: HMAC auth extraction
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveBootSecret, signRequest, verifySignature, REPLAY_WINDOW_MS }; // extracted modules keep their public surface
-export const RUNNER_VERSION = "0.6.1";
+export const RUNNER_VERSION = "0.6.2";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const DEFAULT_WATCHDOG_MS = 20_000; // token-stall watchdog
@@ -101,11 +103,7 @@ export function killAllTracked() {
 
 // --- HTTP + SSE server ------------------------------------------------------------------
 
-const send = (res, status, obj) => {
-  const body = JSON.stringify(obj);
-  res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(body) });
-  res.end(body);
-};
+const send = (res, status, obj) => { const body = JSON.stringify(obj); res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(body) }); res.end(body); };
 
 /**
  * Create the runner. Options: { port, host, secret, auditDir, maxAuditBytes, watchdogMs,
@@ -134,13 +132,15 @@ export function createRunner(opts = {}) {
   const banditRouter = createBanditRouter({ audit, dir: opts.banditDir || auditDir }); // v0.4.5 Pass 2: UCB1 role→model routing
   const leaseManager = createLeaseManager({ audit, onEvent: (rec) => sseBroadcast("leases", rec) }); // scoped workspace leases
   const timelapseLedger = createTimelapseLedger({ audit, onEvent: (rec) => sseBroadcast("timelapse", rec) }); // Sentinel PASS timeline
+  const bay = createNotificationBay({ ntfyUrl: opts.ntfyUrl, deckBase: `http://${host}:${port}/deck` }); // v0.6.2 🔔 bell ring
+  const gitIso = createGitIsolation({ repoRoot: opts.repoRoot }); // v0.6.2 isolation + micro-checkpoints
   const deckRoutes = createDeckRoutes({ version: RUNNER_VERSION, audit, antibodies, leases: leaseManager, // v0.5.0 Web Cockpit
-    timelapse: timelapseLedger, nodes, banditRouter, sseClients });
+    timelapse: timelapseLedger, nodes, banditRouter, sseClients, bay });
   const v050 = createV050Routes({ nodes, antibodies, leases: leaseManager, banditRouter, audit }); // Pass 2 grouped routes
 
   const gate = createGate({
     exec: ([cmd, ...args]) => spawnTracked(cmd, args, { watchdogMs }),
-    onEvent: (e) => { audit.append(e); sseBroadcast("audit", e); },
+    onEvent: (e) => { audit.append(e); sseBroadcast("audit", e); bay.recordRunnerEvent(e); if (e && e.type === "sentinel" && String(e.status).toUpperCase() === "PASS") void gitIso.checkpoint(e.stepId); },
   });
 
   function sseBroadcast(event, data) {
@@ -324,7 +324,7 @@ export function createRunner(opts = {}) {
 
   return {
     server, secret, audit, gate, sessions, shelve, nodes, antibodies,
-    bandit: banditRouter, leases: leaseManager, timelapse: timelapseLedger, // v0.4.5 Pass 2 seams for tests/squads
+    bandit: banditRouter, leases: leaseManager, timelapse: timelapseLedger, bay, gitIso, // v0.4.5/v0.6.2 seams for tests/squads
     get port() { const a = server.address(); return a && typeof a === "object" ? a.port : port; },
     listen() { return new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, host, () => resolve(server)); }); },
     shutdown: runnerShutdown,
@@ -337,7 +337,7 @@ const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv
 if (isMain) {
   let boot = null;
   try { boot = resolveBootSecret(); } catch (err) { console.warn(`could not rotate secret: ${err.message}`); }
-  const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT), gpuTempReader: createGpuTempReader(),
+  const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT), ntfyUrl: process.env.TRUNCADOR_NTFY_URL || "", gpuTempReader: createGpuTempReader(),
     secret: boot ? boot.secret : undefined, // v0.4.0 Pass 2A: rotated per-boot unless env-pinned
     nodeRegistry: { pinsFile: KNOWN_PEERS_FILE_DEFAULT } }); // v0.5.0: TOFU pins survive restarts (env can override)
   await runner.listen();

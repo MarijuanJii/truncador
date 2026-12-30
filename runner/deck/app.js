@@ -294,21 +294,26 @@ function connectStream() {
 
 /* ---------- drawer + stream switcher ---------- */
 
-function initDrawer() {
+/** v0.6.3: one seam keeps classes, hidden attr, caret and ARIA in sync. */
+function setDrawer(open) {
   const drawer = $("drawer");
-  const toggle = $("drawer-toggle");
+  drawer.classList.toggle("open", open);
+  drawer.classList.toggle("closed", !open);
   const body = $("drawer-body");
-  toggle.addEventListener("click", () => {
-    const open = drawer.classList.toggle("open");
-    drawer.classList.toggle("closed", !open);
-    body.hidden = !open;
-    toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    const caret = toggle.querySelector(".caret"); // v0.6.2: ▼ collapsed, ▲ expanded
-    if (caret) caret.textContent = open ? "▲" : "▼";
-  });
-  $("switcher").addEventListener("submit", (e) => {
+  body.hidden = !open;
+  body.classList.toggle("collapsed", !open); // CSS: [hidden], .collapsed → display:none
+  const toggle = $("drawer-toggle");
+  toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  const caret = toggle.querySelector(".caret"); // ▼ collapsed, ▲ expanded
+  if (caret) caret.textContent = open ? "▲" : "▼";
+}
+
+function initDrawer() {
+  $("drawer-toggle").addEventListener("click", () => setDrawer(!$("drawer").classList.contains("open")));
+  $("switcher").addEventListener("submit", (e) => { // Watch click or Enter in the field
     e.preventDefault();
     const errBox = $("switch-error");
+    const status = $("stream-status");
     const url = $("stream-url").value.trim();
     if (!allowedStreamUrl(url)) {
       errBox.textContent = "Only https:// links on twitch.tv, youtube.com, youtu.be or kick.com are allowed.";
@@ -316,9 +321,13 @@ function initDrawer() {
       return;
     }
     errBox.hidden = true;
-    // The iframe stays pinned to StreamSync; the chosen stream is handed over
-    // via postMessage so CSP frame-src never has to widen.
+    setDrawer(true); // v0.6.3: watching always reveals the lounge first
+    // The iframe stays pinned to StreamSync (CSP frame-src never widens); the
+    // chosen stream is handed over via postMessage and announced in status.
+    const host = new URL(url).hostname;
     $("stream-frame").contentWindow.postMessage({ type: "truncador:stream", url }, STREAMSYNC_ORIGIN);
+    status.textContent = `Watching ${host} in the StreamSync Studio Lounge…`;
+    status.hidden = false;
   });
 }
 

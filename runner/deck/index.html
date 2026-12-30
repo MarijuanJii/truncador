@@ -85,7 +85,7 @@
     <button id="drawer-toggle" type="button" aria-expanded="false" aria-controls="drawer-body">
       StreamSync Studio Lounge <span class="caret">▼</span>
     </button>
-    <div id="drawer-body" class="drawer-body" hidden>
+    <div id="drawer-body" class="drawer-body collapsed" hidden>
       <div id="lease-labels" class="chips" title="teammates holding leases"></div>
       <form id="switcher" class="switcher">
         <input id="stream-url" name="stream-url" type="url" inputmode="url"
@@ -94,6 +94,7 @@
         <button type="submit">Watch</button>
       </form>
       <p id="switch-error" class="error" role="alert" hidden></p>
+      <p id="stream-status" class="status-line" role="status" hidden></p>
       <iframe id="stream-frame" title="StreamSync Studio Lounge"
               sandbox="allow-scripts allow-same-origin allow-popups"
               referrerpolicy="no-referrer"

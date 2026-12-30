@@ -134,6 +134,15 @@ button:hover { border-color: var(--accent); }
   border: 1px solid transparent;
 }
 
+/* v0.6.3: node pills (Live Topology / Fleet) wrap instead of overflowing —
+   "slots 1/1", GPU name and VRAM stay enclosed inside the pill background */
+.list > li.node {
+  height: auto;
+  min-height: 44px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
 .muted { color: var(--muted); font-size: 12px; }
 
 .status {
@@ -211,9 +220,13 @@ code, .scope {
 .drawer.open > button { color: var(--accent); }
 .caret { margin-left: 6px; }
 
-/* v0.6.2: drawer starts collapsed; opening expands cleanly to a 420px stage */
+/* v0.6.3: author display rules (grid) beat the UA [hidden] style, so the
+   lounge body stayed visible while "collapsed" — force it off for real. */
+[hidden], .collapsed { display: none !important; }
+
+/* v0.6.3: drawer starts collapsed; opening expands cleanly to a 460px stage */
 .drawer.open .drawer-body {
-  height: 420px;
+  height: 460px;
   overflow-y: auto;
 }
 
@@ -262,6 +275,14 @@ code, .scope {
   grid-column: 1 / -1;
   margin: 0;
   color: var(--bad);
+  font-size: 12px;
+}
+
+/* v0.6.3: status line under the switcher — what the lounge is playing now */
+.status-line {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--good);
   font-size: 12px;
 }
 

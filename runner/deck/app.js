@@ -104,10 +104,7 @@ function renderLeases(data) {
     list.append(row);
     chips.append(el("span", "chip", `${nodeLabel(l.nodeId)} · ${l.scope || "lease"}`));
   }
-  if (!list.children.length) {
-    list.append(el("li", "muted", t("deck.noLeases")));
-    chips.append(el("span", "chip muted", "no teammates on the board"));
-  }
+  if (!list.children.length) list.append(el("li", "muted", t("deck.noLeases")));
 }
 
 function setFrames(entries) {

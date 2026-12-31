@@ -232,21 +232,17 @@ code, .scope {
    lounge body stayed visible while "collapsed" — force it off for real. */
 [hidden], .collapsed { display: none !important; }
 
-/* v0.6.3: drawer starts collapsed; opening expands cleanly to a 460px stage */
-.drawer.open .drawer-body {
-  height: 460px;
-  overflow-y: auto;
-}
-
+/* v0.6.3: drawer opens as a flex column — subtitle, lease chips and the
+   StreamSync iframe stack flush with no dead space; the stage grows with
+   the viewport instead of a fixed 460px box */
 .drawer-body {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
-  gap: 12px;
-  padding: 0 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 12px;
 }
 
 .chips {
-  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -263,23 +259,21 @@ code, .scope {
 
 /* v0.6.4: switcher/status-line styles removed — lounge is a pure toggle now */
 
+/* v0.6.3: margin: 0 keeps the iframe flush right below this subtitle */
 .lounge-sub {
-  grid-column: 1 / -1;
   margin: 0;
   color: var(--muted);
   font-size: 12px;
 }
 
+/* v0.6.3: generous vertical room for player + chat — clamped so short
+   screens stay usable, flex-grow absorbs any leftover stage height */
+.drawer-body iframe,
 #stream-frame {
-  grid-column: 1 / -1;
   width: 100%;
-  height: 320px;
+  height: clamp(560px, 70vh, 800px);
+  flex: 1 1 auto;
   border: 1px solid var(--panel-edge);
   border-radius: 10px;
   background: #000;
-}
-
-@media (max-width: 720px) {
-  .drawer-body { grid-template-columns: 1fr; }
-  #stream-frame { height: 220px; }
 }

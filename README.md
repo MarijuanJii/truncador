@@ -305,7 +305,7 @@ node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 # v0.4.0: hardware tuner + friend invite minting
 npm run tune                      # tier recommendation + llama-server command (--bench to measure)
 npm run invite                    # prints a join one-liner for a friend's machine
-npm run setup                     # v0.5.0: tuner + doctor combo — one command to a ready stack
+npm run setup                     # v0.6.3: installs the native-messaging host for 1-click Start/Stop (add --autostart or npm run install-service; --check --json = tuner+doctor diagnostics)
 
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/

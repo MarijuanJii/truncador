@@ -11,7 +11,7 @@
  *     process-group cleanup on TRUNCADOR_KILL / shutdown.
  */
 
-import { createServer } from "node:http";
+import { createServer } from "node:http"; import { writePidFile, removePidFile } from "./pid-file.mjs"; // v0.6.3: PID file for the native-host "stop" command
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -40,7 +40,7 @@ import { REPLAY_WINDOW_MS, signRequest, verifySignature } from "./http-auth.mjs"
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveBootSecret, signRequest, verifySignature, REPLAY_WINDOW_MS }; // extracted modules keep their public surface
-export const RUNNER_VERSION = "0.6.2";
+export const RUNNER_VERSION = "0.6.3";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const DEFAULT_WATCHDOG_MS = 20_000; // token-stall watchdog
@@ -168,7 +168,7 @@ export function createRunner(opts = {}) {
   }
 
   async function runnerShutdown() { // shared by POST /shutdown and CLI signal handlers
-    killAllTracked(); // process-group cleanup on daemon shutdown
+    killAllTracked(); removePidFile(); // process-group cleanup on daemon shutdown
     sessions.shutdown(); // v0.2.3: also tear down launched opencode sessions
     for (const res of [...sseClients]) { try { res.end(); } catch (err) { /* gone */ } }
     sseClients.clear();
@@ -340,7 +340,7 @@ if (isMain) {
   const runner = createRunner({ port: Number(process.env.TRUNCADOR_PORT || DEFAULT_PORT), host: process.env.TRUNCADOR_HOST || DEFAULT_HOST, ntfyUrl: process.env.TRUNCADOR_NTFY_URL || "", gpuTempReader: createGpuTempReader(), // TRUNCADOR_HOST: private Tailscale IP only — never 0.0.0.0
     secret: boot ? boot.secret : undefined, // v0.6.2: persisted 0600 secret reused across boots unless env-pinned or --rotate-secret
     nodeRegistry: { pinsFile: KNOWN_PEERS_FILE_DEFAULT } }); // v0.5.0: TOFU pins survive restarts (env can override)
-  await runner.listen();
+  await runner.listen(); writePidFile(); // v0.6.3: record PID so native-host "stop" can SIGTERM it
   console.log(`truncador-runner v${RUNNER_VERSION} listening on http://${process.env.TRUNCADOR_HOST || DEFAULT_HOST}:${runner.port}`);
   console.log(boot ? (boot.rotated ? "rotated a fresh 0600 runner secret" : boot.reused ? "loaded existing 0600 runner secret" : "using TRUNCADOR_SECRET from env") : "secret not persisted");
   const fleet = await runner.nodes.probePeers(); // v0.3.0: probe local + peers once at boot

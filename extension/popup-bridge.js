@@ -138,10 +138,33 @@
     } catch (err) { fail(err); }
   }
 
-  /** ⏹ Stop Runner: POST /shutdown; the pill flips to Off on the next health poll. */
+  /** v0.6.3: one native-messaging round trip to com.truncador.runner; rejects when no host is registered. */
+  function sendNative(cmd) {
+    return new Promise((resolve, reject) => {
+      const rt = globalThis.chrome && chrome.runtime;
+      if (!rt || typeof rt.sendNativeMessage !== "function") return reject(new Error("NO_NATIVE_MESSAGING"));
+      rt.sendNativeMessage("com.truncador.runner", { cmd }, (reply) => {
+        const err = chrome.runtime.lastError;
+        if (err) reject(new Error(err.message || "NATIVE_ERROR")); else resolve(reply || {});
+      });
+    });
+  }
+
+  /** Nudge popup-bay's 🛰️ pill to repaint now instead of waiting for its 10s poll. */
+  function refreshRunnerPill() {
+    try { const bay = globalThis.TruncadorBay; if (bay && bay.pollPills) bay.pollPills(); } catch (err) { /* next poll repaints */ }
+  }
+
+  /** ⏹ Stop Runner: native host SIGTERMs the runner PID; without a host, fall back to POST /shutdown. */
   async function stopRunner() {
-    try { await client().call("POST", "/shutdown", {}); setStatus(t("autoai.runnerStopping"), false); }
-    catch (err) { fail(err); }
+    try {
+      const reply = await sendNative("stop");
+      if (reply && reply.ok) { setStatus(t("autoai.runnerStopped"), false); refreshRunnerPill(); return; }
+      throw new Error((reply && reply.error) || "STOP_FAILED");
+    } catch (err) {
+      try { await client().call("POST", "/shutdown", {}); setStatus(t("autoai.runnerStopping"), false); }
+      catch (err2) { fail(err2); }
+    }
   }
 
   /** 📋 Copy Start Cmd: hand the user the exact terminal line to boot the runner. */
@@ -150,14 +173,15 @@
     setStatus(ok ? t("autoai.startCmdCopied") : START_CMD, !ok);
   }
 
-  /** ▶ Start Runner: this build ships no nativeMessaging permission — try, else copy the start command. */
+  /** ▶ Start Runner: v0.6.3 one-click via the native host; on lastError copy the start command + setup hint. */
   async function startRunner() {
-    const rt = globalThis.chrome && chrome.runtime;
-    if (rt && typeof rt.sendNativeMessage === "function") {
-      try { rt.sendNativeMessage("dev.truncador.runner", { action: "start" }, () => void chrome.runtime.lastError); return; }
-      catch (err) { /* no native host registered — fall through to the copy fallback */ }
+    try {
+      const reply = await sendNative("start");
+      if (reply && reply.running) { setStatus(t("autoai.runnerStarted"), false); refreshRunnerPill(); return; }
+      throw new Error((reply && reply.error) || "NOT_RUNNING");
+    } catch (err) {
+      await copyStartCmd(); // no native host (or start failed): clipboard fallback + "npm run setup" hint toast
     }
-    await copyStartCmd();
   }
 
   /** Card UI — built twice (Simple view + Pro → Bridge); shared state, per-view refs. */

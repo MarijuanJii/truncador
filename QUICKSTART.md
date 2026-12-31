@@ -31,13 +31,25 @@ No `npm install` step exists — the repo ships with zero runtime dependencies.
 
 ---
 
-## 2. One-shot setup wizard (recommended)
+## 2. One-shot setup (recommended)
 
 ```sh
-npm run setup        # tuner + doctor in one pass; --check for non-interactive
+npm run setup        # v0.6.3: installs the native-messaging host for 1-click Start/Stop
+npm run setup -- --check --json   # tuner + doctor diagnostics (machine-readable, read-only)
 ```
 
-The wizard:
+`npm run setup` writes an executable wrapper plus a `com.truncador.runner`
+manifest into every detected browser's NativeMessagingHosts dir, so the
+extension popup's **▶ Start Runner / ⏹ Stop Runner** buttons control the local
+daemon with one click. Options:
+
+- `--extension-id <id>` — pin `allowed_origins` to your unpacked extension id
+  (find it on `chrome://extensions`; without it the manifest stays a wildcard).
+- `--autostart` (or `npm run install-service`) — also enable the background
+  user service: a systemd unit on Linux, a LaunchAgent on macOS.
+- `npm run uninstall-service` — remove every artifact this script installed.
+
+The diagnostics wizard (`--check` / `--json`):
 
 1. **Tunes your hardware** — detects GPU tier, prints the exact
    `llama-server -m … --ctx-size …` command for your card (`--bench` measures it).
@@ -147,7 +159,8 @@ curl -s http://127.0.0.1:4815/health   # 401 is EXPECTED — it proves the runne
 | Command | What it does |
 |---|---|
 | `npm start` | Run the orchestration daemon (prints `TRUNCADOR_SECRET`) |
-| `npm run setup` | Tuner + doctor combo wizard |
+| `npm run setup` | Install the native-messaging host (1-click Start/Stop); `--check --json` for tuner+doctor diagnostics |
+| `npm run install-service` / `uninstall-service` | Enable / remove the background runner service (systemd or LaunchAgent) |
 | `npm run tune` | GPU tier recommendation + llama-server command (`--bench` to measure) |
 | `npm run doctor` | Stack health checklist with copy-pasteable fixes |
 | `npm test` | Run the full test suite |

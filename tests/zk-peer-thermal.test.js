@@ -234,7 +234,7 @@ test("all ten locale bundles share one key set including the Pass-4 tier/thermal
   const read = (l) => JSON.parse(readFileSync(fileURLToPath(new URL(`../extension/locales/${l}.json`, import.meta.url)), "utf8"));
   const bundles = LANGS.map(read);
   const baseKeys = Object.keys(bundles[0]).sort();
-  assert.equal(baseKeys.length, 459); // ... + VRAM-tier presets / pipeline macros (v0.7.0)
+  assert.equal(baseKeys.length, 460); // ... + BREAKIT macro preset (v0.7.2)
   for (const k of ["nodes.tierHost", "nodes.tierSidecar", "nodes.thermalWarn", "hint.nodesTier", "deck.runnerOffline", "bay.bellTitle", "hint.bayBell"]) {
     assert.ok(baseKeys.includes(k), `${k} missing from en.json`);
   }

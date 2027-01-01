@@ -154,6 +154,7 @@
   "presets.macroSafeRefactor": "Refactorización modular segura",
   "presets.macroBugHunt": "Caza de bugs + prueba de regresión",
   "presets.macroGameDev60": "Chequeo 60 FPS para juegos",
+  "presets.macroBreakit": "Auditoría sandbox BREAKIT",
   "presets.critique": "Crítico de co-diseño",
   "presets.critiqueHint": "Adjunta una postura de crítica ([!CRITIQUE:]) a cada traspaso.",
   "presets.critiqueOff": "Desactivado",

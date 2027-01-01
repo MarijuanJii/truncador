@@ -154,6 +154,7 @@
   "presets.macroSafeRefactor": "安全なモジュールリファクタリング",
   "presets.macroBugHunt": "バグ探索 + 回帰テスト",
   "presets.macroGameDev60": "ゲーム開発 60FPS チェック",
+  "presets.macroBreakit": "BREAKITサンドボックス監査",
   "presets.critique": "共設計クリティック",
   "presets.critiqueHint": "すべての引き継ぎに批判的スタンス（[!CRITIQUE:]）を付けます。",
   "presets.critiqueOff": "オフ",

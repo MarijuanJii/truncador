@@ -40,7 +40,7 @@ import { REPLAY_WINDOW_MS, signRequest, verifySignature } from "./http-auth.mjs"
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveBootSecret, signRequest, verifySignature, REPLAY_WINDOW_MS }; // extracted modules keep their public surface
-export const RUNNER_VERSION = "0.7.1";
+export const RUNNER_VERSION = "0.7.2";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const DEFAULT_WATCHDOG_MS = 20_000; // token-stall watchdog
@@ -299,7 +299,7 @@ export function createRunner(opts = {}) {
         setTimeout(() => runnerShutdown().catch(() => {}), 50); // let the response flush first
         return;
       }
-      if (req.method === "POST" && (url.pathname === "/project/init" || url.pathname === "/gamedev/check")) { // v0.4.0 Pass 1
+      if (req.method === "POST" && (url.pathname === "/project/init" || url.pathname === "/gamedev/check" || url.pathname === "/project/api-index")) { // v0.4.0 Pass 1 + v0.7.2 api-index
         const out = await projectRoutes(url.pathname, body); return send(res, out.status, out.body);
       }
       if (req.method === "POST" && (url.pathname === "/audio/speak" || url.pathname === "/voice/note")) { // v0.4.5 Pass 1: voice co-director bridge

@@ -1,11 +1,36 @@
 # Changelog
 
 All notable releases of Truncador, from the first public tag (v0.2.3) through
-the current release (v0.7.1). Version numbers move in lockstep across every
+the current release (v0.7.2). Version numbers move in lockstep across every
 versioned file (`npm run bump -- <semver>`), and `node scripts/audit.mjs`
 re-checks the lockstep on every release.
 
-## v0.7.1 — Human-audit micro-pass slicer (current)
+## v0.7.2 — BREAKIT sandboxed adversarial audit (current)
+
+- **`[!BREAKIT: mode=sandboxed]` wire directive** — canonical colon tag in
+  `protocol.js` (`formatBreakit` / `parseBreakit`). The 🧨 *BREAKIT Sandbox
+  Audit* pipeline macro auto-attaches it with Adversarial/Exhaustive axes.
+- **Sandboxed attack planner** — `runner/breakit-planner.mjs`: `detectStack()`
+  maps marker files to engine ids, `buildAttackPlan()` emits stack-aware
+  surfaces (realm separation, secret scan, sandbox config, network probe,
+  input fuzz) with explicit skip reasons, and `runBreakit()` probes only
+  inside a `--network=none` Podman/Docker container (`SANDBOX_MODES =
+  ["sandboxed"]`, fail-closed on any other mode), falling back to a host
+  static scan. Zero live network calls, fake keys only, no workspace writes;
+  findings lock into `tests/breakit.test.*`.
+- **`POST /deck/breakit/plan`** — HMAC-signed deck route returning the plan
+  plus supported modes; audited via `audit.append`.
+- **Game/modding ecosystem detection** — `gamedev-gate.mjs` now recognises
+  Roblox, s&box, Minecraft, Project Zomboid, RimWorld, Factorio, Terraria,
+  WoW AddOns and Garry's Mod (root + nested marker scan), plus a
+  `checkRealmSeparation()` gate flagging server-API use in client containers
+  (`StarterPlayerScripts` etc.) and `sv_`/`cl_` prefix mismatches.
+- **`[!API_REF]` signature indexer** — `runner/api-index.mjs` extracts class /
+  function / event signatures from local `.d.ts`, `.lua`/`.luau` and `.cs`
+  stubs into a ≤400-token block; exposed as `POST /project/api-index`
+  (read-only, no network).
+
+## v0.7.1 — Human-audit micro-pass slicer
 
 - **`[!MICRO_PASS]` wire directive** — canonical colon tag in `protocol.js`
   (`formatMicroPass` / `parseMicroPass`, bare or `max_lines=`/`max_files=`

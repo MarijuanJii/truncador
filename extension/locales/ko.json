@@ -154,6 +154,7 @@
   "presets.macroSafeRefactor": "안전한 모듈 리팩터링",
   "presets.macroBugHunt": "버그 탐색 + 회귀 테스트",
   "presets.macroGameDev60": "게임 개발 60FPS 점검",
+  "presets.macroBreakit": "BREAKIT 샌드박스 감사",
   "presets.critique": "공동 설계 비평가",
   "presets.critiqueHint": "모든 핸드오프에 비판 스탠스([!CRITIQUE:])를 첨부합니다.",
   "presets.critiqueOff": "끄기",

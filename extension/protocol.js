@@ -7,7 +7,7 @@
 (function (global) {
   "use strict";
 
-  const VERSION = "0.7.1";
+  const VERSION = "0.7.2";
 
   // Configurable command prefix. "[!" is canonical; "::" and "@trunc:" also accepted.
   const DEFAULT_PREFIX = "[!";
@@ -16,22 +16,13 @@
 
   // Canonical tags. `colon` marks `[!NAME:]` tags; the rest are bare switches.
   const TAGS = [
-    { name: "FOCUS", colon: true },
-    { name: "KEEP", colon: true },
-    { name: "GOTCHA", colon: true },
-    { name: "DROP", colon: true },
-    { name: "ROLE", colon: true },
-    { name: "STEP_CONFIG", colon: true },
-    { name: "CADENCE", colon: true },
-    { name: "ROADMAP", colon: false },
-    { name: "CRITIQUE", colon: true },
-    { name: "CHECKPOINT", colon: false },
-    { name: "STATELESS", colon: true },
-    { name: "CONSTRAINTS", colon: true },
+    { name: "FOCUS", colon: true }, { name: "KEEP", colon: true }, { name: "GOTCHA", colon: true }, { name: "DROP", colon: true },
+    { name: "ROLE", colon: true }, { name: "STEP_CONFIG", colon: true }, { name: "CADENCE", colon: true }, { name: "ROADMAP", colon: false },
+    { name: "CRITIQUE", colon: true }, { name: "CHECKPOINT", colon: false }, { name: "STATELESS", colon: true }, { name: "CONSTRAINTS", colon: true },
     // v0.7.1: micro-pass audit budget — "[!MICRO_PASS]" or "[!MICRO_PASS: max_lines=400, max_files=4]".
-    { name: "MICRO_PASS", colon: true },
-    { name: "AUTO_DECIDE", colon: true },
-    { name: "THINKING", colon: true },
+    { name: "MICRO_PASS", colon: true }, { name: "AUTO_DECIDE", colon: true }, { name: "THINKING", colon: true },
+    // v0.7.2: sandboxed adversarial audit — "[!BREAKIT: mode=sandboxed]".
+    { name: "BREAKIT", colon: true },
   ];
   const STEP_AXES = ["persona", "mod", "depth"];
 
@@ -45,10 +36,7 @@
   // Co-Design Critic stances and Roadmap Architect phases (wire English).
   const CRITIQUE_STANCES = ["Supportive Hardening", "Balanced Critic", "Devil's Advocate"];
   const ROADMAP_PHASES = [
-    "Phase 1 — Milestone & scope",
-    "Phase 2 — Architecture sketch",
-    "Phase 3 — Risks & sequencing",
-    "Phase 4 — Validation plan",
+    "Phase 1 — Milestone & scope", "Phase 2 — Architecture sketch", "Phase 3 — Risks & sequencing", "Phase 4 — Validation plan",
   ];
 
   // Working Style Card budget: hard cap so cadence never bloats a handoff.
@@ -62,9 +50,7 @@
     return currentPrefix;
   }
 
-  function getPrefix() {
-    return currentPrefix;
-  }
+  function getPrefix() { return currentPrefix; }
 
   /** Canonical tag token for a name, e.g. tagFor("FOCUS") -> "[!FOCUS:]". */
   function tagFor(name) {
@@ -253,6 +239,21 @@
     return THINKING_LEVELS.includes(lv) ? lv : null;
   }
 
+  /** `[!BREAKIT: mode=sandboxed]` — v0.7.2 sandboxed adversarial audit request. */
+  function formatBreakit(opts) {
+    const mode = String((opts && opts.mode) || "sandboxed").trim().toLowerCase();
+    return `${currentPrefix}BREAKIT: mode=${mode}]`;
+  }
+
+  /** Canonical `[!BREAKIT: ...]` key=value payload found in text, or null. */
+  function parseBreakit(text) {
+    const m = String(text == null ? "" : text).match(/\[!BREAKIT:\s*([^\]]+)\]/);
+    if (!m) return null;
+    const out = {};
+    for (const kv of m[1].split(",")) { const i = kv.indexOf("="); if (i > 0) out[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); }
+    return out;
+  }
+
   // --- v0.7.1 [!MICRO_PASS] micro-pass audit budget --------------------------
 
   const MICRO_PASS_DEFAULTS = { maxLines: 400, maxFiles: 5 };
@@ -316,10 +317,7 @@
 
   // --- Prompt + Checkpoint merger --------------------------------------------
 
-  /**
-   * Deterministically merge a prompt and a checkpoint into one paste-ready
-   * document. The checkpoint is fence-wrapped so nested code blocks survive.
-   */
+  /** Deterministically merge a prompt and a checkpoint into one paste-ready document (checkpoint fence-wrapped). */
   function mergePromptCheckpoint(prompt, checkpoint) {
     const p = String(prompt == null ? "" : prompt).trim();
     const c = String(checkpoint == null ? "" : checkpoint).trim();
@@ -339,7 +337,7 @@
     maxBacktickRun, wrapSafeMarkdownFence, unwrapSafeMarkdownFence, mergePromptCheckpoint,
     STATELESS_DIRECTIVE, AUTO_DECIDE_DIRECTIVE, AUTO_DECIDE_CHIP_TEXT,
     formatStateless, formatConstraints, formatAutoDecide, THINKING_LEVELS,
-    formatThinking, parseThinkingLevel, formatMicroPass, parseMicroPass, formatMicroPassPlan,
+    formatThinking, parseThinkingLevel, formatBreakit, parseBreakit, formatMicroPass, parseMicroPass, formatMicroPassPlan,
     primer: () => (globalThis.TruncadorPrimer ? globalThis.TruncadorPrimer.build() : ""),
   };
 

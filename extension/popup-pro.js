@@ -168,6 +168,7 @@
     macroSafeRefactor: { label: "Safe Modular Refactor", persona: "Architect", mod: "Standard", depth: "Deep", microPass: { maxLines: 400, maxFiles: 4 } }, // v0.7.1: auto-attaches [!MICRO_PASS]
     macroBugHunt: { label: "Bug Hunt + Regression Test", persona: "Devils_Advocate", mod: "Adversarial", depth: "Exhaustive" },
     macroGameDev60: { label: "Game-Dev 60-FPS Check", persona: "Reviewer", mod: "Pragmatic_Ship", depth: "Standard" },
+    macroBreakit: { label: "BREAKIT Sandbox Audit", persona: "Devils_Advocate", mod: "Adversarial", depth: "Exhaustive", breakit: { mode: "sandboxed" } }, // v0.7.2 🧨: auto-attaches [!BREAKIT]
   };
 
   function wireMacros() {
@@ -183,7 +184,7 @@
         for (const axis of ["persona", "mod", "depth"]) axes[axis] = { value: combo[axis], locked: true };
         const v = P().validateStepAxes(axes);
         if (!v.valid) { D.setStatus($("preset-status"), D.t("presets.invalid", { values: v.errors.join(", ") }), true); return; }
-        await patchDirectives((d) => { d.stepConfig = v.axes; d.microPass = combo.microPass || null; });
+        await patchDirectives((d) => { d.stepConfig = v.axes; d.microPass = combo.microPass || null; d.breakit = combo.breakit || null; });
         for (const [id, axis] of AXIS_SELECTS) { $(id).value = combo[axis]; $(LOCK_IDS[axis]).checked = true; }
         D.setStatus($("preset-status"), D.t("presets.applied"));
       });

@@ -154,6 +154,7 @@
   "presets.macroSafeRefactor": "安全模块化重构",
   "presets.macroBugHunt": "抓虫 + 回归测试",
   "presets.macroGameDev60": "游戏开发 60-FPS 检查",
+  "presets.macroBreakit": "BREAKIT 沙箱审计",
   "presets.critique": "协同设计批评家",
   "presets.critiqueHint": "为每次交接附加批评立场（[!CRITIQUE:]）。",
   "presets.critiqueOff": "关闭",

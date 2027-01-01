@@ -4,12 +4,12 @@
 
 > 🌐 **English** · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Português (Brasil)](docs/README.pt-BR.md)
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.7.1-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
-[![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-Install%20v0.7.1-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/truncador/)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.7.2-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-Install%20v0.7.2-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/truncador/)
 
 # Truncador — Meta-Harness & Context Compressor (for OpenCode, Claude Code, Pi, Ollama & llama.cpp)
 
-**v0.7.1** — an honest **meta-harness & context compressor**: Truncador sits on top of
+**v0.7.2** — an honest **meta-harness & context compressor**: Truncador sits on top of
 whatever AI harness you already drive and adds **role-based local & LAN node routing**,
 deterministic Sentinel QA gating, operator-locked model policy, and redacted checkpoints
 that outlive any context window. `/deck` Web Cockpit PWA fully i18n in 10 languages with
@@ -24,7 +24,7 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
 
 ## 60-Second Quickstart
 
-1. **Install** — grab v0.7.1 from the Chrome Web Store or Firefox Add-ons badges above,
+1. **Install** — grab v0.7.2 from the Chrome Web Store or Firefox Add-ons badges above,
    or `node scripts/build-chromium.mjs` and load `dist-chromium/` unpacked.
 2. **Start the daemon** — `node runner/truncador-runner.mjs` binds `127.0.0.1:4815`
    and prints your `TRUNCADOR_SECRET` (keep it local).
@@ -43,11 +43,12 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
 | Prompt injection | Untrusted text runs wild | Fence neutralization + invisible-Unicode/BiDi stripper before AI ingestion |
 | Model drift | Providers swap models silently | Operator-locked pin/exclude policy; AI-driven mutation gets `403 POLICY_LOCKED` |
 
-## What's new in v0.7.1
+## What's new in v0.7.2
 
-- 🪚 **Human-audit micro-pass slicer** — `[!MICRO_PASS: max_lines=400, max_files=4]` slices multi-file work into numbered Pass 1/N steps (≤3 deliverables each) with a per-file intent line; over-budget diffs draw a `DIFF_BUDGET_EXCEEDED` warning (`TRUNCADOR_MAX_DIFF_LINES`, default 400) with a split plan.
+- 🧨 **BREAKIT sandboxed adversarial audit** — `[!BREAKIT: mode=sandboxed]` + the 🧨 *BREAKIT Sandbox Audit* macro plan a stack-aware attack surface (realm separation, secret scan, sandbox config, network probe, input fuzz) and run probes only inside `--network=none` Podman/Docker sandboxes (`SANDBOX_MODES = ["sandboxed"]`, fail-closed), falling back to a host static scan; zero workspace writes, findings locked into `tests/breakit.test.*`.
+- 🎮 **Ecosystem detection + `[!API_REF]` indexer** — Godot 4 / Unity / Unreal / Bevy / Three.js / Roblox / s&box / Minecraft / Project Zomboid / RimWorld / Factorio / Terraria / WoW / Garry's Mod auto-detection with a realm-separation gate (`sv_`/`cl_`, ServerScriptService vs StarterPlayerScripts); `POST /project/api-index` extracts local `.d.ts` / `.lua` / `.cs` signatures into a ≤400-token `[!API_REF]` block.
 
-## What shipped in v0.7.0
+## What shipped in v0.7.0–v0.7.1
 
 - 🔒 **Operator-Locked Model Policy** — `~/.config/truncador/model-policy.json` (0600):
   pin or exclude models per role with `strictPin` fail-closed; AI sessions get `403
@@ -60,7 +61,7 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
   sessions deterministically instead of burning tokens forever.
 - 🎛️ **Universal VRAM Presets + Pipeline Macros** — brand-free tiers (6–8GB / 12GB /
   16–24GB+) with RAM-aware KV-cache sizing, plus one-click *Safe Modular Refactor*,
-  *Bug Hunt + Regression Test* and *Game-Dev 60-FPS Check* macros in Pro → Presets.
+  *Bug Hunt + Regression Test*, *Game-Dev 60-FPS Check* and 🧨 *BREAKIT Sandbox Audit* macros in Pro → Presets. v0.7.1 added the `[!MICRO_PASS]` human-audit slicer (Pass 1/N steps, `DIFF_BUDGET_EXCEEDED` sentinel).
 
 Built on the v0.6.x core (`/deck` i18n, Notification Bay, contrastive memory, crash-resume
 journal, multi-tab cloud routing): full history in [CHANGELOG.md](CHANGELOG.md).
@@ -331,11 +332,11 @@ npm run setup                     # installs the native-messaging host for 1-cli
 
 ## Release history
 
-Full version history (v0.2.3 → v0.7.1): [CHANGELOG.md](CHANGELOG.md). Current release
-**v0.7.1** — human-audit micro-pass slicer (`[!MICRO_PASS]`, `DIFF_BUDGET_EXCEEDED` sentinel),
-on top of honest meta-harness repositioning, operator-locked model policy,
-invisible-Unicode/BiDi stripper, execution-trace FAIL receipts + skeptic diff critic,
-session turn cap, universal VRAM presets with RAM-aware sizing, and pipeline macros.
+Full version history (v0.2.3 → v0.7.2): [CHANGELOG.md](CHANGELOG.md). Current release
+**v0.7.2** — BREAKIT sandboxed adversarial audit (`[!BREAKIT: mode=sandboxed]`, 🧨 macro),
+game/modding ecosystem detection with realm-separation gate, and the local `[!API_REF]`
+signature indexer — on top of the v0.7.1 micro-pass slicer, operator-locked model policy,
+invisible-Unicode/BiDi stripper, FAIL receipts + skeptic diff critic, and VRAM presets.
 
 Full design: [ARCHITECTURE.md](ARCHITECTURE.md) · Hands-on setups: [RECIPES.md](RECIPES.md)
 

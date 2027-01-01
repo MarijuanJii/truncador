@@ -154,6 +154,7 @@
   "presets.macroSafeRefactor": "Безопасный модульный рефакторинг",
   "presets.macroBugHunt": "Поиск багов + регрессионный тест",
   "presets.macroGameDev60": "Проверка 60 FPS для геймдева",
+  "presets.macroBreakit": "Сандбокс-аудит BREAKIT",
   "presets.critique": "Критик со-дизайна",
   "presets.critiqueHint": "Добавлять критическую позицию ([!CRITIQUE:]) к каждой передаче.",
   "presets.critiqueOff": "Выкл.",

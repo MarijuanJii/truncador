@@ -88,6 +88,44 @@ export function buildFailReceipt(stepId, output, detail = {}) {
   return { receipt, tokens: estimateTokens(receipt), truncated, code, trace };
 }
 
+// --- v0.7.1 human-audit diff budget ----------------------------------------------------------
+
+export const DEFAULT_MAX_DIFF_LINES = 400; // TRUNCADOR_MAX_DIFF_LINES; 0 disables the gate
+export const DEFAULT_MAX_DIFF_FILES = 5;
+
+/** Resolve budgets from an env-like object (tests inject their own). */
+export function diffBudgetFromEnv(env = process.env) {
+  const lines = Number(env.TRUNCADOR_MAX_DIFF_LINES);
+  const files = Number(env.TRUNCADOR_MAX_DIFF_FILES);
+  return {
+    maxDiffLines: Number.isFinite(lines) && lines >= 0 ? Math.floor(lines) : DEFAULT_MAX_DIFF_LINES,
+    maxDiffFiles: Number.isFinite(files) && files > 0 ? Math.floor(files) : DEFAULT_MAX_DIFF_FILES,
+  };
+}
+
+/**
+ * v0.7.1 human-audit budget gate: when a diff outgrows one audit pass, return a
+ * structured DIFF_BUDGET_EXCEEDED warning with exact added/deleted counts and a
+ * [!MICRO_PASS] split plan. maxDiffLines=0 disables the gate. Pure; null = within budget.
+ */
+export function checkDiffBudget(critique, budget = diffBudgetFromEnv()) {
+  const c = critique || {};
+  const added = Number(c.added) || 0;
+  const removed = Number(c.removed) || 0;
+  const fileCount = Number(c.fileCount) || 0;
+  const maxLines = Math.floor(Number(budget && budget.maxDiffLines));
+  if (!(maxLines > 0)) return null; // 0 or garbage disables the budget gate
+  const maxFiles = Math.floor(Number(budget && budget.maxDiffFiles)) > 0 ? Math.floor(Number(budget.maxDiffFiles)) : DEFAULT_MAX_DIFF_FILES;
+  const changed = added + removed;
+  if (changed <= maxLines && fileCount <= maxFiles) return null;
+  const passes = Math.max(1, Math.ceil(changed / maxLines), Math.ceil(fileCount / maxFiles));
+  return {
+    type: "DIFF_BUDGET_EXCEEDED", added, removed, changedLines: changed, fileCount,
+    maxDiffLines: maxLines, maxDiffFiles: maxFiles, recommendedPasses: passes,
+    recommendation: `Split into ${passes} [!MICRO_PASS] micro-pass(es) of <=${maxLines} changed lines / <=${maxFiles} files each; audit one pass per turn.`,
+  };
+}
+
 /**
  * Create a gate. `exec(command)` must resolve to { code, stdout, stderr } and is
  * the only side-effecting seam; `onEvent(event)` receives pipeline telemetry.

@@ -1,6 +1,6 @@
 {
   "name": "truncador",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "Deterministic Multi-AI Agent Harness & Context Compressor — local-first secret redaction, Sentinel QA gating, /deck Web Cockpit PWA, zero runtime npm dependencies, and Ed25519 TOFU multi-GPU orchestration across 10 languages.",
   "scripts": {

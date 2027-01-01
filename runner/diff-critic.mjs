@@ -15,6 +15,16 @@ const CLAIM_RE = /\b(should (work|pass|fix)|trust me|i ?('ve| have)? (tested|ver
 
 export const CRITIC_MAX_FILES = 24; // per-file detail cap; totals always cover every file
 
+/** v0.7.1 Human-Audit Intent Summary: one plain-English line per changed file, from metadata only. */
+function intentFor(f) {
+  const net = f.added - f.removed;
+  const shape = net === 0 ? "balanced edits" : net > 0 ? `net +${net} (mostly additions)` : `net ${net} (mostly removals)`;
+  const focus = f.added && f.removed
+    ? "check the rewritten sections still match the original intent"
+    : f.added ? "read the new code end-to-end before trusting it" : "confirm nothing else depended on the removed lines";
+  return `${f.file}: ${shape} — ${focus}.`;
+}
+
 /**
  * Critique a raw unified diff. Strips builder excuses, keeps only diff grammar,
  * and returns a skeptical verdict: REAL_DIFF | REAL_DIFF_WITH_EXCUSES | NO_CHANGES.
@@ -47,6 +57,7 @@ export function criticOnlyDiff(raw) {
   const removed = files.reduce((s, f) => s + f.removed, 0);
   return {
     ok: true, files: shown, fileCount: files.length, added, removed, excusedLines, suspiciousClaims,
+    intentSummaries: shown.map(intentFor), // v0.7.1: one audit-intent line per shown file
     verdict: files.length ? (excusedLines || suspiciousClaims ? "REAL_DIFF_WITH_EXCUSES" : "REAL_DIFF") : "NO_CHANGES",
   };
 }

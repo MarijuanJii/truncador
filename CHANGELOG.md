@@ -1,11 +1,27 @@
 # Changelog
 
 All notable releases of Truncador, from the first public tag (v0.2.3) through
-the current release (v0.7.0). Version numbers move in lockstep across every
+the current release (v0.7.1). Version numbers move in lockstep across every
 versioned file (`npm run bump -- <semver>`), and `node scripts/audit.mjs`
 re-checks the lockstep on every release.
 
-## v0.7.0 — Meta-Harness repositioning & security hardening (current)
+## v0.7.1 — Human-audit micro-pass slicer (current)
+
+- **`[!MICRO_PASS]` wire directive** — canonical colon tag in `protocol.js`
+  (`formatMicroPass` / `parseMicroPass`, bare or `max_lines=`/`max_files=`
+  params). The Safe Modular Refactor pipeline macro auto-attaches
+  `[!MICRO_PASS: max_lines=400, max_files=4]` and its handoff plan slices
+  multi-file work into numbered Pass 1/N micro-steps of ≤3 deliverables each.
+- **Diff-budget sentinel** — `checkDiffBudget()` in `runner/sentinel-gate.mjs`
+  compares a critique against `TRUNCADOR_MAX_DIFF_LINES` (default 400; `0`
+  disables) and `TRUNCADOR_MAX_DIFF_FILES` (default 5). Over-budget diffs draw
+  a structured `DIFF_BUDGET_EXCEEDED` warning with exact added/deleted counts,
+  file count, recommended pass count, and a `[!MICRO_PASS]` split plan; it is
+  emitted by `/deck/diff/critique` alongside the critique.
+- **Human-Audit Intent Summary** — every critiqued file gets one plain-English
+  line (net direction + what to check), derived from diff metadata only.
+
+## v0.7.0 — Meta-Harness repositioning & security hardening
 
 - Honest **Meta-Harness & Context Compressor** positioning: Truncador sits on
   top of whatever AI harness you drive (OpenCode, Claude Code, Pi, Ollama &

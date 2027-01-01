@@ -235,7 +235,7 @@
     if (cad && cad.enabled && cad.card) lines.push(P.formatCadence(cad.card));
     const hw = hwBudget(d.hardware);
     if (hw) lines.push(P.formatConstraints({ maxTokens: hw.maxTokens, maxFileLoc: 350, gamedev: Boolean(hw.gamedev) }));
-    if (d.autoDecide) lines.push(P.formatAutoDecide());
+    if (d.autoDecide) lines.push(P.formatAutoDecide()); if (d.microPass) lines.push(P.formatMicroPassPlan(d.microPass)); // v0.7.1: refactor macro auto-attach [!MICRO_PASS] plan
     return lines.join("\n\n");
   }
 
@@ -268,7 +268,7 @@
   on("export-backup", "click", async () => {
     const data = await store.get(null);
     const backup = TruncadorRedactor.redactDeep({
-      app: "truncador", version: "0.7.0", exportedAt: new Date().toISOString(), data,
+      app: "truncador", version: "0.7.1", exportedAt: new Date().toISOString(), data,
     }).value;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);

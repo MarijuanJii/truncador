@@ -4,12 +4,12 @@
 
 > 🌐 **English** · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Português (Brasil)](docs/README.pt-BR.md)
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.7.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
-[![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-Install%20v0.7.0-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/truncador/)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.7.1-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-Install%20v0.7.1-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/truncador/)
 
 # Truncador — Meta-Harness & Context Compressor (for OpenCode, Claude Code, Pi, Ollama & llama.cpp)
 
-**v0.7.0** — an honest **meta-harness & context compressor**: Truncador sits on top of
+**v0.7.1** — an honest **meta-harness & context compressor**: Truncador sits on top of
 whatever AI harness you already drive and adds **role-based local & LAN node routing**,
 deterministic Sentinel QA gating, operator-locked model policy, and redacted checkpoints
 that outlive any context window. `/deck` Web Cockpit PWA fully i18n in 10 languages with
@@ -24,7 +24,7 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
 
 ## 60-Second Quickstart
 
-1. **Install** — grab v0.7.0 from the Chrome Web Store or Firefox Add-ons badges above,
+1. **Install** — grab v0.7.1 from the Chrome Web Store or Firefox Add-ons badges above,
    or `node scripts/build-chromium.mjs` and load `dist-chromium/` unpacked.
 2. **Start the daemon** — `node runner/truncador-runner.mjs` binds `127.0.0.1:4815`
    and prints your `TRUNCADOR_SECRET` (keep it local).
@@ -43,7 +43,11 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
 | Prompt injection | Untrusted text runs wild | Fence neutralization + invisible-Unicode/BiDi stripper before AI ingestion |
 | Model drift | Providers swap models silently | Operator-locked pin/exclude policy; AI-driven mutation gets `403 POLICY_LOCKED` |
 
-## What's new in v0.7.0
+## What's new in v0.7.1
+
+- 🪚 **Human-audit micro-pass slicer** — `[!MICRO_PASS: max_lines=400, max_files=4]` slices multi-file work into numbered Pass 1/N steps (≤3 deliverables each) with a per-file intent line; over-budget diffs draw a `DIFF_BUDGET_EXCEEDED` warning (`TRUNCADOR_MAX_DIFF_LINES`, default 400) with a split plan.
+
+## What shipped in v0.7.0
 
 - 🔒 **Operator-Locked Model Policy** — `~/.config/truncador/model-policy.json` (0600):
   pin or exclude models per role with `strictPin` fail-closed; AI sessions get `403
@@ -51,9 +55,7 @@ Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no te
 - 🕵️ **Invisible Unicode & BiDi Stripper** — zero-width, bidi-override and tag characters
   are stripped before any text reaches an AI (prompt-injection hardening at ingestion and
   at every checkpoint boundary).
-- 🧾 **Execution-Trace Receipts + Skeptic Diff Critic** — Sentinel FAIL receipts carry the
-  exit code and a redacted `file:line` trace with anti/fix patterns; `/deck/diff/critique`
-  strips builder excuses and verdicts the raw diff.
+- 🧾 **Execution-Trace Receipts + Skeptic Diff Critic** — Sentinel FAIL receipts carry the exit code and a redacted `file:line` trace; `/deck/diff/critique` strips builder excuses, verdicts the raw diff, adds per-file intent lines, and draws a `DIFF_BUDGET_EXCEEDED` warning (`TRUNCADOR_MAX_DIFF_LINES`, default 400) with a `[!MICRO_PASS]` split plan.
 - ⏱️ **Session Turn Cap** — `TRUNCADOR_SESSION_MAX_TURNS` (default 40) ends runaway
   sessions deterministically instead of burning tokens forever.
 - 🎛️ **Universal VRAM Presets + Pipeline Macros** — brand-free tiers (6–8GB / 12GB /
@@ -148,6 +150,7 @@ one tab away in Pro mode but are always one click from Simple:
 | `[!CONSTRAINTS]` | Hard bounds: token budget, hardware ceiling, forbidden actions — plus `style=extract_not_golf` on every handoff (clean vertical code; no golfed one-liners). |
 | `[!AUTO_DECIDE]` | Delegates the split decision to the AI (with `⚡ Pick Recommended` chip). |
 | `[!THINKING]` | Reasoning-effort dial: `off / low / med / high / auto`. Closed enum — unknown levels are rejected, never guessed. |
+| `[!MICRO_PASS]` | Human-audit budget: `[!MICRO_PASS: max_lines=400, max_files=4]` slices multi-file work into numbered Pass 1/N micro-steps (≤3 deliverables each) so every diff stays small enough to audit by hand. |
 | `[!CHECKPOINT]` | Marks a resumable state boundary in the stream. |
 | `[!SAY:]` | Voice Co-Director: speaks the enclosed text aloud via local TTS — redacted before it reaches any speaker. |
 | `[!ASK_VOICE:]` | Asks a question and listens for one spoken answer via local STT (one-shot). |
@@ -328,8 +331,9 @@ npm run setup                     # installs the native-messaging host for 1-cli
 
 ## Release history
 
-Full version history (v0.2.3 → v0.7.0): [CHANGELOG.md](CHANGELOG.md). Current release
-**v0.7.0** — honest meta-harness repositioning, operator-locked model policy,
+Full version history (v0.2.3 → v0.7.1): [CHANGELOG.md](CHANGELOG.md). Current release
+**v0.7.1** — human-audit micro-pass slicer (`[!MICRO_PASS]`, `DIFF_BUDGET_EXCEEDED` sentinel),
+on top of honest meta-harness repositioning, operator-locked model policy,
 invisible-Unicode/BiDi stripper, execution-trace FAIL receipts + skeptic diff critic,
 session turn cap, universal VRAM presets with RAM-aware sizing, and pipeline macros.
 

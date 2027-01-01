@@ -16,7 +16,9 @@
  * v0.6.2 memory upgrades: optional `scope` sub-facet filters recall pre-BM25,
  * Ebbinghaus decay (×0.97 / 7d unreferenced) with a +0.15 Sentinel-PASS boost,
  * and remote-spoke notes are weight-capped ≤0.35, fenced on recall and never
- * auto-promoted to the playbook (Vector C). Pure helpers live in memory-core.mjs.
+ * auto-promoted to the playbook (Vector C). v0.7.0 adds recallTrace(): Sentinel
+ * FAIL execution traces recall matching {antiPattern, fixPattern} rescues.
+ * Pure helpers live in memory-core.mjs.
  */
 
 import { createHash, randomBytes } from "node:crypto";
@@ -257,6 +259,24 @@ export function createArchitectMemory(opts = {}) {
     return livePotentials().filter((p) => p.weight >= CARTRIDGE_EXPORT_MIN_WEIGHT);
   }
 
+  /** v0.7.0 execution-trace recall: given failing output (e.g. a Sentinel FAIL receipt),
+   * surface the contrastive rescues whose antiPattern overlaps the trace's tokens
+   * (≥30%, strongest weight first) so the retry turn carries known fixes. Pure read. */
+  function recallTrace(text, opts = {}) {
+    const qToks = new Set(tokenize(text));
+    if (!qToks.size) return { ok: true, matches: [], log: "[!TRACE_RECALL: empty]" };
+    const topK = Number(opts.topK) > 0 ? Math.floor(Number(opts.topK)) : POTENTIAL_TOP_K;
+    const scored = livePotentials().map((p) => {
+      const pToks = new Set(tokenize(`${p.antiPattern} ${p.errorSignature}`));
+      let shared = 0;
+      for (const t of pToks) if (qToks.has(t)) shared += 1;
+      return { p, overlap: shared / Math.max(1, Math.min(pToks.size, qToks.size)) };
+    }).filter((x) => x.overlap >= 0.3).sort((a, b) => b.p.weight - a.p.weight || b.overlap - a.overlap);
+    const matches = scored.slice(0, topK)
+      .map(({ p }) => ({ id: p.id, antiPattern: p.antiPattern, fixPattern: p.fixPattern, weight: Number(p.weight.toFixed(3)) }));
+    return { ok: true, matches, log: `[!TRACE_RECALL: ${matches.length}]` };
+  }
+
   /** Sleep-time compaction: fold updates into canonical lines, drop the dead. */
   function compact() {
     const live = liveNotes();
@@ -295,6 +315,6 @@ export function createArchitectMemory(opts = {}) {
     return { ok: true, path: playbookPath, lessons: lines.length - 2, tokens };
   }
 
-  return { appendNote, override, supersede, noteCleanPass, recall, compact, promotePlaybook, liveNotes,
+  return { appendNote, override, supersede, noteCleanPass, recall, recallTrace, compact, promotePlaybook, liveNotes,
     capturePotential, recallPotentials, verifiedPotentials, livePotentials, archivePath, playbookPath };
 }

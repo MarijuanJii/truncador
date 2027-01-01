@@ -15,7 +15,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { parseNvidiaSmi, recommendTier, buildServerCommand, TIERS } from "../scripts/tune.mjs";
+import { parseNvidiaSmi, recommendTier, buildServerCommand, ramProfile, TIERS } from "../scripts/tune.mjs";
 import { createInvite, parseInvite, buildJoinCommand, joinHost, DEFAULT_SIDECAR_ROLES } from "../scripts/invite.mjs";
 import { signRequest } from "../runner/truncador-runner.mjs";
 import { createZkPeerAuth } from "../runner/zk-peer-auth.mjs";
@@ -34,12 +34,27 @@ test("parseNvidiaSmi parses CSV rows and drops malformed ones", () => {
 });
 
 test("recommendTier picks the richest tier that fits the summed VRAM", () => {
-  assert.equal(recommendTier(parseNvidiaSmi("RTX 4070 Ti, 50, 100, 12288")).tier, "workhorse");
+  assert.equal(recommendTier(parseNvidiaSmi("RTX 4070 Ti, 50, 100, 12288")).tier, "12gb");
   const two = parseNvidiaSmi("RTX 3060, 50, 100, 12288\nRTX 3060, 50, 100, 12288\n");
-  assert.equal(recommendTier(two).tier, "architect"); // 24 GB total → top tier
-  assert.equal(recommendTier(parseNvidiaSmi("GTX 1060, 60, 3000, 6144")).tier, "verifier");
+  assert.equal(recommendTier(two).tier, "16gb-24gb-plus"); // 24 GB total → top tier
+  assert.equal(recommendTier(parseNvidiaSmi("GTX 1060, 60, 3000, 6144")).tier, "6gb-8gb");
   assert.equal(recommendTier([]).tier, "cpu-only");
   assert.equal(TIERS.at(-1).minVramMiB, 0); // cpu fallback always matches
+});
+
+test("v0.7.0 universal tiers are brand-free and RAM auto-sizing kicks in under 48 GiB", () => {
+  for (const t of TIERS) assert.doesNotMatch(t.label, /RTX|Pascal|GeForce/i); // no GPU-brand labels
+  const byTier = Object.fromEntries(TIERS.map((t) => [t.tier, t]));
+  assert.equal(byTier["6gb-8gb"].ctx, 2_048);
+  assert.equal(byTier["12gb"].ctx, 4_096);
+  assert.equal(byTier["16gb-24gb-plus"].ctx, 8_192);
+  const low = ramProfile(32 * 1024 ** 3); // 32 GiB → quantized KV cache
+  assert.equal(low.ramGiB, 32);
+  assert.equal(low.cacheTypeK, "q8_0");
+  assert.match(buildServerCommand(byTier["12gb"], { port: 4812, ram: low }), /--cache-type-k q8_0/);
+  const high = ramProfile(64 * 1024 ** 3); // ≥48 GiB → full precision
+  assert.equal(high.cacheTypeK, null);
+  assert.doesNotMatch(buildServerCommand(byTier["12gb"], { port: 4812, ram: high }), /cache-type-k/);
 });
 
 test("buildServerCommand emits a single-slot llama-server line with ctx override", () => {

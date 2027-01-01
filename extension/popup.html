@@ -10,10 +10,10 @@
 <body class="mode-simple">
   <header class="topbar">
     <div class="topbar-row"><h1><img class="brand-icon" src="icons/bracket-slice.svg" width="28" height="28" alt="" /> Truncador</h1>
-      <div class="topbar-actions"><span id="bridge-pill" class="status-pill status-off" data-i18n-title="bay.bridgeStatus" title="Bridge">🌉 —</span><span id="runner-pill" class="status-pill status-off" data-i18n-title="bay.runnerStatus" title="Runner">🛰️ —</span><span class="version version-badge">v0.6.3</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button><button id="bay-bell" class="bay-bell" data-i18n-title="bay.bellTitle" data-hint-key="hint.bayBell" title="Notification Bay">🔔<span id="bay-badge" class="bay-badge" hidden>0</span></button></div>
+      <div class="topbar-actions"><span id="bridge-pill" class="status-pill status-off" data-i18n-title="bay.bridgeStatus" title="Bridge">🌉 —</span><span id="runner-pill" class="status-pill status-off" data-i18n-title="bay.runnerStatus" title="Runner">🛰️ —</span><span class="version version-badge">v0.7.0</span><button id="hints-pill" class="hints-pill" data-hint-key="hint.hintsPill">💡</button><button id="bay-bell" class="bay-bell" data-i18n-title="bay.bellTitle" data-hint-key="hint.bayBell" title="Notification Bay">🔔<span id="bay-badge" class="bay-badge" hidden>0</span></button></div>
     </div>
     <div class="topbar-kill-row"><button id="kill-btn" class="kill-btn" data-i18n="kill.compact" data-i18n-title="kill.title" data-hint-key="hint.killBtn" title="Emergency stop (Alt+Shift+K)">🛑 Kill</button><span id="halted-badge" class="halted-badge" hidden data-i18n="kill.haltedBadge">HALTED</span><span id="model-pill" class="autoai-pill autoai-off" title="Live model status">⚪ No model in use</span></div>
-    <p class="tagline" data-i18n="app.tagline">Deterministic multi-AI execution engine &amp; context compressor</p>
+    <p class="tagline" data-i18n="app.tagline">Meta-Harness &amp; Context Compressor — local &amp; LAN node routing</p>
   </header>
 
   <div id="badge-note" class="badge-note" role="status">
@@ -80,12 +80,12 @@
 
       <label class="checkbox-row"><input id="roadmap-toggle" type="checkbox" data-hint-key="hint.roadmapToggle" /><span data-i18n="presets.roadmap">Roadmap Architect prompt ([!ROADMAP])</span></label>
 
-      <!-- Hardware Auto-Configure presets → [!CONSTRAINTS] + chunker budget -->
+      <!-- Universal VRAM-tier presets → [!CONSTRAINTS] + chunker budget (v0.7.0: brand-free) -->
       <h2 data-i18n="hardware.title">Hardware Auto-Configure</h2>
-      <div class="hw-row"><label for="hw-preset" data-i18n="hardware.preset">GPU budget</label><select id="hw-preset" data-hint-key="hint.hwPreset">
-        <option value="off" data-i18n="hardware.off">Off</option>
-        <option value="rtx4070ti" data-i18n="hardware.rtx4070ti">RTX 4070 Ti — 4,096 tokens</option>
-        <option value="pascal6gb" data-i18n="hardware.pascal6gb">Pascal 6GB — 1,800 tokens</option>
+      <div class="hw-row"><label for="hw-preset" data-i18n="hardware.preset">VRAM tier</label><select id="hw-preset" data-hint-key="hint.hwPreset"><option value="off" data-i18n="hardware.off">Off</option>
+        <option value="6gb-8gb" data-i18n="hardware.tier68">6–8GB VRAM — 2,048 tokens</option>
+        <option value="12gb" data-i18n="hardware.tier12">12GB VRAM — 4,096 tokens</option>
+        <option value="16gb-24gb-plus" data-i18n="hardware.tier1624">16–24GB+ VRAM — 8,192 tokens</option>
         <option value="gamedev" data-i18n="hardware.gamedev">🎮 Game Dev (Godot/Unity/Bevy) — 4,096 tokens</option>
         <option value="custom" data-i18n="hardware.custom">Custom…</option>
       </select></div>
@@ -286,7 +286,7 @@
       <span id="backup-status" class="status" role="status"></span>
 
       <h3 data-i18n="backup.danger">Danger zone</h3>
-      <button id="wipe-all" class="danger" data-i18n="backup.wipe" data-hint-key="hint.wipeAll">Wipe all local Truncador data</button>
+      <button id="wipe-all" class="danger" data-i18n="backup.wipe" data-hint-key="hint.wipeAll">Wipe all local Truncador data</button><button id="clear-antibody" class="danger" data-i18n="deck.clearAntibody" data-hint-key="hint.clearAntibody">Clear-Antibody (immune memory)</button>
     </section>
   </div>
 

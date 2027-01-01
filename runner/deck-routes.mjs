@@ -25,6 +25,7 @@ import { verifySignature } from "./http-auth.mjs"; // v0.6.2 Vector A: HMAC-gate
 import { topologyNodes, antibodyRules, latestSentinelPass } from "./v050-routes.mjs"; // shared sanitize
 import { loadContracts, verifyContracts, collectSourceTexts } from "./contract-guard.mjs";
 import { createArchitectMemory } from "./architect-memory.mjs";
+import { criticOnlyDiff } from "./diff-critic.mjs"; // v0.7.0: skeptic diff critic (builder-excuse stripper)
 import { sharedHandoffVault } from "./handoff-vault.mjs"; // same RAM vault the signed /handoff routes use
 
 const DECK_DIR = join(dirname(fileURLToPath(import.meta.url)), "deck");
@@ -259,6 +260,8 @@ export function createDeckRoutes(deps = {}) {
     const locale = LOCALE_ROUTE_RE.exec(pathname);
     const localeOk = !!(locale && DECK_LOCALE_LANGS.has(locale[1])); // allowlist hit → safe filename
     if (deps.bay && req.method === "POST" && (pathname === "/deck/bay" || pathname === "/deck/bay/done")) return bayRoute(req, res, pathname);
+    if (req.method === "POST" && pathname === "/deck/antibody/clear") return antibodyClearRoute(req, res, pathname); // v0.7.0: Clear-Antibody — HMAC-gated immune-memory wipe
+    if (req.method === "POST" && pathname === "/deck/diff/critique") return diffCritiqueRoute(req, res, pathname); // v0.7.0: skeptic verification of builder diffs
     if (!asset && !jsonRoute && pathname !== "/deck/events" && !localeOk) return false;
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD", "content-type": "application/json" });
@@ -291,5 +294,28 @@ export function createDeckRoutes(deps = {}) {
     }
     const ev = deps.bay.markDone(payload.id, Array.isArray(payload.actions) ? payload.actions : []);
     return ev ? sendJson(res, 200, { ok: true, event: ev, unread: deps.bay.unreadCount() }) : sendJson(res, 404, { error: "NO_SUCH_EVENT" });
+  }
+
+  /** v0.7.0 Clear-Antibody: wipe immune memory. HMAC-gated like bayRoute — the deck PWA has no secret, so only the operator's signed extension call lands. */
+  async function antibodyClearRoute(req, res, pathname) {
+    let raw = "";
+    try { raw = await readBody(req); } catch (err) { return sendJson(res, 413, { error: "BODY_TOO_LARGE" }); }
+    if (!deckSigned(req, pathname, raw)) return sendJson(res, 401, { error: "AUTH_REQUIRED" });
+    const before = deps.antibodies.snapshot().length;
+    deps.antibodies.reset();
+    if (deps.audit) await deps.audit.append({ type: "antibody-clear", cleared: before });
+    return sendJson(res, 200, { ok: true, cleared: before });
+  }
+
+  /** v0.7.0 skeptic diff critic: HMAC-gated; strips builder excuses from a raw unified diff and reports what actually changed (metadata only). */
+  async function diffCritiqueRoute(req, res, pathname) {
+    let raw = "";
+    try { raw = await readBody(req); } catch (err) { return sendJson(res, 413, { error: "BODY_TOO_LARGE" }); }
+    if (!deckSigned(req, pathname, raw)) return sendJson(res, 401, { error: "AUTH_REQUIRED" });
+    let payload = null;
+    try { payload = JSON.parse(raw || "{}"); } catch (err) { return sendJson(res, 400, { error: "BAD_JSON" }); }
+    const critique = criticOnlyDiff(payload.diff);
+    if (deps.audit) await deps.audit.append({ type: "diff-critique", verdict: critique.verdict, files: critique.fileCount, claims: critique.suspiciousClaims });
+    return sendJson(res, 200, { ok: true, critique });
   }
 }

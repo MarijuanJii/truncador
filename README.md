@@ -4,59 +4,73 @@
 
 > 🌐 **English** · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Deutsch](docs/README.de.md) · [Français](docs/README.fr.md) · [Português (Brasil)](docs/README.pt-BR.md)
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.6.2-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20v0.7.0-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/truncador/eelhghpociefkobcclgiaphbeopeaino)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-Install%20v0.7.0-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/truncador/)
 
-# Truncador — Deterministic Multi-AI Agent Harness & Context Compressor
+# Truncador — Meta-Harness & Context Compressor (for OpenCode, Claude Code, Pi, Ollama & llama.cpp)
 
-**v0.6.2** — a deterministic multi-AI **agent harness** & context compressor:
-local-first secret redaction, Sentinel QA gating, the `/deck` Web Cockpit PWA
-fully i18n in 10 languages with Notification Bay and Bridge/Runner pills, Ed25519 TOFU multi-GPU orchestration. Zero runtime npm dependencies.
+**v0.7.0** — an honest **meta-harness & context compressor**: Truncador sits on top of
+whatever AI harness you already drive and adds **role-based local & LAN node routing**,
+deterministic Sentinel QA gating, operator-locked model policy, and redacted checkpoints
+that outlive any context window. `/deck` Web Cockpit PWA fully i18n in 10 languages with
+Notification Bay and Bridge/Runner pills. Zero runtime npm dependencies.
 
 Truncador survives the death of context windows. It compresses rolling project
 state into redacted checkpoints, produces one-click handoffs between a **Cloud
 Architect** (the AI planning your work) and a **Local Workhorse** (the model
 executing it), and gates every QA step through a local Sentinel referee before any failure receipt is allowed to burn another turn.
 
-Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no telemetry, no dependencies — not even at build time. Available on the **Chrome Web Store**, or load the repo build unpacked (see *Verify & load* below).
+Everything stays in `chrome.storage.local` and on `127.0.0.1`. No servers, no telemetry, no dependencies — not even at build time. Available on the **Chrome Web Store** and **Firefox Add-ons**, or load the repo build unpacked (see *Verify & load* below).
 
-## The nervous system at a glance
+## 60-Second Quickstart
 
-| Organ | Component | What it does |
+1. **Install** — grab v0.7.0 from the Chrome Web Store or Firefox Add-ons badges above,
+   or `node scripts/build-chromium.mjs` and load `dist-chromium/` unpacked.
+2. **Start the daemon** — `node runner/truncador-runner.mjs` binds `127.0.0.1:4815`
+   and prints your `TRUNCADOR_SECRET` (keep it local).
+3. **Hand off work** — open the popup, pick your VRAM tier (or run `npm run tune` for an
+   exact command), press ▶ Start Runner, and Compact Send your first checkpoint. Any
+   harness reading stdin or the clipboard gets redacted, budgeted context from turn one.
+
+## Why Truncador (Meta-Harness) vs. Standard Harnesses
+
+| | Standard harness alone | Truncador on top |
 |---|---|---|
-| 👀 **Eyes & Hands** | Observer (`content.js` + 📸 Snap Tab) · runner drivers | Sees the DOM, reloads/clicks/types — self-tests UI with no human in the loop. |
-| 👄 **Mouth & Ears** | Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`) | Local TTS speaks redacted text aloud; STT listens for one spoken answer. |
-| 🧠 **Working Memory** | Checkpoints, Deep Save, crash-resume step journal | ≤180/≤1,200-token state that survives context-window death *and* process crashes. |
-| 📚 **Long-Term Memory** | Architect archive (lessons + `[!POTENTIAL_PATTERN]`), 👑 Grand Ledger | Weighted lessons and contrastive breakthroughs, exportable as signed cartridges. |
-| 🛡️ **Immune System** | Self-Healing Antibodies + Sentinel gate | Learns from every FAIL receipt; the deterministic referee never burns a third turn. |
-| 🦴 **Spine & Reflex Arc** | Context-budget spine (`context-budget.mjs`) + grammar schemas | Dynamic `[!ENV_BUDGET]`, pre-mortem invariants, U-curve goal anchors and fresh-context handoff keep long runs on rails with no human babysitter. |
+| Context-window death | Session restarts; state lost | ≤180/≤1,200-token redacted checkpoints + crash-resume journal outlive any window |
+| Secrets in prompts | Whatever the harness redacts | Two-tier local redactor gates everything before it leaves the machine |
+| QA honesty | The model grades its own homework | Deterministic Sentinel: exit codes, skeptic diff critique, FAIL receipts with execution traces |
+| Hardware fit | One model size fits all | Role-based routing across local + LAN nodes by VRAM tier — locked or dynamic |
+| Prompt injection | Untrusted text runs wild | Fence neutralization + invisible-Unicode/BiDi stripper before AI ingestion |
+| Model drift | Providers swap models silently | Operator-locked pin/exclude policy; AI-driven mutation gets `403 POLICY_LOCKED` |
 
-## What's new in v0.6.2
+## What's new in v0.7.0
 
-- 📈 **Monotonic Capability Envelopes** — role budgets only ratchet upward mid-run;
-  a downgrade needs an explicit `[!LESSON_OVERRIDE]`, never a silent reset.
-- 🔁 **Fence-Free Stage Handoff** — `[!STAGE_HANDOFF]...[/STAGE_HANDOFF]` moves raw
-  work between stages with zero fence escaping; `/deck` keeps a Raw Handoff Vault.
-- 🛡️ **Output Guards + Contract Lock** — Smart-Quote & Completeness guards stop
-  truncated answers; `[!API_LOCK]` freezes an API contract for the whole run.
-- 🧬 **Contrastive Memory** — the Architect archive is unbounded and distills
-  `{ antiPattern, fixPattern }` breakthroughs (top-2 recall on Sentinel FAIL),
-  exporting verified lessons (`weight ≥ 0.65`) as Ed25519-signed cartridge packs.
-- 📓 **Crash-Resume Step Journal** — every step is journaled; a dead runner resumes
-  exactly where it stopped, `[!LEASE]` scopes intact.
-- 🗂️ **Multi-Tab Cloud Routing** — cloud slots route across tabs with automatic DOM
-  rollover at the tab ceiling; one-click **Selector Doctor** repairs broken harness selectors.
-- 🏟️ **`/arena` Benchmarker + Project & Doctor APIs** — UCB1-fed leaderboard; `POST /project/scan` matches cartridges to your stack, `POST /doctor/repair` applies safe fixes, `npm run invite --stream` adds a validated StreamSync room link to every invite.
+- 🔒 **Operator-Locked Model Policy** — `~/.config/truncador/model-policy.json` (0600):
+  pin or exclude models per role with `strictPin` fail-closed; AI sessions get `403
+  POLICY_LOCKED`, only human-signed POSTs mutate, every change alerts the Notification Bay.
+- 🕵️ **Invisible Unicode & BiDi Stripper** — zero-width, bidi-override and tag characters
+  are stripped before any text reaches an AI (prompt-injection hardening at ingestion and
+  at every checkpoint boundary).
+- 🧾 **Execution-Trace Receipts + Skeptic Diff Critic** — Sentinel FAIL receipts carry the
+  exit code and a redacted `file:line` trace with anti/fix patterns; `/deck/diff/critique`
+  strips builder excuses and verdicts the raw diff.
+- ⏱️ **Session Turn Cap** — `TRUNCADOR_SESSION_MAX_TURNS` (default 40) ends runaway
+  sessions deterministically instead of burning tokens forever.
+- 🎛️ **Universal VRAM Presets + Pipeline Macros** — brand-free tiers (6–8GB / 12GB /
+  16–24GB+) with RAM-aware KV-cache sizing, plus one-click *Safe Modular Refactor*,
+  *Bug Hunt + Regression Test* and *Game-Dev 60-FPS Check* macros in Pro → Presets.
 
-**v0.6.2 on top of v0.6.0/v0.5.0:** `/deck` cockpit i18n across 10 languages (locale bundles served at `/deck/locales/<lang>.json`, topbar language selector), 🔔 Notification Bay, Bridge & Runner header pills — everything from earlier versions stays current; see the changelog below.
+Built on the v0.6.x core (`/deck` i18n, Notification Bay, contrastive memory, crash-resume
+journal, multi-tab cloud routing): full history in [CHANGELOG.md](CHANGELOG.md).
 
 ## Why Most AI Tools Fail on 8GB–16GB Consumer GPUs
 
 You do not need a cloud bill or a 24GB card to run a serious AI workflow. This
-rig is a **desktop PC — AMD Ryzen 7 5800X3D + RTX 4070 Ti 12GB — with a spare
+rig is a **desktop PC — AMD Ryzen 7 5800X3D + a 12GB GPU — with a spare
 GTX 1080 8GB sidecar on the LAN/Tailscale mesh** plus a **free cloud Architect
 tier**: strict anonymization keeps secrets home, redacted checkpoints keep
 context windows alive, and the local Sentinel keeps small models honest. The
-4070 Ti runs the Workhorse, the 1080 takes Verifier duty; nothing else leaves your network.
+12GB card runs the Workhorse, the 1080 takes Verifier duty; nothing else leaves your network. Truncador's presets are brand-free VRAM tiers (6–8GB / 12GB / 16–24GB+), so any card from a GTX 1060 to an RTX 4090 finds its budget.
 
 ## The 6-Role Autonomous Stack
 
@@ -115,7 +129,7 @@ one tab away in Pro mode but are always one click from Simple:
 
 | Action | Where it lives | What it does |
 |---|---|---|
-| **Auto-Configure** | Pro → Presets → Hardware Auto-Configure | Picks a GPU budget (RTX 4070 Ti = 4,096 tok / Pascal 6GB = 1,800 tok / Custom), writes `[!CONSTRAINTS]`, and arms the chunker budget. `[!AUTO_DECIDE]` lets the AI choose the split instead. |
+| **Auto-Configure** | Pro → Presets → Hardware Auto-Configure | Picks a VRAM-tier budget (6–8GB = 2,048 tok / 12GB = 4,096 / 16–24GB+ = 8,192 / 🎮 Game Dev = 4,096 / Custom), writes `[!CONSTRAINTS]`, and arms the chunker budget. `[!AUTO_DECIDE]` lets the AI choose the split instead. |
 | **Compact Send** | Pro → Checkpoints | Copies a ≤180-token redacted checkpoint — the surgical handoff when the window is nearly full. |
 | **Deep Save** | Pro → Checkpoints | Full structured Deep Save schema (≤1,200 tokens, redacted): dirty files, last command, uncommitted diff, test status, next step. |
 | **Chunk & Send** | Pro → Bridge / chunker | Splits over-budget payloads into labeled `[CHUNK i/N]` pieces — `manual` (step through) or `auto` (sequenced sends with delay + kill-switch cancel hook). |
@@ -148,14 +162,20 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
 - **cloud** tier: adds PII and network identifiers (emails, `.internal` /
   `.lan` / `.corp` hosts) for anything that leaves the machine.
 
-### Hardware presets
+### Hardware presets (universal VRAM tiers)
 
 | Preset | Budget | Use case |
 |---|---|---|
-| RTX 4070 Ti | 4,096 tokens | Local 12GB workhorse + frontier cloud architect. |
-| Pascal 6GB | 1,800 tokens | Older GPU; forces aggressive compaction. |
+| 6GB–8GB VRAM | 2,048 tokens | Older/smaller cards; forces aggressive compaction. |
+| 12GB VRAM | 4,096 tokens | Local workhorse + frontier cloud architect. |
+| 16GB–24GB+ VRAM | 8,192 tokens | Roomy rigs; deep handoffs without chunking. |
 | 🎮 Game Dev | 4,096 tokens | Godot/Unity/Bevy — injects `gamedev=strict` GC + modularity rules into `[!CONSTRAINTS]`. |
 | Custom… | 256+ (step 256) | Any rig; feeds the chunker directly. |
+
+Legacy stored keys (`rtx4070ti`, `pascal6gb`) resolve seamlessly to their new tiers.
+Pipeline macros in Pro → Presets apply full step configs in one click: *Safe Modular
+Refactor* (Architect / Standard / Deep) · *Bug Hunt + Regression Test* (Devil's
+Advocate / Adversarial / Exhaustive) · *Game-Dev 60-FPS Check* (Reviewer / Pragmatic_Ship / Standard).
 
 ### Session tools
 
@@ -180,10 +200,12 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
 - Serialized FIFO mutex, idempotent dispatch via `idempotencyKey`, 20s
   token-stall watchdog, process-group cleanup on kill/shutdown.
 - **Sentinel gate** (`sentinel-gate.mjs`): Verifier → Sentinel → Architect per
-  QA step. Failures produce a surgical FAIL receipt ≤180 tokens, redacted
-  through TruncadorRedactor. The same `stepId+diffSignature` failing twice
-  consecutively trips **2-Turn Escalation**: the run halts with
+  QA step. Failures produce a surgical FAIL receipt ≤180 tokens with exit code +
+  redacted `file:line` execution trace, redacted through TruncadorRedactor. The same
+  `stepId+diffSignature` failing twice consecutively trips **2-Turn Escalation**: the run halts with
   `ESCALATION_REQUIRED` instead of burning a third turn.
+- **Session turn cap** — every AI session dies at `TRUNCADOR_SESSION_MAX_TURNS`
+  (default 40) turns; `list()` reports live turn counts.
 
 ### Private-only security model
 
@@ -195,8 +217,10 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
 - **Trusted-Friends-Only Pooling** — pool GPUs only with trusted peers over a private
   Tailscale/WireGuard tailnet; friends get stateless inference roles (`verifier`,
   `distiller`, `scribe` — zero disk/shell access), code-execution workhorses stay private.
+- **Full defense map** — the 12-layer defense-in-depth security matrix lives in
+  [SECURITY.md](SECURITY.md).
 
-### Node cluster (v0.3.0-dev)
+### Node cluster — role-based local & LAN routing (v0.3.0)
 
 `runner/node-registry.mjs` turns one rig into a fleet view: peers come from
 `TRUNCADOR_NODES` (JSON array or comma-separated URLs) or
@@ -210,6 +234,9 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
   deterministic — locked specialists win over dynamic fallbacks, ties break on
   more idle slots then id. One click in the popup's **Node Cluster** panel
   (`extension/popup-nodes.js`, Pro → Bridge) flips a node between the two modes.
+- **Operator model policy** — `selectNodeForRole()` also filters every probe
+  against `~/.config/truncador/model-policy.json` (pin/exclude per role,
+  `strictPin` fail-closed), so a locked fleet never routes to a banned model.
 - **Saboteur sandbox** (`runner/sandbox-runner.mjs`): bounded test batches run
   in a throwaway rootless Podman container (Docker fallback) — read-only repo
   mount, tmpfs scratch, `--network=none --memory=512m --cpus=1`, ≤30s cap. No
@@ -219,25 +246,12 @@ Command prefix is configurable: `[!` canonical, `::` and `@trunc:` accepted.
   whichever node advertises the `observer` role.
 - **`node scripts/doctor.mjs`** — one-click ✅/⚠️/❌ stack check (runner,
   llama-server slot headroom, GPU, sandbox readiness, provider timeouts) in
-  ~1.5s; **`npm run bump -- <semver>`** moves all five versioned files in
+  ~1.5s; **`npm run bump -- <semver>`** moves all versioned files in
   lockstep and the audit re-checks the same lockstep every release.
 
 ### Decentralized Indie Studio Fleet
 
-No central server, no account, no cloud broker — a studio is just friends' machines joined by invite tokens to one host's registry:
-
-```mermaid
-flowchart LR
-  subgraph Host["<b>You (Host Rig)</b>"]
-    H1["<b>Architect + Sentinel</b><br/><i>/nodes registry · hash-chained audit</i>"]
-  end
-  subgraph Peers["<b>Peer Rigs (Invite-Joined)</b>"]
-    P1["<b>Workhorse</b> <i>(12GB local LLM)</i><br/><b>Verifier · Observer · Scout</b> <i>(spare GPU)</i>"]
-  end
-  Host <-->|"ZK handshake · HMAC POST /nodes<br/><i>SSE events · Ed25519 TOFU-pinned · tamper-evident chain</i>"| Peers
-```
-
-Hot-swap playbook (swap a friend's box in/out mid-session without losing role coverage): [RECIPES.md](RECIPES.md) § Hot-Swap Cluster.
+No central server, no account, no cloud broker — a studio is just friends' machines joined by invite tokens to one host's registry (ZK handshake · HMAC `POST /nodes` · SSE events · Ed25519 TOFU-pinned · tamper-evident chain). Hot-swap playbook (swap a friend's box in/out mid-session without losing role coverage): [RECIPES.md](RECIPES.md) § Hot-Swap Cluster.
 
 ### Hardening & Tamper Evidence (v0.4.0 Pass 2C)
 
@@ -261,11 +275,11 @@ Hot-swap playbook (swap a friend's box in/out mid-session without losing role co
 
 ### Game Dev & Community Compute Pooling (v0.4.0)
 
-- **`node scripts/tune.mjs`** (`npm run tune`) — reads `nvidia-smi`, maps VRAM
-  to a tier (scout / workhorse / architect), prints the exact
-  `llama-server` command for your card, and with `--bench` measures real
-  decode tok/s against a running server. Single-slot friendly: it plans for
-  `total_slots = 1`.
+- **`node scripts/tune.mjs`** (`npm run tune`) — reads `nvidia-smi`, maps VRAM to a
+  universal tier (6–8GB / 12GB / 16–24GB+ / CPU-only), auto-sizes the KV cache for
+  your RAM (`--cache-type-k q8_0` below 48 GiB), prints the exact `llama-server`
+  command for your card, and with `--bench` measures real decode tok/s against a
+  running server. Single-slot friendly: it plans for `total_slots = 1`.
 - **`node scripts/invite.mjs`** (`npm run invite`) — mints a base64url invite
   token (host URL, node id, fresh ZK keypair, runner secret, expiry). The
   friend runs the printed one-liner; joining does zk-challenge → sign →
@@ -302,40 +316,22 @@ node scripts/build-firefox.mjs    # → dist-firefox/ + .zip/.xpi
 # Local orchestration daemon (prints TRUNCADOR_SECRET — keep it local)
 node runner/truncador-runner.mjs  # listens on http://127.0.0.1:4815
 
-# v0.4.0: hardware tuner + friend invite minting
-npm run tune                      # tier recommendation + llama-server command (--bench to measure)
+# Hardware tuner + friend invite minting
+npm run tune                      # universal VRAM tier + RAM-aware llama-server command (--bench to measure)
 npm run invite                    # prints a join one-liner for a friend's machine
-npm run setup                     # v0.6.3: installs the native-messaging host for 1-click Start/Stop (add --autostart or npm run install-service; --check --json = tuner+doctor diagnostics)
+npm run setup                     # installs the native-messaging host for 1-click Start/Stop (add --autostart or npm run install-service; --check --json = tuner+doctor diagnostics)
 
 # Load unpacked
 #   Brave / Chrome: brave://extensions → Developer mode → "Load unpacked" → dist-chromium/
 #   Firefox:        about:debugging#/runtime/this-firefox → "Load Temporary Add-on" → dist-firefox/manifest.json
 ```
 
-## Scaling vision (v0.2.3 → v0.6.2 shipped)
+## Release history
 
-- **v0.2.3** — Away Mode: cwd-locked stdin adapters, Auto-KV Reset, Diff-Hash
-  Loop Breaker, Atomic WIP Commits, Pause & Shelve → Resume, VRAM Yield, approvals.
-- **v0.3.0** — Multi-node cluster registry with 🔒 Locked / 🔄 Dynamic role
-  routing; rootless `--network=none` Saboteur sandbox; Observer visual probe;
-  `doctor.mjs` + `bump-version.mjs`. **v0.3.1** — popup attribution footer,
-  Alt+Shift+K halt/resume fallback, fixed ▶ Start Runner clipboard command.
-- **v0.4.0** — Hardware tuner (`tune.mjs`), ZK invite tokens (`invite.mjs`),
-  zero-git project bootstrapper, Game Dev preset + lint gate, and Pass 2C
-  hardening: hash-chained audit log, TOFU pinning, probe caps, CSP gates.
-- **v0.4.5** — Voice Co-Director (`[!SAY]` / `[!ASK_VOICE]`), 👑 Grand Ledger
-  checkpoint merger, Self-Healing Antibody immune memory, UCB1 bandit routing,
-  `[!LEASE]` teammate leases and the Sentinel PASS timelapse ledger.
-- **v0.5.0** — Web Cockpit PWA (`/deck`), persistent TOFU pins, Discord auto-ducking;
-  2-of-2 Quorum Gate, Graduated Cloud Rescue (Local → Cloud → Human), Adaptive Shift
-  Mode (`[!SHIFT_ROLE]`), signed Skill Cartridges, `npm run setup`.
-- **v0.6.0** — Monotonic Capability Envelopes, fence-free
-  `[!STAGE_HANDOFF]` + Raw Handoff Vault, output guards + `[!API_LOCK]`, unbounded
-  Architect archive with contrastive top-2 distillation & signed cartridge export,
-  crash-resume journal, multi-tab cloud routing, Selector Doctor, `/arena`
-  benchmarker, `/project/scan` + `/doctor/repair`, `invite --stream`. Next: Shadow
-  Architect failover (signed `#shadow=` invites), $0 P2P signaling, 2-of-2 ZK receipts.
-- **v0.6.2** *(current)* — `/deck` cockpit i18n in 10 languages, 🔔 Notification Bay, Bridge & Runner header pills, private-only mesh hardening (Instant Kill-Switch, Tailscale-only access, trusted-friends pooling).
+Full version history (v0.2.3 → v0.7.0): [CHANGELOG.md](CHANGELOG.md). Current release
+**v0.7.0** — honest meta-harness repositioning, operator-locked model policy,
+invisible-Unicode/BiDi stripper, execution-trace FAIL receipts + skeptic diff critic,
+session turn cap, universal VRAM presets with RAM-aware sizing, and pipeline macros.
 
 Full design: [ARCHITECTURE.md](ARCHITECTURE.md) · Hands-on setups: [RECIPES.md](RECIPES.md)
 

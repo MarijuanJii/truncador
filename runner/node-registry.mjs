@@ -23,6 +23,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createTofuPinStore, resolvePinsFile } from "./tofu-pins.mjs";
+import { readModelPolicy } from "./model-policy.mjs"; // v0.7.0: operator-locked model policy (exclusions + strict pins)
 
 export const NODE_ROLES = ["workhorse", "verifier", "observer", "distiller", "scribe", "saboteur", "audio"];
 export const ROLE_MODES = ["locked", "dynamic"];
@@ -109,13 +110,13 @@ export function normalizeNode(input = {}) {
   const maxTempC = Number.isFinite(Number(input.maxTempC)) && Number(input.maxTempC) > 0 ? Number(input.maxTempC) : DEFAULT_MAX_TEMP_C;
   const status = NODE_STATUSES.includes(input.status) ? input.status : "offline";
   const slotsTotal = Math.max(1, toInt(input.slotsTotal, 1));
+  const models = [...new Set((Array.isArray(input.models) ? input.models : []).map((m) => stripAnsi(String(m == null ? "" : m)).trim()).filter(Boolean))].slice(0, 64); // v0.7.0: discovered model ids, capped
   return {
-    id, url, os, shell, sandbox, roleMode, roles, status, tier, gpuTempC, maxTempC,
+    id, url, os, shell, sandbox, roleMode, roles, models, status, tier, gpuTempC, maxTempC,
     label: stripAnsi(input.label).trim() || id,
     gpu: input.gpu == null ? null : stripAnsi(input.gpu),
     publicKey: input.publicKey == null ? null : String(input.publicKey), // Ed25519 SPKI hex (TOFU-pinned)
-    vramMiB: toInt(input.vramMiB, 0),
-    slotsTotal,
+    vramMiB: toInt(input.vramMiB, 0), slotsTotal,
     slotsIdle: Math.min(slotsTotal, toInt(input.slotsIdle, 0)),
     lastSeenAt: input.lastSeenAt || null,
     probedAt: input.probedAt || null,
@@ -176,7 +177,9 @@ export async function probeNode(node, fetchImpl = globalThis.fetch, timeoutMs = 
       const slots = await readCappedJson(await fetchImpl(`${base}/slots`, { signal: ac.signal }));
       if (Array.isArray(slots)) slotsIdle = slots.filter((s) => s && !s.is_processing).length;
     } catch (err) { /* no /slots — keep previous idle count */ }
-    return { ...node, status: "online", slotsTotal, slotsIdle: Math.min(slotsTotal, slotsIdle), probedAt: stamp };
+    let models = node.models; // v0.7.0: /v1/models → ids the operator policy filters on; keep last known if absent
+    try { const l = await readCappedJson(await fetchImpl(`${base}/v1/models`, { signal: ac.signal })); if (Array.isArray(l)) models = normalizeNode({ ...node, models: l.map((m) => String((m && (m.id || m.name)) || "")) }).models; } catch { /* no /v1/models */ }
+    return { ...node, status: "online", slotsTotal, slotsIdle: Math.min(slotsTotal, slotsIdle), models, probedAt: stamp };
   } catch (err) {
     return { ...node, status: "offline", slotsIdle: 0, error: String((err && err.message) || err), probedAt: stamp };
   } finally {
@@ -224,9 +227,9 @@ export function createGpuTempReader({ execImpl, ttlMs = 5_000 } = {}) {
 
 /**
  * Create the registry. Options: { fetchImpl, nodesFile, envRaw, localUrl,
- * probeTimeoutMs, localRoles, pinsFile, pinStore }. Auto-registers the local
- * node (127.0.0.1) on boot. Returns { upsert, register, heartbeat, get, list,
- * remove, selectNodeForRole, acquire, release, probePeers, nodes,
+ * probeTimeoutMs, localRoles, pinsFile, pinStore, modelPolicy }. Auto-registers
+ * the local node (127.0.0.1) on boot. Returns { upsert, register, heartbeat,
+ * get, list, remove, selectNodeForRole, acquire, release, probePeers, nodes,
  * getPinnedKey, unpin }.
  */
 export function createNodeRegistry(opts = {}) {
@@ -278,10 +281,17 @@ export function createNodeRegistry(opts = {}) {
    * cooler candidate exists; if only hot nodes remain the best one is still
    * returned but tagged fallbackReason "thermal_throttle" so callers can log
    * the degraded pick (null still means "nothing eligible", unchanged).
+   * v0.7.0 model policy: nodes whose discovered models are ALL excluded get
+   * skipped; strictPin + a roleModels pin fails closed (null) if no node offers it.
    */
   function selectNodeForRole(role, { acquire = false } = {}) {
-    const wanted = String(role || "");
-    const candidates = list().filter((n) => n.status === "online" && n.slotsIdle > 0 && n.roles.includes(wanted));
+    const wanted = String(role || ""); const policy = opts.modelPolicy || readModelPolicy(); // operator lock: missing file → permissive, corrupt → strictPin
+    let candidates = list().filter((n) => n.status === "online" && n.slotsIdle > 0 && n.roles.includes(wanted));
+    if (policy.excludedModels && policy.excludedModels.length) {
+      const banned = new Set(policy.excludedModels); candidates = candidates.filter((n) => !Array.isArray(n.models) || n.models.length === 0 || n.models.some((m) => !banned.has(m)));
+    }
+    const pinnedModel = policy.strictPin && policy.roleModels ? policy.roleModels[wanted] : null;
+    if (pinnedModel) candidates = candidates.filter((n) => Array.isArray(n.models) && n.models.includes(pinnedModel)); // strict pin ⇒ fail closed
     const cool = candidates.filter((n) => !isThrottled(n));
     const pool = cool.length > 0 ? cool : candidates; // hot node still beats an empty fleet
     pool.sort((a, b) => {

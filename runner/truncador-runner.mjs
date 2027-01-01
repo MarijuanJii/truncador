@@ -31,8 +31,8 @@ import { createAntibodyStore } from "./antibody-store.mjs"; // v0.4.5 Pass 1: Se
 import { createBanditRouter } from "./bandit-router.mjs"; // v0.4.5 Pass 2: UCB1 bandit model routing
 import { createLeaseManager } from "./lease-manager.mjs"; // v0.4.5 Pass 2: scoped teammate directory leases
 import { createTimelapseLedger } from "./timelapse-ledger.mjs"; // v0.4.5 Pass 2: Sentinel PASS timelapse ledger
-import { createDeckRoutes } from "./deck-routes.mjs"; // v0.5.0: local Web Cockpit PWA (/deck)
-import { createV050Routes } from "./v050-routes.mjs"; // v0.5.0 Pass 2: quorum/shift/cartridge/directory/topology/briefing
+import { createDeckRoutes } from "./deck-routes.mjs"; import { createV050Routes } from "./v050-routes.mjs"; // v0.5.0 Web Cockpit PWA + Pass 2 grouped routes
+import { handleModelPolicy } from "./model-policy-routes.mjs"; // v0.7.0: operator-locked model policy (403 POLICY_LOCKED for unsigned/AI callers)
 import { createNotificationBay } from "./notification-bay.mjs"; // v0.6.2: 🔔 Notification Bay event ring + ntfy webhook
 import { createGitIsolation } from "./git-isolation.mjs"; // v0.6.2: branch/worktree isolation + PASS micro-checkpoints
 import { resolveBootSecret } from "./boot-secret.mjs"; // v0.4.5 Pass 1: extracted to keep the daemon under the LOC ceiling
@@ -40,7 +40,7 @@ import { REPLAY_WINDOW_MS, signRequest, verifySignature } from "./http-auth.mjs"
 import { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveAuditKey } from "./audit-log.mjs";
 
 export { AuditLog, MAX_AUDIT_BYTES, AUDIT_RAM_EVENTS, resolveBootSecret, signRequest, verifySignature, REPLAY_WINDOW_MS }; // extracted modules keep their public surface
-export const RUNNER_VERSION = "0.6.3";
+export const RUNNER_VERSION = "0.7.0";
 export const DEFAULT_PORT = 4815;
 export const DEFAULT_HOST = "127.0.0.1"; // loopback only — never bind 0.0.0.0
 export const DEFAULT_WATCHDOG_MS = 20_000; // token-stall watchdog
@@ -185,7 +185,7 @@ export function createRunner(opts = {}) {
       if (req.method === "OPTIONS") return corsPreflight(req, res); // v0.6.2: CORS preflight answered before deck dispatch + signature checks; no host-reject spam
       const url = new URL(req.url || "/", `http://${req.headers.host || host}`);
       if (await deckRoutes(req, res, url.pathname)) return; // v0.5.0: unsigned cockpit routes (loopback + Host gate)
-      if (req.method !== "GET" && req.method !== "HEAD") body = await readBody(req);
+      if (req.method !== "GET" && req.method !== "HEAD") body = await readBody(req); if (url.pathname === "/nodes/model-policy") return handleModelPolicy(req, res, url, body, { secret, audit, bay, file: opts.modelPolicyFile }); // v0.7.0: policy route dispatched right after the body read — it owns its auth, so unsigned/AI callers get 403 POLICY_LOCKED before the generic 401 below
       if (!verifySignature(secret, req.headers, req.method, url.pathname, body)) {
         await audit.append({ type: "auth-reject", method: req.method, path: url.pathname });
         return send(res, 401, { error: "BAD_SIGNATURE" });

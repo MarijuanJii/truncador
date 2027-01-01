@@ -1,13 +1,13 @@
 /**
  * Truncador — wire protocol (protocol.js)
  * Zero-dep dual-env module: canonical tags, STEP_CONFIG axis locks, Critic/Roadmap prompts,
- * CADENCE card, fence sanitizer, merger, [!THINKING:] budget. Tags are ALWAYS English.
+ * CADENCE card, [!MICRO_PASS] budget, fence sanitizer, merger. Tags are ALWAYS English.
  */
 
 (function (global) {
   "use strict";
 
-  const VERSION = "0.7.0";
+  const VERSION = "0.7.1";
 
   // Configurable command prefix. "[!" is canonical; "::" and "@trunc:" also accepted.
   const DEFAULT_PREFIX = "[!";
@@ -28,6 +28,8 @@
     { name: "CHECKPOINT", colon: false },
     { name: "STATELESS", colon: true },
     { name: "CONSTRAINTS", colon: true },
+    // v0.7.1: micro-pass audit budget — "[!MICRO_PASS]" or "[!MICRO_PASS: max_lines=400, max_files=4]".
+    { name: "MICRO_PASS", colon: true },
     { name: "AUTO_DECIDE", colon: true },
     { name: "THINKING", colon: true },
   ];
@@ -203,8 +205,7 @@
   /** Render an enabled Working Style Card as a `[!CADENCE:]` block, or "". */
   function formatCadence(card) {
     const body = clampCadence(card);
-    if (!body) return "";
-    return `${tagFor("CADENCE")}\nWorking style: ${body}`;
+    return body ? `${tagFor("CADENCE")}\nWorking style: ${body}` : "";
   }
 
   // --- v0.2.3 state & budget directives (STATELESS / CONSTRAINTS / THINKING) --
@@ -213,8 +214,7 @@
   const AUTO_DECIDE_DIRECTIVE =
     "split=auto_recommended — select your top-recommended bounded pass split" +
     " and emit Pass 1 immediately without pausing for scoping confirmation";
-  const AUTO_DECIDE_CHIP_TEXT =
-    "Proceed with your #1 recommended bounded split and emit Pass 1 immediately.";
+  const AUTO_DECIDE_CHIP_TEXT = "Proceed with your #1 recommended bounded split and emit Pass 1 immediately.";
 
   /** `[!STATELESS: ...]` — opt-in memory reset; optional extra instruction. */
   function formatStateless(note) {
@@ -253,6 +253,41 @@
     return THINKING_LEVELS.includes(lv) ? lv : null;
   }
 
+  // --- v0.7.1 [!MICRO_PASS] micro-pass audit budget --------------------------
+
+  const MICRO_PASS_DEFAULTS = { maxLines: 400, maxFiles: 5 };
+
+  /** `[!MICRO_PASS: max_lines=400, max_files=4]`, or bare `[!MICRO_PASS]` when no opts. */
+  function formatMicroPass(opts) {
+    const o = opts || {};
+    const lines = Math.floor(Number(o.maxLines));
+    const files = Math.floor(Number(o.maxFiles));
+    const parts = [];
+    if (Number.isFinite(lines) && lines > 0) parts.push(`max_lines=${lines}`);
+    if (Number.isFinite(files) && files > 0) parts.push(`max_files=${files}`);
+    return parts.length ? `${currentPrefix}MICRO_PASS: ${parts.join(", ")}]` : `${currentPrefix}MICRO_PASS]`;
+  }
+
+  /** Parse a `[!MICRO_PASS...]` tag from text → { maxLines, maxFiles }, or null. */
+  function parseMicroPass(text) {
+    const m = String(text == null ? "" : text).match(/\[!MICRO_PASS(?::\s*([^\]]*))?\]/);
+    if (!m) return null;
+    const out = { ...MICRO_PASS_DEFAULTS };
+    for (const tok of String(m[1] || "").split(/[,;\s]+/)) {
+      const eq = tok.indexOf("=");
+      if (eq <= 0) continue;
+      const key = tok.slice(0, eq).trim().toLowerCase();
+      const val = Number(tok.slice(eq + 1));
+      if (!Number.isFinite(val)) continue;
+      if (key === "max_lines") out.maxLines = Math.floor(val);
+      else if (key === "max_files") out.maxFiles = Math.floor(val);
+    }
+    return out;
+  }
+
+  /** v0.7.1: wire directive + plain-English micro-pass slicing plan for multi-file handoffs. */
+  const formatMicroPassPlan = (o = {}) => `${formatMicroPass(o)}\nSlice multi-file work into numbered Pass 1/N micro-steps of <=3 deliverables each; one changed file per step, each with a 1-line plain-English intent summary.`;
+
   // --- Dynamic backtick fence sanitizer --------------------------------------
 
   /** Length of the longest run of consecutive backticks in `text`. */
@@ -260,20 +295,12 @@
     let max = 0;
     let run = 0;
     for (const ch of String(text)) {
-      if (ch === "`") {
-        run += 1;
-        if (run > max) max = run;
-      } else {
-        run = 0;
-      }
+      if (ch === "`") { run += 1; if (run > max) max = run; } else { run = 0; }
     }
     return max;
   }
 
-  /**
-   * Wrap text in a markdown fence that can never be broken by nested fences:
-   * the fence is `maxRun + 1` backticks (minimum 3).
-   */
+  /** Wrap text in a markdown fence that nested fences cannot break: `maxRun + 1` backticks (min 3). */
   function wrapSafeMarkdownFence(text) {
     const body = String(text == null ? "" : text);
     const fence = "`".repeat(Math.max(3, maxBacktickRun(body) + 1));
@@ -304,43 +331,15 @@
   }
 
   const api = {
-    VERSION,
-    DEFAULT_PREFIX,
-    ALLOWED_PREFIXES,
-    TAGS,
-    STEP_AXES,
-    STEP_ENUMS,
-    CRITIQUE_STANCES,
-    ROADMAP_PHASES,
-    CADENCE_MAX_TOKENS,
-    setPrefix,
-    getPrefix,
-    tagFor,
-    parseStepConfig,
-    mergeStepConfig,
-    formatStepConfig,
-    canonicalAxisValue,
-    validateStepAxes,
-    formatCritique,
-    parseCritiqueStance,
-    buildCritiqueDirective,
-    buildRoadmapPrompt,
-    countTokens,
-    clampCadence,
-    formatCadence,
-    maxBacktickRun,
-    wrapSafeMarkdownFence,
-    unwrapSafeMarkdownFence,
-    mergePromptCheckpoint,
-    STATELESS_DIRECTIVE,
-    AUTO_DECIDE_DIRECTIVE,
-    AUTO_DECIDE_CHIP_TEXT,
-    formatStateless,
-    formatConstraints,
-    formatAutoDecide,
-    THINKING_LEVELS,
-    formatThinking,
-    parseThinkingLevel,
+    VERSION, DEFAULT_PREFIX, ALLOWED_PREFIXES, TAGS, STEP_AXES, STEP_ENUMS,
+    CRITIQUE_STANCES, ROADMAP_PHASES, CADENCE_MAX_TOKENS, MICRO_PASS_DEFAULTS,
+    setPrefix, getPrefix, tagFor, parseStepConfig, mergeStepConfig, formatStepConfig,
+    canonicalAxisValue, validateStepAxes, formatCritique, parseCritiqueStance,
+    buildCritiqueDirective, buildRoadmapPrompt, countTokens, clampCadence, formatCadence,
+    maxBacktickRun, wrapSafeMarkdownFence, unwrapSafeMarkdownFence, mergePromptCheckpoint,
+    STATELESS_DIRECTIVE, AUTO_DECIDE_DIRECTIVE, AUTO_DECIDE_CHIP_TEXT,
+    formatStateless, formatConstraints, formatAutoDecide, THINKING_LEVELS,
+    formatThinking, parseThinkingLevel, formatMicroPass, parseMicroPass, formatMicroPassPlan,
     primer: () => (globalThis.TruncadorPrimer ? globalThis.TruncadorPrimer.build() : ""),
   };
 

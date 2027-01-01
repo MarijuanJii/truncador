@@ -26,6 +26,7 @@ import { topologyNodes, antibodyRules, latestSentinelPass } from "./v050-routes.
 import { loadContracts, verifyContracts, collectSourceTexts } from "./contract-guard.mjs";
 import { createArchitectMemory } from "./architect-memory.mjs";
 import { criticOnlyDiff } from "./diff-critic.mjs"; // v0.7.0: skeptic diff critic (builder-excuse stripper)
+import { checkDiffBudget } from "./sentinel-gate.mjs"; // v0.7.1: human-audit diff budget → DIFF_BUDGET_EXCEEDED
 import { sharedHandoffVault } from "./handoff-vault.mjs"; // same RAM vault the signed /handoff routes use
 
 const DECK_DIR = join(dirname(fileURLToPath(import.meta.url)), "deck");
@@ -315,7 +316,8 @@ export function createDeckRoutes(deps = {}) {
     let payload = null;
     try { payload = JSON.parse(raw || "{}"); } catch (err) { return sendJson(res, 400, { error: "BAD_JSON" }); }
     const critique = criticOnlyDiff(payload.diff);
+    const budgetWarning = checkDiffBudget(critique); // v0.7.1: null when within the audit budget
     if (deps.audit) await deps.audit.append({ type: "diff-critique", verdict: critique.verdict, files: critique.fileCount, claims: critique.suspiciousClaims });
-    return sendJson(res, 200, { ok: true, critique });
+    return sendJson(res, 200, { ok: true, critique, ...(budgetWarning ? { warning: budgetWarning } : {}) });
   }
 }

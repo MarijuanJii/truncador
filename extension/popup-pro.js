@@ -165,7 +165,7 @@
   // --- v0.7.0 pipeline macros: one-click locked axis combos (JS-built; popup.html is at ceiling) -----
 
   const PIPELINE_MACROS = {
-    macroSafeRefactor: { label: "Safe Modular Refactor", persona: "Architect", mod: "Standard", depth: "Deep" },
+    macroSafeRefactor: { label: "Safe Modular Refactor", persona: "Architect", mod: "Standard", depth: "Deep", microPass: { maxLines: 400, maxFiles: 4 } }, // v0.7.1: auto-attaches [!MICRO_PASS]
     macroBugHunt: { label: "Bug Hunt + Regression Test", persona: "Devils_Advocate", mod: "Adversarial", depth: "Exhaustive" },
     macroGameDev60: { label: "Game-Dev 60-FPS Check", persona: "Reviewer", mod: "Pragmatic_Ship", depth: "Standard" },
   };
@@ -183,7 +183,7 @@
         for (const axis of ["persona", "mod", "depth"]) axes[axis] = { value: combo[axis], locked: true };
         const v = P().validateStepAxes(axes);
         if (!v.valid) { D.setStatus($("preset-status"), D.t("presets.invalid", { values: v.errors.join(", ") }), true); return; }
-        await patchDirectives((d) => { d.stepConfig = v.axes; });
+        await patchDirectives((d) => { d.stepConfig = v.axes; d.microPass = combo.microPass || null; });
         for (const [id, axis] of AXIS_SELECTS) { $(id).value = combo[axis]; $(LOCK_IDS[axis]).checked = true; }
         D.setStatus($("preset-status"), D.t("presets.applied"));
       });
@@ -298,6 +298,7 @@
 
   globalThis.TruncadorPopupPro = {
     HW_PRESETS, // hardware token budgets (popup.js chunker + [!CONSTRAINTS] resolution)
+    _PIPELINE_MACROS: PIPELINE_MACROS, // test seam (tests/micro-pass.test.js): macro axis combos + v0.7.1 microPass attach
     // Test seam (tests/dock.test.js): the exact handlers bound to #dock-btn / panel init.
     _dockOpen: dockOpen,
     _hideDockIfSidePanel: hideDockIfSidePanel,

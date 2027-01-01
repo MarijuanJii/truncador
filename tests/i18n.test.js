@@ -57,11 +57,11 @@ test("SUPPORTED_LANGS lists exactly the ten shipped languages", () => {
   for (const l of LANGS) assert.ok(existsSync(join(LOCALES, `${l}.json`)), `locales/${l}.json missing`);
 });
 
-test("every bundle has the exact 459-key English key set", () => {
-  assert.equal(enKeys.length, 459); // ... + VRAM-tier presets / pipeline macros (v0.7.0)
+test("every bundle has the exact 460-key English key set", () => {
+  assert.equal(enKeys.length, 460); // ... + BREAKIT macro preset (v0.7.2)
   for (const l of LANGS) {
     const keys = Object.keys(load(l));
-    assert.equal(keys.length, 459, `${l} has ${keys.length} keys`);
+    assert.equal(keys.length, 460, `${l} has ${keys.length} keys`);
     assert.deepEqual([...keys].sort(), [...enKeys].sort(), `${l} key set differs from en`);
   }
 });

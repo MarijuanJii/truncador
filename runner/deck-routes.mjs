@@ -28,6 +28,7 @@ import { createArchitectMemory } from "./architect-memory.mjs";
 import { criticOnlyDiff } from "./diff-critic.mjs"; // v0.7.0: skeptic diff critic (builder-excuse stripper)
 import { checkDiffBudget } from "./sentinel-gate.mjs"; // v0.7.1: human-audit diff budget → DIFF_BUDGET_EXCEEDED
 import { sharedHandoffVault } from "./handoff-vault.mjs"; // same RAM vault the signed /handoff routes use
+import { SANDBOX_MODES, detectStack, buildAttackPlan } from "./breakit-planner.mjs"; // v0.7.2 🧨 sandboxed adversarial audit planner
 
 const DECK_DIR = join(dirname(fileURLToPath(import.meta.url)), "deck");
 
@@ -263,6 +264,7 @@ export function createDeckRoutes(deps = {}) {
     if (deps.bay && req.method === "POST" && (pathname === "/deck/bay" || pathname === "/deck/bay/done")) return bayRoute(req, res, pathname);
     if (req.method === "POST" && pathname === "/deck/antibody/clear") return antibodyClearRoute(req, res, pathname); // v0.7.0: Clear-Antibody — HMAC-gated immune-memory wipe
     if (req.method === "POST" && pathname === "/deck/diff/critique") return diffCritiqueRoute(req, res, pathname); // v0.7.0: skeptic verification of builder diffs
+    if (req.method === "POST" && pathname === "/deck/breakit/plan") return breakitPlanRoute(req, res, pathname); // v0.7.2 🧨 sandboxed adversarial audit plan
     if (!asset && !jsonRoute && pathname !== "/deck/events" && !localeOk) return false;
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, { allow: "GET, HEAD", "content-type": "application/json" });
@@ -319,5 +321,18 @@ export function createDeckRoutes(deps = {}) {
     const budgetWarning = checkDiffBudget(critique); // v0.7.1: null when within the audit budget
     if (deps.audit) await deps.audit.append({ type: "diff-critique", verdict: critique.verdict, files: critique.fileCount, claims: critique.suspiciousClaims });
     return sendJson(res, 200, { ok: true, critique, ...(budgetWarning ? { warning: budgetWarning } : {}) });
+  }
+
+  /** v0.7.2 🧨 BREAKIT planner: HMAC-gated attack-surface plan for a repo — pure metadata + static scan, zero network, zero workspace writes. */
+  async function breakitPlanRoute(req, res, pathname) {
+    let raw = "";
+    try { raw = await readBody(req); } catch (err) { return sendJson(res, 413, { error: "BODY_TOO_LARGE" }); }
+    if (!deckSigned(req, pathname, raw)) return sendJson(res, 401, { error: "AUTH_REQUIRED" });
+    let payload = null;
+    try { payload = JSON.parse(raw || "{}"); } catch (err) { return sendJson(res, 400, { error: "BAD_JSON" }); }
+    const dir = String((payload && payload.dir) || deps.repoRoot || process.cwd());
+    const plan = buildAttackPlan(dir, detectStack(dir));
+    if (deps.audit) await deps.audit.append({ type: "breakit-plan", dir, engine: plan.engine, surfaces: plan.surfaces.length, skipped: plan.skipped.length });
+    return sendJson(res, 200, { ok: true, modes: SANDBOX_MODES, plan });
   }
 }

@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { checkProject, detectEngine } from "./gamedev-gate.mjs";
+import { indexApi } from "./api-index.mjs";
 import { assertSafeWorkspacePath, canonicalizePath, forbiddenPathError, isSensitivePath } from "./fs-guard.mjs";
 
 /** Automated git must never run repository hooks (supply-chain hardening). */
@@ -113,7 +114,8 @@ export function initProject({ dir, engine = "auto", branch = DEFAULT_BRANCH, exe
 
 /**
  * Route factory for truncador-runner.mjs: (pathname, rawBody) → { status, body }.
- * Handles POST /project/init and POST /gamedev/check; audit.append is awaited
+ * Handles POST /project/init, POST /gamedev/check and POST /project/api-index;
+ * audit.append is awaited
  * when an AuditLog is supplied. execImpl flows into initProject for tests.
  */
 export function createProjectRoutes({ audit = null, execImpl } = {}) {
@@ -133,6 +135,11 @@ export function createProjectRoutes({ audit = null, execImpl } = {}) {
       const report = checkProject(dir, { engine: payload.engine || null });
       if (audit) await audit.append({ type: "gamedev-check", dir, ok: report.ok, findings: report.findings.length });
       return { status: report.error ? 400 : 200, body: report };
+    }
+    if (pathname === "/project/api-index") { // v0.7.2: local [!API_REF] signature indexer — read-only, no network
+      const block = indexApi(dir);
+      if (audit) await audit.append({ type: "api-index", dir, chars: block.length });
+      return { status: 200, body: { ok: true, dir, apiRef: block } };
     }
     return { status: 404, body: { error: "NOT_FOUND" } };
   };

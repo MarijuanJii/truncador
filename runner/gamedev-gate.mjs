@@ -13,10 +13,14 @@
  * rule → file → line. execImpl-free: pure filesystem reads only. Pass 2B:
  * roots are canonicalized through fs-guard.mjs (symlink escapes and sensitive
  * trees rejected) and the walk skips every denylisted file/dir.
+ * v0.7.2: the ecosystem map grew to cover modding stacks (Roblox, s&box,
+ * Minecraft, Project Zomboid, RimWorld, Factorio, Terraria, WoW AddOns,
+ * Garry's Mod) — root markers first, bounded nested-marker scan second — and
+ * checkRealmSeparation() enforces the server/client realm split.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { basename, extname, join, relative, resolve } from "node:path";
 import { assertSafeWorkspacePath, isSensitivePath } from "./fs-guard.mjs";
 
 export const MAX_SCRIPT_LOC = 350; // same ceiling as every Truncador source file
@@ -63,7 +67,23 @@ export function walkFiles(root, { maxFiles = MAX_WALK_FILES, maxDepth = 8 } = {}
   return out;
 }
 
-/** Detect the engine for a project root: godot | unity | unreal | bevy | web | null. */
+/** v0.7.2 modding ecosystems detected from root-level marker files. */
+const MOD_ROOT_MARKERS = [
+  ["default.project.json", "roblox"], // Rojo / Roblox place
+  ["game.sbproj", "sbox"],            // s&box project file
+  ["build.gradle", "minecraft"],      // Fabric/NeoForge mod build scripts
+  ["addon.json", "gmod"],             // Garry's Mod addon manifest
+  ["info.json", "factorio"],          // Factorio mod manifest
+  ["build.txt", "terraria"],          // tModLoader build manifest
+];
+
+/** v0.7.2: markers modding repos nest one or more levels deep (bounded scan). */
+const NESTED_MARKERS = [
+  ["mod.info", "pz"],        // Project Zomboid: mods/<name>/mod.info
+  ["About.xml", "rimworld"], // RimWorld: About/About.xml
+];
+
+/** Detect the engine for a project root (v0.7.2 ecosystem map, null when unknown). */
 export function detectEngine(root) {
   let entries = [];
   try { entries = readdirSync(root, { withFileTypes: true }); } catch (err) { return null; }
@@ -74,8 +94,50 @@ export function detectEngine(root) {
   try {
     if (names.has("Cargo.toml") && /(^|\n)\s*bevy\s*=/.test(readFileSync(join(root, "Cargo.toml"), "utf8"))) return "bevy";
   } catch (err) { /* unreadable manifest — fall through */ }
-  if (names.has("package.json")) return "web";
+  for (const [marker, engine] of MOD_ROOT_MARKERS) if (names.has(marker)) return engine;
+  if ([...names].some((n) => n.endsWith(".toc"))) return "wow"; // WoW AddOn manifest
+  const nested = new Set(walkFiles(root, { maxFiles: 800, maxDepth: 4 }).map((f) => basename(f)));
+  for (const [marker, engine] of NESTED_MARKERS) if (nested.has(marker)) return engine;
+  if (names.has("package.json")) return "web"; // last-resort guess — never before a real marker
   return null;
+}
+
+/** v0.7.2: engines with an enforced server/client realm split. */
+const REALM_ENGINES = new Set(["roblox", "gmod"]);
+/** Roblox client-only containers — server-realm APIs inside them are bleed. */
+const CLIENT_SEGMENTS = new Set(["StarterPlayerScripts", "StarterCharacterScripts", "StarterGui"]);
+/** Server-realm services that must be proxied via RemoteEvents from clients. */
+const SERVER_API_RE = /\b(?:HttpService|DataStoreService|MessagingService)\b/;
+
+/**
+ * Rule: realm-separation — server/client bleed checks (v0.7.2). Roblox:
+ * HttpService/DataStoreService/MessagingService inside StarterPlayer* or
+ * StarterGui client containers. Garry's Mod: sv_/cl_ prefixes must match the
+ * lua/autorun/{server,client} realm folder. Inert for every other engine.
+ */
+export function checkRealmSeparation(rootDir, engine) {
+  const root = resolve(String(rootDir || ""));
+  const findings = [];
+  const id = String(engine || "");
+  if (!REALM_ENGINES.has(id) || !existsSync(root)) return { findings };
+  for (const full of walkFiles(root).sort()) {
+    const rel = relative(root, full);
+    let text = "";
+    try { text = readFileSync(full, "utf8"); } catch (err) { continue; } // binary / unreadable → skip
+    if (id === "roblox" && (extname(rel) === ".lua" || extname(rel) === ".luau")) {
+      const isClient = rel.split(/[\\/]/).some((seg) => CLIENT_SEGMENTS.has(seg));
+      const hit = SERVER_API_RE.exec(text);
+      if (isClient && hit) {
+        findings.push({ rule: "realm-separation", file: rel, line: text.slice(0, hit.index).split("\n").length, detail: `${hit[0]} used inside a client container — proxy it through a RemoteEvent` });
+      }
+    }
+    if (id === "gmod") {
+      const m = rel.match(/lua[\\/]autorun[\\/](server|client)[\\/]([^\\/]+)$/);
+      const wrong = m && ((m[1] === "client" && /^sv[_-]/.test(m[2])) || (m[1] === "server" && /^cl[_-]/.test(m[2])));
+      if (wrong) findings.push({ rule: "realm-separation", file: rel, line: 1, detail: `${m[2]} sits in the ${m[1]} autorun realm — prefix/folder mismatch` });
+    }
+  }
+  return { findings };
 }
 
 /** Line count of a file body (a single trailing newline does not count as a line). */

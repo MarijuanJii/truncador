@@ -231,11 +231,11 @@
     if (v.valid && Object.keys(v.axes).length) lines.push(P.formatStepConfig(v.axes));
     if (d.critique) { try { lines.push(P.formatCritique(d.critique)); } catch (err) {} }
     if (d.roadmap) lines.push(P.tagFor("ROADMAP"));
-    const cad = d.cadence;
-    if (cad && cad.enabled && cad.card) lines.push(P.formatCadence(cad.card));
+    const cad = d.cadence; if (cad && cad.enabled && cad.card) lines.push(P.formatCadence(cad.card));
     const hw = hwBudget(d.hardware);
     if (hw) lines.push(P.formatConstraints({ maxTokens: hw.maxTokens, maxFileLoc: 350, gamedev: Boolean(hw.gamedev) }));
     if (d.autoDecide) lines.push(P.formatAutoDecide()); if (d.microPass) lines.push(P.formatMicroPassPlan(d.microPass)); // v0.7.1: refactor macro auto-attach [!MICRO_PASS] plan
+    if (d.breakit) lines.push(P.formatBreakit(d.breakit)); // v0.7.2 🧨 BREAKIT macro auto-attach [!BREAKIT]
     return lines.join("\n\n");
   }
 
@@ -268,7 +268,7 @@
   on("export-backup", "click", async () => {
     const data = await store.get(null);
     const backup = TruncadorRedactor.redactDeep({
-      app: "truncador", version: "0.7.1", exportedAt: new Date().toISOString(), data,
+      app: "truncador", version: "0.7.2", exportedAt: new Date().toISOString(), data,
     }).value;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);

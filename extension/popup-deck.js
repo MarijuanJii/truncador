@@ -63,6 +63,21 @@
       if (!online) D.setStatus($("deck-open"), D.t("deck.runnerOffline"));
       chrome.tabs.create({ url: COCKPIT_DECK_URL });
     });
+    // v0.7.0 Clear-Antibody: operator-signed wipe of the runner's immune memory. The deck PWA has no
+    // secret, so only this HMAC-signed extension call lands on /deck/antibody/clear (401 otherwise).
+    D.on("clear-antibody", "click", async () => {
+      if (!window.confirm(D.t("deck.clearAntibodyConfirm"))) return;
+      const s = await D.getJson(D.SETTINGS_KEY, {});
+      const secret = String(((s.autoAi || {}).secret) || "");
+      const url = String(((s.autoAi || {}).url) || "http://127.0.0.1:4815").replace(/\/$/, "");
+      try {
+        const RC = globalThis.TruncadorRunnerClient;
+        if (!RC || !RC.createClient || !secret) throw new Error(D.t("deck.clearAntibodyNoSecret"));
+        const out = await RC.createClient({ url, secret }).call("POST", "/deck/antibody/clear", {});
+        if (!out || out.ok !== true) throw new Error(String((out && out.error) || `HTTP ${(out && out.__status) || "?"}`));
+        D.setStatus($("backup-status"), D.t("deck.antibodiesCleared", { count: Number(out.cleared) || 0 }));
+      } catch (err) { D.setStatus($("backup-status"), D.t("deck.clearAntibodyFailed", { error: err.message }), true); }
+    });
   }
 
   // --- Init --------------------------------------------------------------------------------

@@ -1,32 +1,43 @@
 #!/usr/bin/env node
 /**
  * Truncador — hardware tuner (scripts/tune.mjs)
- * v0.4.0-dev Pass 1: detects the local GPU via nvidia-smi, picks the model
- * tier that fits the VRAM budget, probes a live llama-server for health and
- * slot headroom, optionally runs a --bench micro-benchmark, and prints a
- * ready-to-copy llama-server command plus the token budget Truncador should
- * use. Zero runtime npm dependencies (node: built-ins only). Usage:
+ * v0.7.0: universal VRAM tiers (6GB–8GB / 12GB / 16GB–24GB+ — no GPU brand
+ * names, they mirror the popup presets one-to-one) plus RAM auto-sizing via
+ * os.totalmem(): under 48 GiB system RAM the KV cache gets --cache-type-k q8_0.
+ * Detects the local GPU via nvidia-smi, picks the tier that fits the VRAM
+ * budget, probes a live llama-server for health and slot headroom, optionally
+ * runs a --bench micro-benchmark, and prints a ready-to-copy llama-server
+ * command plus the token budget Truncador should use. Zero runtime npm deps
+ * (node: built-ins only). Usage:
  *   node scripts/tune.mjs [--json] [--bench] [--url http://127.0.0.1:8081]
  */
 
+import { totalmem } from "node:os";
 import { pathToFileURL } from "node:url";
 import { fetchJson, runCli } from "./doctor.mjs";
 
 export const DEFAULT_LLAMA_URL = process.env.TRUNCADOR_LLAMA_URL || "http://127.0.0.1:8081";
 export const BENCH_PROMPT = "Reply with exactly one short sentence about local AI inference.";
 export const BENCH_TOKENS = 64; // short fixed completion → quick tok/s sample
+export const RAM_CACHE_THRESHOLD_GIB = 48; // < 48 GiB system RAM → quantize the KV cache
 
-/** Model tiers by total VRAM (MiB). Mirrors the RECIPES.md hardware table. */
+/** Universal model tiers by total VRAM (MiB) — mirrors the popup HW presets. */
 export const TIERS = [
-  { minVramMiB: 20_000, tier: "architect", label: "24 GB+ class", model: "Qwen4-35B-A3B UD-Q4_K_XL",
-    altModel: "Qwen2.5-Coder-14B Q4_K_M", ctx: 8_192, maxTokens: 4_096 },
-  { minVramMiB: 10_000, tier: "workhorse", label: "12 GB class (RTX 3060 / 4070 Ti)", model: "Qwen2.5-Coder-14B Q4_K_M",
+  { minVramMiB: 15_000, tier: "16gb-24gb-plus", label: "16GB–24GB+ VRAM", model: "Qwen4-35B-A3B UD-Q4_K_XL",
+    altModel: "Qwen2.5-Coder-14B Q4_K_M", ctx: 8_192, maxTokens: 8_192 },
+  { minVramMiB: 10_000, tier: "12gb", label: "12GB VRAM", model: "Qwen2.5-Coder-14B Q4_K_M",
     altModel: "Qwen4-35B-A3B UD-Q4_K_XL", ctx: 4_096, maxTokens: 4_096 },
-  { minVramMiB: 5_000, tier: "verifier", label: "6 GB class (Pascal / entry RTX)", model: "Qwen2.5-Coder-3B Q4_K_M",
-    altModel: "Qwen3-4B Q4_K_M", ctx: 2_048, maxTokens: 1_800 },
+  { minVramMiB: 5_000, tier: "6gb-8gb", label: "6GB–8GB VRAM", model: "Qwen2.5-Coder-3B Q4_K_M",
+    altModel: "Qwen3-4B Q4_K_M", ctx: 2_048, maxTokens: 2_048 },
   { minVramMiB: 0, tier: "cpu-only", label: "no NVIDIA GPU — CPU fallback", model: "Qwen2.5-Coder-3B Q4_K_M",
     altModel: "Qwen3-4B Q4 (expect slow tok/s)", ctx: 2_048, maxTokens: 900 },
 ];
+
+/** v0.7.0 RAM auto-sizing: system RAM decides the KV-cache quantization advice. */
+export function ramProfile(memBytes = totalmem()) {
+  const gib = Math.max(0, Math.round(Number(memBytes) / 1024 ** 3));
+  return { ramGiB: gib, cacheTypeK: gib < RAM_CACHE_THRESHOLD_GIB ? "q8_0" : null };
+}
 
 /** Parse `nvidia-smi --query-gpu=name,temperature.gpu,memory.free,memory.total` CSV. */
 export function parseNvidiaSmi(out) {
@@ -56,11 +67,12 @@ export function computeMaxParallelSubagents({ vramMb = 0, activeNodes = 1 } = {}
 }
 
 /** Ready-to-copy llama-server command for a tier (single-slot local stack). */
-export function buildServerCommand(tier, { port = 8081, ctxOverride = null } = {}) {
+export function buildServerCommand(tier, { port = 8081, ctxOverride = null, ram = null } = {}) {
   const ctx = Number.isFinite(ctxOverride) && ctxOverride > 0 ? ctxOverride : tier.ctx;
+  const kv = (ram || ramProfile()).cacheTypeK; // v0.7.0 RAM auto-sizing
   return [
     `llama-server -m ${tier.model.replace(/\s+(Q4_K_M|UD-Q4_K_XL)$/, "").replace(/\s/g, "-")}.gguf`,
-    `  -c ${ctx} --host 127.0.0.1 --port ${port}`,
+    `  -c ${ctx} --host 127.0.0.1 --port ${port}${kv ? ` --cache-type-k ${kv}` : ""}`,
     "  # single-slot box: keep total_slots=1 and serialize subagents 1–2 at a time",
   ].join("\n");
 }
@@ -111,14 +123,15 @@ export async function runTune({ url = DEFAULT_LLAMA_URL, bench = false, port = 8
   const gpus = smi.ok ? parseNvidiaSmi(smi.out) : [];
   const gpuNote = smi.ok ? null : (/not found|ENOENT/i.test(smi.out) ? "nvidia-smi not found" : smi.out.split("\n")[0]);
   const tier = recommendTier(gpus);
+  const ram = ramProfile(); // v0.7.0: system RAM drives KV-cache sizing advice
   const llama = await probeLlama(url);
-  const result = { gpus, gpuNote, tier, llama, command: buildServerCommand(tier, { port }),
+  const result = { gpus, gpuNote, tier, ram, llama, command: buildServerCommand(tier, { port, ram }),
     maxParallelSubagents: computeMaxParallelSubagents({ vramMb: tier.totalVramMiB, activeNodes }) };
   if (bench) result.bench = llama.up ? await benchLlama(url) : { ok: false, error: "llama-server not up" };
   return result;
 }
 
-function printReport({ gpus, gpuNote, tier, llama, command, bench, maxParallelSubagents }) {
+function printReport({ gpus, gpuNote, tier, ram, llama, command, bench, maxParallelSubagents }) {
   console.log(`🎛️  Truncador hardware tuner`);
   if (gpus.length) {
     for (const g of gpus) console.log(`   GPU: ${g.name} — ${g.tempC}°C, ${g.freeMiB}/${g.totalMiB} MiB VRAM free`);
@@ -128,6 +141,7 @@ function printReport({ gpus, gpuNote, tier, llama, command, bench, maxParallelSu
   console.log(`\n📦 Recommended tier: ${tier.tier} (${tier.label}, ${tier.totalVramMiB} MiB total VRAM)`);
   console.log(`   Model: ${tier.model}   (alt: ${tier.altModel})`);
   console.log(`   Context: ${tier.ctx}   Token budget: ≤${tier.maxTokens.toLocaleString("en-US")} tokens per request`);
+  console.log(`   System RAM: ${ram.ramGiB} GiB → KV cache ${ram.cacheTypeK ? `quantized (--cache-type-k ${ram.cacheTypeK})` : "full precision"}`);
   console.log(`   Parallel subagents: max_parallel=${maxParallelSubagents}`);
   if (llama.up) {
     const slots = llama.totalSlots ? `, total_slots=${llama.totalSlots}` : "";

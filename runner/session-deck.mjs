@@ -3,13 +3,17 @@
  * v0.2.3: launch and drive long-lived `opencode` sessions pinned to a working
  * directory (cwd). Each session gets a deterministic sessionId + pid; slash
  * commands (/new /compact /undo /status) are written strictly to the target
- * session's stdin. Zero runtime npm dependencies (node:child_process, node:fs).
+ * session's stdin. v0.7.0: a per-session command cap (TRUNCADOR_SESSION_MAX_TURNS,
+ * default 40, counted over the session lifetime) halts runaway loops with a
+ * SESSION_TURN_CAP error — relaunch or stop the session to start over.
+ * Zero runtime npm dependencies (node:child_process, node:fs).
  */
 
 import { spawn as nodeSpawn } from "node:child_process";
 import { statSync } from "node:fs";
 
 export const SESSION_CMDS = ["/new", "/compact", "/undo", "/status"];
+export const DEFAULT_SESSION_MAX_TURNS = 40; // v0.7.0: per-session command cap (runaway-loop guard)
 const DEFAULT_BIN = process.env.TRUNCADOR_OPENCODE_BIN || "opencode";
 const TAIL_BYTES = 4096; // retained stdout/stderr tail per session (debug aid)
 
@@ -21,7 +25,9 @@ const TAIL_BYTES = 4096; // retained stdout/stderr tail per session (debug aid)
 export function createSessionDeck(opts = {}) {
   const spawnImpl = opts.spawnImpl || nodeSpawn;
   const bin = opts.bin || DEFAULT_BIN;
-  const sessions = new Map(); // sessionId → { proc, cwd, pid, startedAt, tail, error }
+  const envMax = Number(opts.maxTurns === undefined ? process.env.TRUNCADOR_SESSION_MAX_TURNS : opts.maxTurns);
+  const maxTurns = Number.isFinite(envMax) && envMax > 0 ? Math.floor(envMax) : DEFAULT_SESSION_MAX_TURNS;
+  const sessions = new Map(); // sessionId → { proc, cwd, pid, startedAt, tail, error, turns }
   let counter = 0;
 
   /** Spawn `bin` with cwd pinned; deterministic `sess-NNN` id unless given one. */
@@ -38,7 +44,7 @@ export function createSessionDeck(opts = {}) {
       ? `shared cwd collision: session ${collision.sessionId || "?"} already runs in ${dir}`
       : null;
     const proc = spawnImpl(bin, [], { cwd: dir, detached: true, stdio: ["pipe", "pipe", "pipe"] });
-    const entry = { sessionId: id, proc, cwd: dir, pid: proc.pid || null, startedAt: new Date().toISOString(), tail: "", error: null };
+    const entry = { sessionId: id, proc, cwd: dir, pid: proc.pid || null, startedAt: new Date().toISOString(), tail: "", error: null, turns: 0 };
     sessions.set(id, entry);
     proc.on("error", (err) => { entry.error = String((err && err.message) || err); });
     proc.on("exit", () => { if (sessions.get(id) === entry) sessions.delete(id); });
@@ -57,6 +63,8 @@ export function createSessionDeck(opts = {}) {
     const c = String(cmd == null ? "" : cmd).trim().toLowerCase();
     if (!SESSION_CMDS.includes(c)) throw new Error(`unsupported slash command: ${cmd}`);
     if (!entry.proc.stdin || entry.proc.stdin.destroyed) throw new Error(`session stdin closed: ${id}`);
+    if (entry.turns >= maxTurns) throw new Error(`session turn cap reached (${maxTurns}): ${id} — stop or relaunch the session`); // v0.7.0 runaway guard
+    entry.turns += 1;
     entry.proc.stdin.write(`${c}\n`);
     return { ok: true, sessionId: id, cmd: c };
   }
@@ -74,10 +82,10 @@ export function createSessionDeck(opts = {}) {
     return { ok: true, sessionId: id, stopped: true };
   }
 
-  /** Snapshot of live sessions (id, pid, cwd, start time). */
+  /** Snapshot of live sessions (id, pid, cwd, start time, command turns used). */
   function list() {
     return [...sessions.values()].map((s) => ({
-      sessionId: s.sessionId, pid: s.pid, cwd: s.cwd, startedAt: s.startedAt,
+      sessionId: s.sessionId, pid: s.pid, cwd: s.cwd, startedAt: s.startedAt, turns: s.turns,
     }));
   }
 

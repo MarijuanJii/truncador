@@ -4,7 +4,7 @@
  * Zero-dependency popup extension. Owns: mode switch, dismissible badge note,
  * 📌 Dock pin, 4-tab Pro drawer shell (Checkpoints/Bridge panels wired by
  * popup-checkpoints.js, Deck panel by popup-deck.js), STEP_CONFIG axes + locks, Critic stances, Roadmap,
- * hardware presets, [!AUTO_DECIDE] + ⚡ chip, Preview drawer. popup.js injects
+ * VRAM-tier hardware presets + pipeline macros, [!AUTO_DECIDE] + ⚡ chip, Preview drawer. popup.js injects
  * helpers via init(deps); DOM via createElement/textContent — never innerHTML.
  */
 
@@ -162,10 +162,42 @@
     });
   }
 
-  // --- Hardware Auto-Configure presets (RTX 4070 Ti / Pascal 6GB / Game Dev / Custom / Off) -----
+  // --- v0.7.0 pipeline macros: one-click locked axis combos (JS-built; popup.html is at ceiling) -----
 
-  const HW_PRESETS = { off: null, rtx4070ti: { maxTokens: 4096, maxLoc: 350 }, pascal6gb: { maxTokens: 1800, maxLoc: 350 },
-    gamedev: { maxTokens: 4096, maxLoc: 350, gamedev: true } }; // Game Dev → [!CONSTRAINTS] gamedev=strict
+  const PIPELINE_MACROS = {
+    macroSafeRefactor: { label: "Safe Modular Refactor", persona: "Architect", mod: "Standard", depth: "Deep" },
+    macroBugHunt: { label: "Bug Hunt + Regression Test", persona: "Devils_Advocate", mod: "Adversarial", depth: "Exhaustive" },
+    macroGameDev60: { label: "Game-Dev 60-FPS Check", persona: "Reviewer", mod: "Pragmatic_Ship", depth: "Standard" },
+  };
+
+  function wireMacros() {
+    const title = document.createElement("h3");
+    title.dataset.i18n = "presets.macrosTitle"; title.textContent = "Pipeline Macros"; // English fallback; applyI18n localizes post-boot
+    const row = document.createElement("div"); row.className = "row";
+    for (const [key, combo] of Object.entries(PIPELINE_MACROS)) {
+      const btn = document.createElement("button");
+      btn.className = "chip"; btn.dataset.i18n = `presets.${key}`;
+      btn.textContent = combo.label;
+      btn.addEventListener("click", async () => {
+        const axes = {};
+        for (const axis of ["persona", "mod", "depth"]) axes[axis] = { value: combo[axis], locked: true };
+        const v = P().validateStepAxes(axes);
+        if (!v.valid) { D.setStatus($("preset-status"), D.t("presets.invalid", { values: v.errors.join(", ") }), true); return; }
+        await patchDirectives((d) => { d.stepConfig = v.axes; });
+        for (const [id, axis] of AXIS_SELECTS) { $(id).value = combo[axis]; $(LOCK_IDS[axis]).checked = true; }
+        D.setStatus($("preset-status"), D.t("presets.applied"));
+      });
+      row.appendChild(btn);
+    }
+    $("preset-apply").parentElement.after(title, row); // macros sit between Apply and Co-Design Critic
+  }
+
+  // --- Hardware Auto-Configure presets (v0.7.0: universal VRAM tiers — brand-free) ------------------
+
+  const HW_PRESETS = { off: null, "6gb-8gb": { maxTokens: 2048, maxLoc: 350 }, "12gb": { maxTokens: 4096, maxLoc: 350 },
+    "16gb-24gb-plus": { maxTokens: 8192, maxLoc: 350 }, gamedev: { maxTokens: 4096, maxLoc: 350, gamedev: true }, // Game Dev → [!CONSTRAINTS] gamedev=strict
+    rtx4070ti: { maxTokens: 4096, maxLoc: 350 }, pascal6gb: { maxTokens: 2048, maxLoc: 350 } }; // legacy aliases: old saved settings still resolve via popup.js hwBudget()
+  const HW_LEGACY = { rtx4070ti: "12gb", pascal6gb: "6gb-8gb" }; // v0.6.x keys normalize to universal tiers on load
   const HW_CUSTOM_KEY = "custom";
   const applyHwVisibility = (preset) => { const row = $("hw-custom-row"); if (row) row.hidden = preset !== HW_CUSTOM_KEY; };
 
@@ -187,7 +219,7 @@
     const s = await D.getJson(D.SETTINGS_KEY, {});
     const d = s.directives || {};
     const hw = d.hardware || {};
-    const preset = HW_PRESETS[hw.preset] || hw.preset === HW_CUSTOM_KEY ? hw.preset : "off";
+    const preset = HW_PRESETS[hw.preset] || hw.preset === HW_CUSTOM_KEY ? HW_LEGACY[hw.preset] || hw.preset : "off";
     $("hw-preset").value = preset;
     if (hw.customTokens) $("hw-custom-tokens").value = String(hw.customTokens);
     applyHwVisibility(preset);
@@ -276,6 +308,7 @@
       applyMode("simple"); // provisional until settings load
       wireSimple(); wirePreviewHandlers();
       wireDrawerTabs(); wirePresets();
+      wireMacros();
       wireHardware(); wireAutoDecide();
       if (globalThis.TruncadorCheckpoints) globalThis.TruncadorCheckpoints.init(deps); // checkpoints + bridge panels
       if (globalThis.TruncadorDeck) globalThis.TruncadorDeck.init(deps); // Deck tab: Working Style Card + /deck cockpit

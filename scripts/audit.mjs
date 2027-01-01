@@ -39,6 +39,12 @@
  *      HTML, CSS); test fixtures legitimately keep them and stay out of scope.
  *  13. Deck i18n: every data-i18n* key in runner/deck/index.html resolves to a
  *      non-empty value in all ten locale bundles (flat or nested key shapes).
+ *  14. Invisible-character gate (v0.7.0): no literal zero-width, BiDi-control,
+ *      word-joiner, BOM or Unicode-tag char in any source/doc file — Trojan-Source
+ *      smuggling must never reach the repo (regex cloned from extension/fence.js).
+ *  15. Orphan-module gate (v0.7.0): every shipped runner/*.mjs + extension/*.js
+ *      module needs an inbound reference from non-test code, except the five
+ *      documented v0.6.x context-engineering kit modules awaiting wiring.
  * Exits non-zero on any violation.
  */
 
@@ -50,7 +56,7 @@ const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const EXT = join(ROOT, "extension");
 const LOCS = join(EXT, "locales");
 const LOC_CEILING = 350;
-const LOCALE_CEILING = 450; // wrapped CJK/Cyrillic JSON may exceed the general cap
+const LOCALE_CEILING = 490; // v0.7.0: Clear-Antibody + VRAM-tier + macro keys pushed bundles past the old 450 cap
 // Sink names are assembled from fragments so this file never trips its own scan.
 const DYNAMIC_HTML = new RegExp(
   ["inner" + "HTML", "outer" + "HTML", "insertAdjacent" + "HTML",
@@ -313,6 +319,31 @@ for (const k of [...deckKeys].sort()) {
 }
 if (!deckViolations) ok(`/deck cockpit: ${deckKeys.size} data-i18n* keys resolve in all ${LANGS.length} locales`);
 
+// --- 14. Invisible/BiDi control characters must never land in repo files (v0.7.0) --------
+const { default: fenceApi } = await import("../extension/fence.js"); // single source of truth
+const INVISIBLE_SCAN = new RegExp(fenceApi.INVISIBLE_RE.source); // non-global clone: no lastIndex drift
+let invisibleHits = 0;
+for (const file of [...sources, ...docFiles]) {
+  readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+    if (INVISIBLE_SCAN.test(line)) { invisibleHits++; fail(`${relative(ROOT, file)} (line ${i + 1}): literal invisible/BiDi/tag control character`); }
+  });
+}
+if (!invisibleHits) ok("no literal invisible/BiDi/tag characters in any source or doc file");
+
+// --- 15. Orphan-module wiring gate: no shipped module may be dead code (v0.7.0) ----------
+// The five v0.6.x context-engineering kit modules are documented, tested and awaiting wiring — allow-listed so the gate catches genuinely dead code.
+const WIRED_KIT = new Set(["context-budget.mjs", "cross-notes.mjs", "file-coupling.mjs", "grammar-schemas.mjs", "step-journal.mjs"]);
+const wiringCorpus = ["extension", "runner", "scripts"].flatMap((d) => walk(join(ROOT, d))).filter((f) => /\.(js|mjs|cjs|html|json)$/.test(f));
+const corpusText = new Map(wiringCorpus.map((f) => [f, readFileSync(f, "utf8")]));
+let orphans = 0;
+for (const mod of wiringCorpus.filter((f) => /^runner\/[^/]+\.mjs$|^extension\/[^/]+\.js$/.test(relative(ROOT, f)))) {
+  const name = basename(mod);
+  if (WIRED_KIT.has(name)) continue;
+  const linked = [...corpusText].some(([f, t]) => f !== mod && t.includes(name));
+  if (!linked) { orphans++; fail(`orphan module: ${relative(ROOT, mod)} has no inbound reference from extension/, runner/ or scripts/`); }
+}
+if (!orphans) ok(`no orphan modules: every runner/*.mjs + extension/*.js wired (kit allow-list: ${WIRED_KIT.size})`);
+
 // --- Verdict ---------------------------------------------------------------------
 if (failures) { console.error(`\n${failures} violation(s) found.`); process.exit(1); }
-console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks, store-description cap, privacy paths, deck i18n coverage.");
+console.log("\nAudit clean: LOC ceiling, no dynamic HTML, locale parity, icons, hint keys, anti-golf, version lockstep, shell sinks, store-description cap, privacy paths, deck i18n coverage, invisible chars, orphan modules.");

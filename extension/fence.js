@@ -2,19 +2,36 @@
  * Truncador — untrusted-directive fence (fence.js)
  *
  * Zero-dep dual-env module that makes scraped page/tab/file text SAFE to embed
- * in a prompt. Indirect prompt injection hides control tokens such as
- * [!STEP_CONFIG], [!AUTO_DECIDE] or [!CONSTRAINTS] inside "data" the agent is
- * told to read; neutralizeUntrustedDirectives() breaks every canonical prefix
- * ([!, ::, @trunc:]) with a zero-width space so no token can ever be parsed
- * as a live directive again. wrapUntrustedSnapshot() then fences the sanitized
- * text behind an explicit "data only" banner. Loaded via <script>, via
- * importScripts() in the worker, and shipped as-is to both browser builds.
+ * in a prompt. v0.7.0 first scrubs invisible characters (zero-width marks,
+ * BiDi embedding/override controls, Unicode tag chars — the Trojan-Source
+ * smuggling surface) so hidden tokens cannot survive into the prompt. Then
+ * neutralizeUntrustedDirectives() breaks every canonical prefix ([!, ::,
+ * @trunc:]) with a zero-width space so no token can ever be parsed as a live
+ * directive again, and wrapUntrustedSnapshot() fences the sanitized text behind
+ * an explicit "data only" banner. Loaded via <script>, via importScripts() in
+ * the worker, and shipped as-is to both browser builds.
  */
 
 (function (global) {
   "use strict";
 
   const ZWSP = "\u200B"; // zero-width space: invisible, but breaks token adjacency
+
+  // v0.7.0 invisible-character scrub (written as \u escapes so no literal
+  // control char ever lands in this file): zero-width marks U+200B–U+200F,
+  // BiDi embedding/override U+202A–U+202E and isolates U+2066–U+2069, word
+  // joiner U+2060, BOM/ZWNBSP U+FEFF, and Unicode tag chars U+E0000–U+E007F
+  // (UTF-16 surrogate pair \uDB40\uDC00–\uDC7F). These hide or reorder tokens
+  // from human reviewers while models still read them — stripped BEFORE the
+  // break* steps below so the fence's own ZWSP insertions can never be
+  // confused with smuggled ones and re-neutralization stays idempotent.
+  const INVISIBLE_RE = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]|\uDB40[\uDC00-\uDC7F]/g;
+
+  /** Remove zero-width, BiDi-control and Unicode-tag characters from text. */
+  function stripInvisibleUnicode(text) {
+    if (typeof text !== "string") return "";
+    return text.replace(INVISIBLE_RE, "");
+  }
 
   /** Break every "[!" control-prefix occurrence anywhere in the text. */
   function breakBangPrefix(text) {
@@ -33,13 +50,15 @@
 
   /**
    * Neutralize indirect-injection control tokens in untrusted text.
-   * Inserts a zero-width space after "[", ":" and "@" so "[!STEP_CONFIG]",
+   * First scrubs invisible/BiDi/tag characters (v0.7.0), then inserts a
+   * zero-width space after "[", ":" and "@" so "[!STEP_CONFIG]",
    * "::CONSTRAINTS" and "@trunc:auto" can no longer be parsed as directives,
    * while the text stays human-readable for the model.
    */
   function neutralizeUntrustedDirectives(text) {
     if (typeof text !== "string") return "";
-    let out = breakBangPrefix(text);
+    let out = stripInvisibleUnicode(text);
+    out = breakBangPrefix(out);
     out = breakTruncAlias(out);
     out = breakColonRuns(out);
     return out;
@@ -85,6 +104,8 @@
 
   const api = {
     ZWSP,
+    INVISIBLE_RE,
+    stripInvisibleUnicode,
     neutralizeUntrustedDirectives,
     wrapUntrustedSnapshot,
     maxBacktickRun,

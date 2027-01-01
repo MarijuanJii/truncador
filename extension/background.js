@@ -180,8 +180,9 @@ chrome.commands.onCommand.addListener(async (command) => {
     const result = await sendToActiveTab({ type: "truncador:capture-checkpoint" });
     const text = result.ok && result.response ? result.response.text : null;
     if (!text) return;
-    // Redact again at the boundary before clipboard/storage.
-    const safe = TruncadorRedactor.redactString(text);
+    // v0.7.0: page DOM text is untrusted — scrub invisible/BiDi/tag chars BEFORE
+    // redacting, then redact again at the boundary before clipboard/storage.
+    const safe = TruncadorRedactor.redactString(TruncadorFence.stripInvisibleUnicode(text));
     try {
       await chrome.tabs.sendMessage(result.tabId, { type: "truncador:copy", text: safe });
     } catch (err) {

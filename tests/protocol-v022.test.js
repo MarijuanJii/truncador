@@ -15,8 +15,8 @@ const { createRequire } = require("node:module");
 const req = createRequire(__filename);
 const P = req("../extension/protocol.js");
 
-test("VERSION is 0.6.3", () => {
-  assert.equal(P.VERSION, "0.6.3");
+test("VERSION is 0.7.0", () => {
+  assert.equal(P.VERSION, "0.7.0");
 });
 
 test("STATELESS / CONSTRAINTS / AUTO_DECIDE are registered as colon tags", () => {

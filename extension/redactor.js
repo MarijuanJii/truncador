@@ -41,6 +41,17 @@
       replacer: () => `Bearer ${REDACTED}`,
     },
     {
+      // Anthropic keys: sk-ant-… — listed BEFORE the generic sk- rule so
+      // matchedRules can name the vendor instead of mislabeling it "openai".
+      name: "anthropic-key",
+      pattern: /\bsk-ant-[A-Za-z0-9_-]{10,}\b/g,
+    },
+    {
+      // AWS access key ids: AKIA/ASIA/ABIA/ACCA + 16 uppercase alphanumerics.
+      name: "aws-access-key-id",
+      pattern: /\b(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}\b/g,
+    },
+    {
       // OpenAI-style keys: sk-..., sk-proj-..., etc.
       name: "openai-key",
       pattern: /\bsk-(?:proj-)?[A-Za-z0-9_-]{16,}\b/g,
@@ -61,10 +72,12 @@
       pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
     },
     {
-      // Generic secret assignments: api_key = "..." / token: '...'.
+      // Generic secret assignments: api_key = "..." / token: '...' /
+      // aws_secret_access_key = "...". The optional word-prefix lets keys
+      // like "aws_secret_access_key" match even though "_" blocks \b.
       name: "generic-secret-assignment",
       pattern:
-        /\b((?:api[_-]?key|secret|token|password|passwd|credential)\s*[:=]\s*)(["'])[^"'\n]{8,}\2/gi,
+        /([\w.-]*?(?:api[_-]?key|access[_-]?key(?:[_-]?id)?|secret(?:[_-]?access)?[_-]?key|token|password|passwd|credential)\s*[:=]\s*)(["'])[^"'\n]{8,}\2/gi,
       replacer: (match, prefix, quote) => `${prefix}${quote}${REDACTED}${quote}`,
     },
     {

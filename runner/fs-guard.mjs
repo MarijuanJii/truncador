@@ -58,7 +58,9 @@ export function isSensitivePath(relOrAbsPath) {
  * symlink in the chain is rejected — it could never be contained safely.
  */
 export function canonicalizePath(target) {
-  let cur = resolve(String(target || ""));
+  const raw = String(target || "");
+  if (raw.includes("\u0000")) throw forbiddenPathError("NUL byte in path"); // truncation attack: never hand a NUL-tainted path to fs
+  let cur = resolve(raw);
   const missing = [];
   while (cur !== dirname(cur) && !existsSync(cur)) {
     let st = null;
